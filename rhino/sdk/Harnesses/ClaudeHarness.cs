@@ -240,6 +240,9 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
         process.StartInfo.Environment["MCP_TIMEOUT"] = ((long)McpTimeouts.Startup.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
 
+        // Tool search hides Rhino's tool schemas until the model searches for them.
+        process.StartInfo.Environment["ENABLE_TOOL_SEARCH"] = "false";
+
         process.StartInfo.AddArgument("-p");
 
         process.StartInfo.AddArgument(agent.Config.SessionId == Guid.Empty ? "--session-id" : "--resume");
