@@ -72,7 +72,7 @@ public class Harness
             InsertRhinoHarnessPrompt(ref turns);
         }
 
-        await foreach (ITurn turn in Loop.StreamAsync(agent, start, token))
+        await foreach (ITurn turn in Loop.StreamAsync(agent, turns, token))
             yield return turn;
     }
 
@@ -87,8 +87,17 @@ public class Harness
         return false;
     }
 
-    protected static string CliSystemPrompt(IEnumerable<ITurn> start)
-        => string.Join("\n\n", start.OfType<SystemTurn>().Select(s => s.Prompt).Prepend(GetPrompt("RhinoHarnessPrompt.md")));
+    protected internal static string CliSystemPrompt(IEnumerable<ITurn> start)
+    {
+        List<string> prompts = [
+            GetPrompt("RhinoHarnessPrompt.md"),
+            GetPrompt("RhinoHarnessGrasshopperPrompt.md")
+        ];
+
+        prompts.AddRange(start.OfType<SystemTurn>().Select(s => s.Prompt));
+        
+        return string.Join("\n\n", prompts);
+    }
 
     protected static string GetPrompt(string fileName)
     {
