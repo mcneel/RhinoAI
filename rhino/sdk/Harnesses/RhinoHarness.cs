@@ -116,7 +116,7 @@ public sealed class RhinoHarness : Harness, IDisposable
         return turns;
     }
 
-    private static int? AddTokens(int? total, int? count) => total is null ? count : total + (count ?? 0);
+    private static int? AddTokens(int? total, int? count) => (total ?? 0) + (count ?? 0);
 
     private async Task AddMcps(List<ITurn> turns, CancellationToken token)
     {
@@ -189,11 +189,11 @@ public sealed class RhinoHarness : Harness, IDisposable
         return new MessageTurn(message, RoleType.System);
     }
 
-    private async Task<(List<ITurn> Turns, int? TokenCount)> Compact(Agent agent, List<ITurn> turns, CancellationToken token)
+    private async Task<List<ITurn>> Compact(Agent agent, List<ITurn> turns, CancellationToken token)
     {
         if (agent.Model is null)
         {
-            return ([new TurnEnd(StopReason.Error, "Model on agent is null")], null);
+            return [new TurnEnd(StopReason.Error, "Model on agent is null")];
         }
 
         List<ITurn> turnsAsList = turns.ToList();
@@ -208,27 +208,31 @@ public sealed class RhinoHarness : Harness, IDisposable
         }
 
         // TODO : Maybe inform the user this starting context is too high?
-        if (index < 0) return (turns, null);
+        if (index < 0) return turns;
 
         List<ITurn> compactableTurns = turnsAsList.GetRange(0, index);
         List<ITurn> keepTurns = turnsAsList.GetRange(index, turnsAsList.Count - index);
 
         // TODO : Maybe inform the user that nothing could be compacted?
-        if (compactableTurns.Count <= 0) return (turns, null);
+        if (compactableTurns.Count <= 0) return turns;
 
         List<ITurn> compactedTurns = [];
-        int? tokenCount = null;
+        int inputTokenCount = 0;
+        int outputTokenCount = 0;
 
         // TODO : Wrap this in a while loop? It might require a few compactions depending on the mnodel?
         {
-            // TODO : Include a compaction size goal?
-            compactableTurns.Insert(0, new MessageTurn("The following messages, excluding this one, must be compacted." +
-                                                        "Convert all of them into a summary, excluding any unnecessary information such as tool calls and Turn Ends." +
-                                                        "Do not include this preliminary information in the summary you return."));
+            compactableTurns.Insert(0, new MessageTurn(GetPrompt("CompactionPrompt.md")));
 
             await foreach (ITurn turn in agent.Model!.StreamAsync(this, compactableTurns, token))
             {
-                if (turn is TurnEnd end) tokenCount = AddTokens(tokenCount, end.TokenCount);
+                if (turn is UsageTurn usage)
+                {
+                    inputTokenCount += usage.InputTokens;
+                    outputTokenCount += usage.OutputTokens;
+                    continue;
+                }
+
                 compactedTurns.Add(turn);
             }
         }
@@ -236,9 +240,8 @@ public sealed class RhinoHarness : Harness, IDisposable
         string summary = string.Empty;
         foreach (ITurn compactTurn in compactedTurns)
         {
-            // TODO : Include thinking turns? // if (compactTurn is not ThinkingTurn message) continue;
-            if (compactTurn is not MessageTurn message) continue;
-            summary += message.Data;
+            if (string.IsNullOrEmpty(compactTurn.Data)) continue;
+            summary += compactTurn.Data;
             summary += "\n";
         }
 
@@ -248,8 +251,9 @@ public sealed class RhinoHarness : Harness, IDisposable
         }
 
         keepTurns.Insert(0, new MessageTurn(summary, RoleType.System));
+        keepTurns.Add(new UsageTurn(inputTokenCount, outputTokenCount));
 
-        return (keepTurns, tokenCount);
+        return keepTurns;
     }
 
     private static bool IsOverMaxContext(IEnumerable<ITurn> start)
