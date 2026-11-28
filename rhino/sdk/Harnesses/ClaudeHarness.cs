@@ -130,14 +130,19 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         }
     }
 
+    private static TimeSpan LogInTimeout { get; } = TimeSpan.FromMinutes(5);
+
     private async Task<string?> LogIn(ClaudeDesktopModel model, CancellationToken token)
     {
+        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(LogInTimeout);
+
         using Process claude = GetClaudeProcess(token, model);
         claude.StartInfo.AddArgument("auth");
         claude.StartInfo.AddArgument("login");
         claude.StartInfo.AddArgument("--claudeai");
 
-        using CancellationTokenRegistration _ = token.Register(() =>
+        using CancellationTokenRegistration _ = limit.Token.Register(() =>
         {
             try { claude.Kill(entireProcessTree: true); } catch (Exception) { }
         });
@@ -145,16 +150,22 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         if (!claude.Start()) return "Could not start Claude to Log In";
 
         List<string> lines = [];
-        while (true)
+        try
         {
-            string? line = await claude.StandardOutput.ReadLineAsync(token).ConfigureAwait(false);
-            if (line is null || line.Length == 0) break;
-            lines.Add(line);
+            while (true)
+            {
+                string? line = await claude.StandardOutput.ReadLineAsync(limit.Token).ConfigureAwait(false);
+                if (line is null || line.Length == 0) break;
+                lines.Add(line);
+            }
+
+            await claude.WaitForExitAsync(limit.Token).ConfigureAwait(false);
         }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
 
-        // TODO : What is user closes the browser?
-
-        await claude.WaitForExitAsync(token);
+        // The timeout kills the CLI, and on net48 the reads cannot be cancelled, so they may end quietly instead of throwing.
+        if (limit.IsCancellationRequested && !token.IsCancellationRequested)
+            return "Claude log in timed out after 5 minutes.";
 
         if (claude.ExitCode == 0) return null;
 
@@ -256,10 +267,11 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         // process.StartInfo.AddArgument("opus");
 
         // --effort <level> Effort level for the current session (low, medium, high, xhigh, max)
-        if (!string.IsNullOrEmpty(agent.Config.ModelEffort))
+        string effort = agent.Config.ModelEffort;
+        if (!string.IsNullOrEmpty(effort) && !string.Equals(effort, "default", StringComparison.OrdinalIgnoreCase))
         {
             process.StartInfo.AddArgument("--effort");
-            process.StartInfo.AddArgument(agent.Config.ModelEffort);
+            process.StartInfo.AddArgument(effort);
         }
 
         // --strict-mcp-config                   Only use MCP servers from --mcp-config, ignoring all other MCP configurations
