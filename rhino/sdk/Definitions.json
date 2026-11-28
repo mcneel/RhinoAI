@@ -71,7 +71,7 @@
           { "path" : "/usr/local/bin/codex", "enabled" : true }
         ]
       },
-      "efforts": [ "default", "minimal", "low", "medium", "high", "xhigh", "max", "ultra" ],
+      "efforts": [ "default", "low", "medium", "high", "xhigh", "max", "ultra" ],
       "defaultModel": "default",
       "models": [
         { "display": "Default", "id": "default" },
