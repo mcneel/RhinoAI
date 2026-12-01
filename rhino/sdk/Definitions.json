@@ -42,13 +42,9 @@
         { "display": "Opus 4.7", "id": "claude-opus-4-7" },
         { "display": "Opus 4.6", "id": "claude-opus-4-6" },
         { "display": "Opus 4.5", "id": "claude-opus-4-5" },
-        { "display": "Opus 4.1", "id": "claude-opus-4-1" },
-        { "display": "Opus 4", "id": "claude-opus-4" },
         { "display": "Sonnet 5", "id": "claude-sonnet-5" },
         { "display": "Sonnet 5 (1M context)", "id": "claude-sonnet-5[1m]" },
         { "display": "Sonnet 4.6", "id": "claude-sonnet-4-6" },
-        { "display": "Sonnet 4.5", "id": "claude-sonnet-4-5" },
-        { "display": "Sonnet 4", "id": "claude-sonnet-4" },
         { "display": "Haiku 4.5", "id": "claude-haiku-4-5" }
       ]
     },
@@ -102,12 +98,8 @@
         { "display": "Opus 4.7", "id": "claude-opus-4-7" },
         { "display": "Opus 4.6", "id": "claude-opus-4-6" },
         { "display": "Opus 4.5", "id": "claude-opus-4-5" },
-        { "display": "Opus 4.1", "id": "claude-opus-4-1" },
-        { "display": "Opus 4", "id": "claude-opus-4" },
         { "display": "Sonnet 5", "id": "claude-sonnet-5" },
         { "display": "Sonnet 4.6", "id": "claude-sonnet-4-6" },
-        { "display": "Sonnet 4.5", "id": "claude-sonnet-4-5" },
-        { "display": "Sonnet 4", "id": "claude-sonnet-4" },
         { "display": "Haiku 4.5", "id": "claude-haiku-4-5" }
       ]
     },
@@ -140,9 +132,9 @@
       "EnvVar" : "GEMINI_API_KEY",
       "efforts": [ "default" ],
       "models": [
-        { "display": "Gemini 2.5 Pro", "id": "gemini-2.5-pro" },
-        { "display": "Gemini 2.5 Flash", "id": "gemini-2.5-flash" },
-        { "display": "Gemini 2.5 Flash Lite", "id": "gemini-2.5-flash-lite" }
+        { "display": "Gemini 4 Carbon", "id": "gemini-4-carbon" },
+        { "display": "Gemini 4 Hydrogen", "id": "gemini-4-hydrogen" },
+        { "display": "Gemini 3.5 Flash Lite", "id": "gemini-3.5-flash-lite" }
       ]
     },
     {
