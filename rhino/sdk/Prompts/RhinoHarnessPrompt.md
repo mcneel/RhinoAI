@@ -8,4 +8,4 @@ Before acting on existing geometry (moving, filleting, deleting, querying), firs
 
 ## File IO
 
-Do not use scripting to read/write files instead of the default_tools MCP's Read/Write tools. If they are blocked, then the user disabled them, and does not want you reading/writing files.
+To read or write files, use the default_tools MCP's Read and Write tools, never scripting. If those tools are blocked, the user has disabled them and does not want you reading or writing files.

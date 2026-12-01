@@ -27,15 +27,26 @@ public static class AIInstances
         AllowTrailingCommas = true,
     };
 
-    internal static bool LoadFromJson(string json, out System.Exception? exOut)
+    internal static bool LoadFromJson(string json, out string? error)
     {
-        exOut = null;
-
         try
         {
             AIInstanceShell? shell = JsonSerializer.Deserialize<AIInstanceShell>(json, Options);
-            if (shell?.Agents is null) return false;
-            if (shell?.Prefs is null) return false;
+            if (shell is null)
+            {
+                error = "The JSON is null.";
+                return false;
+            }
+            if (shell.Agents is null)
+            {
+                error = "Agents is missing.";
+                return false;
+            }
+            if (shell.Prefs is null)
+            {
+                error = "Prefs is missing.";
+                return false;
+            }
 
             Agents = shell.Agents;
             Preferences = shell.Prefs;
@@ -44,10 +55,12 @@ public static class AIInstances
         }
         catch (System.Exception ex)
         {
-            exOut = ex;
+            error = ex.Message;
+            return false;
         }
 
-        return exOut is null;
+        error = null;
+        return true;
     }
 
     internal static string SerializeToJson()

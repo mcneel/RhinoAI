@@ -42,7 +42,7 @@ public class StatisticsTests
         int total = PlugInStatistics.Usage(token)?.TotalTokenUsage ?? 0;
 
         string json = AIInstances.SerializeToJson();
-        Assert.That(AIInstances.LoadFromJson(json, out Exception? ex), Is.True, ex?.ToString());
+        Assert.That(AIInstances.LoadFromJson(json, out string? error), Is.True, error);
 
         Assert.That(PlugInStatistics.Usage(token)?.TotalTokenUsage, Is.EqualTo(total));
     }

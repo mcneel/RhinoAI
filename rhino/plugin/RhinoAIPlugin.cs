@@ -110,11 +110,11 @@ public class RhinoAIPlugin : PlugIn
         if (!PersistentSettings.RhinoAppSettings.TryGetChild(SettingsKey, out PersistentSettings settings)) return;
         if (!settings.TryGetString(PreferencesKey, out string json)) return;
 
-        if (!AIInstances.LoadFromJson(json, out Exception? ex))
+        if (!AIInstances.LoadFromJson(json, out string? error))
         {
             settings.SetString(UnreadablePreferencesKey, json);
             settings.HideSettingFromUserInterface(UnreadablePreferencesKey);
-            RhinoApp.WriteLine(string.Format("Could not load User Preferences {0} The unreadable copy is kept in {1}/{2}.", ex?.Message, SettingsKey, UnreadablePreferencesKey));
+            RhinoApp.WriteLine(string.Format("Could not load User Preferences: {0} The unreadable copy is kept in {1}/{2}.", error, SettingsKey, UnreadablePreferencesKey));
         }
     }
 
