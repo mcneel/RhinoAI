@@ -58,15 +58,20 @@ public sealed class RhinoHarness : Harness, IDisposable
         }
         ;
 
-        List<ITurn> turns = start is List<ITurn> s ? s : new(start);
+        List<ITurn> turns = [.. start];
 
-        // Classify the task? Inject some more info
-        if (IsFirstTurn(turns))
+        await AddMcps(turns, token);
+
+        if (IsFirstTurn(start))
         {
-            await AddMcps(turns, token);
-            turns.AddRange(await ClassifyRequest(agent, turns, token));
-            InsertRhinoHarnessPrompt(ref turns);
+            foreach (ITurn classification in await ClassifyRequest(agent, turns, token))
+            {
+                turns.Add(classification);
+                yield return classification;
+            }
         }
+
+        InsertRhinoHarnessPrompt(turns);
 
         // TODO : Resolve
         // if (IsOverMaxContext(turns))
@@ -90,7 +95,7 @@ public sealed class RhinoHarness : Harness, IDisposable
 
         List<ITurn> classifyTurns = ShrinkForClassification(inputTurns);
         string classifyPrompt = $"Classify the following task yourself. Do not use any skills/resources/tools. Return one of the following words to describe it: {string.Join("\n", Classifications)}";
-        classifyTurns.Insert(0, new MessageTurn(classifyPrompt, RoleType.System));
+        classifyTurns.Insert(0, new SystemTurn(classifyPrompt));
 
         await foreach (ITurn turn in agent.Model!.StreamAsync(this, classifyTurns, token))
         {
@@ -135,7 +140,7 @@ public sealed class RhinoHarness : Harness, IDisposable
                             string.Join("\n", toolNameList) +
                             "---";
 
-        turns.Add(new MessageTurn(toolPrompt, RoleType.System));
+        AddSystemPrompt(turns, toolPrompt);
     }
 
     private static List<ITurn> ShrinkForClassification(List<ITurn> turns)
@@ -174,7 +179,7 @@ public sealed class RhinoHarness : Harness, IDisposable
     }
 
     // TODO : This needs way more info
-    private static MessageTurn ClassificationPrompt(string classification)
+    private static ContextTurn ClassificationPrompt(string classification)
     {
         string message = classification.ToLowerInvariant() switch
         {
@@ -186,7 +191,7 @@ public sealed class RhinoHarness : Harness, IDisposable
             _ => string.Empty
         };
 
-        return new MessageTurn(message, RoleType.System);
+        return new ContextTurn(message);
     }
 
     private async Task<List<ITurn>> Compact(Agent agent, List<ITurn> turns, CancellationToken token)
@@ -250,7 +255,7 @@ public sealed class RhinoHarness : Harness, IDisposable
             // TODO : Do something about this
         }
 
-        keepTurns.Insert(0, new MessageTurn(summary, RoleType.System));
+        keepTurns.Insert(0, new ContextTurn(summary));
         keepTurns.Add(new UsageTurn(inputTokenCount, outputTokenCount));
 
         return keepTurns;

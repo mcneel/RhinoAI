@@ -21,7 +21,8 @@ internal sealed class TurnJsonConverter : JsonConverter<ITurn>
             "start" => root.Deserialize<TurnStart>(options),
             "result" => root.Deserialize<ToolResultTurn>(options),
             "system" => root.Deserialize<SystemTurn>(options),
-            
+            "context" => root.Deserialize<ContextTurn>(options),
+
             _ => throw new JsonException($"Unknown ITurn type: {disc}"),
         };
     }

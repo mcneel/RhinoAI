@@ -63,29 +63,22 @@ public class Harness
     /// <param name="agent">An AI Agent to give access to the harness</param>
     /// <param name="start">Information to start the loop with</param>
     /// <param name="token">Cancellation Token</param>
-    /// <returns>Each turn of the loop as it arrives</returns>
+    /// <returns>Each turn new to the conversation as it arrives, never one of <paramref name="start"/>'s. The harness's own instructions are added to every request and never yielded.</returns>
     public virtual async IAsyncEnumerable<ITurn> StreamLoopAsync(Agent agent, IEnumerable<ITurn> start, [EnumeratorCancellation] CancellationToken token)
     {
-        List<ITurn> turns = start is List<ITurn> s ? s : new(start);
-        if (IsFirstTurn(turns))
-        {
-            InsertRhinoHarnessPrompt(ref turns);
-        }
+        List<ITurn> turns = [.. start];
+        InsertRhinoHarnessPrompt(turns);
 
         await foreach (ITurn turn in Loop.StreamAsync(agent, turns, token))
             yield return turn;
     }
 
-    protected static bool InsertRhinoHarnessPrompt(ref List<ITurn> turns)
-    {
-        if (GetPrompt("RhinoHarnessPrompt.md") is string prompt)
-        {
-            turns.Add(new MessageTurn(prompt, RoleType.System));
-            return true;
-        }
+    protected static void InsertRhinoHarnessPrompt(List<ITurn> turns)
+        => AddSystemPrompt(turns, GetPrompt("RhinoHarnessPrompt.md"));
 
-        return false;
-    }
+    /// <summary>Adds an instruction for the whole conversation after the transcript's opening <see cref="SystemTurn"/>s, ahead of the first message.</summary>
+    protected static void AddSystemPrompt(List<ITurn> turns, string prompt)
+        => turns.Insert(turns.TakeWhile(t => t is SystemTurn).Count(), new SystemTurn(prompt));
 
     protected internal static string CliSystemPrompt(IEnumerable<ITurn> start)
     {

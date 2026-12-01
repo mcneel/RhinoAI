@@ -60,6 +60,6 @@ public interface ITurn
 }
 
 /// <summary>
-/// The originator of the Turn
+/// The originator of the Turn. A <see cref="MessageTurn"/> with <see cref="System"/> is a notice for the person, such as a CLI error, and is never sent to a model; operator instructions are <see cref="SystemTurn"/>.
 /// </summary>
 public enum RoleType { System, User, Assistant }

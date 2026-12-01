@@ -45,6 +45,9 @@ internal sealed class ChatCompletionsSerializationConverter(string vendor) : ITu
                     Append(text, reply.Message);
                     break;
 
+                case MessageTurn { Role: RoleType.System }:
+                    break;
+
                 case ToolTurn tool:
                     calls.Add(ToCall(tool));
                     break;
@@ -52,6 +55,11 @@ internal sealed class ChatCompletionsSerializationConverter(string vendor) : ITu
                 case MessageTurn message:
                     CloseAssistantMessage();
                     messages.Add(new JsonObject { ["role"] = "user", ["content"] = message.Message });
+                    break;
+
+                case ContextTurn context:
+                    CloseAssistantMessage();
+                    messages.Add(new JsonObject { ["role"] = "user", ["content"] = ContextMarker.Mark(context) });
                     break;
 
                 case ToolResultTurn result:

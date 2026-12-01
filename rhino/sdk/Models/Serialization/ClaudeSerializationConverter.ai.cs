@@ -168,7 +168,9 @@ internal sealed class ClaudeSerializationConverter(string vendor = "Anthropic") 
 
     private JsonObject? ToBlock(ITurn turn) => turn switch
     {
+        MessageTurn { Role: RoleType.System } => null,
         MessageTurn message => new JsonObject { ["type"] = "text", ["text"] = message.Message },
+        ContextTurn context => new JsonObject { ["type"] = "text", ["text"] = ContextMarker.Mark(context) },
         ThinkingTurn thinking when Replayable(thinking.Signature) is ThoughtSignature signature => ToThinking(thinking, signature),
         ToolTurn tool => new JsonObject
         {

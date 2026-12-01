@@ -163,7 +163,9 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
 
     private JsonObject? ToPart(ITurn turn) => turn switch
     {
+        MessageTurn { Role: RoleType.System } => null,
         MessageTurn message => new JsonObject { ["text"] = message.Message },
+        ContextTurn context => new JsonObject { ["text"] = ContextMarker.Mark(context) },
         ThinkingTurn thinking => ToThought(thinking),
         ToolTurn tool => ToCall(tool),
         ToolResultTurn result => new JsonObject

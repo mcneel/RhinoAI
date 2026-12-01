@@ -99,11 +99,18 @@ internal sealed class ChatGptSerializationConverter(string vendor = "OpenAI") : 
 
     private JsonObject? ToItem(ITurn turn) => turn switch
     {
+        MessageTurn { Role: RoleType.System } => null,
         MessageTurn message => new JsonObject
         {
             ["type"] = "message",
             ["role"] = RoleName(message.Role),
             ["content"] = message.Message,
+        },
+        ContextTurn context => new JsonObject
+        {
+            ["type"] = "message",
+            ["role"] = RoleName(context.Role),
+            ["content"] = ContextMarker.Mark(context),
         },
         ThinkingTurn thinking when Replayable(thinking.Signature) is ThoughtSignature signature => new JsonObject
         {

@@ -22,8 +22,8 @@ public class RhinoHarnessTests
         Assert.That(agent, Is.Not.Null);
 
         IEnumerable<ITurn> turns = await harness.ClassifyRequest(agent, [new MessageTurn(prompt, RoleType.User)], default);
-        MessageTurn choice = turns.OfType<MessageTurn>().Single();
-        Assert.That(choice.Data.Contains(pass, StringComparison.InvariantCultureIgnoreCase));
+        ContextTurn choice = turns.OfType<ContextTurn>().Single();
+        Assert.That(choice.Data, Does.Contain(pass).IgnoreCase);
     }
 
     [TestCase("What is the capital of France?")]
@@ -35,7 +35,7 @@ public class RhinoHarnessTests
         Assert.That(agent, Is.Not.Null);
 
         IEnumerable<ITurn> turns = await harness.ClassifyRequest(agent, [new MessageTurn(prompt, RoleType.User)], default);
-        Assert.That(turns.OfType<MessageTurn>(), Is.Empty);
+        Assert.That(turns.OfType<ContextTurn>(), Is.Empty);
     }
 
 }

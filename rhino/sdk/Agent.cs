@@ -181,15 +181,13 @@ public sealed class Agent
 
             newTurns.Add(new MessageTurn(contents, RoleType.User));
 
-            PrivateTurns.AddRange(newTurns);
-
             foreach (ITurn turn in newTurns)
                 yield return turn;
 
-            await foreach (ITurn turn in Harness.StreamLoopAsync(this, [.. PrivateTurns], token).ConfigureAwait(false))
+            await foreach (ITurn turn in Harness.StreamLoopAsync(this, [.. PrivateTurns, .. newTurns], token).ConfigureAwait(false))
             {
                 Statistics.PlugInStatistics.Collect(this, Token, [turn]);
-                PrivateTurns.Add(turn);
+                newTurns.Add(turn);
 
                 // The session is gone for good, so keeping its id would fail every later call the same way.
                 if (turn is TurnEnd { Reason: StopReason.InvalidSession })
@@ -197,6 +195,8 @@ public sealed class Agent
 
                 yield return turn;
             }
+
+            PrivateTurns.AddRange(newTurns);
         }
         finally
         {
