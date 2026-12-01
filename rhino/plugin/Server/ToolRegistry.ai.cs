@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 
 using System.Threading;
@@ -44,11 +45,18 @@ internal sealed class ToolRegistry
                 string? description = method.GetCustomAttribute<DescriptionAttribute>()?.Description;
                 bool marshalToUi = method.GetCustomAttribute<BackgroundThreadAttribute>() is null;
                 bool inPanelOnly = method.GetCustomAttribute<InPanelOnlyAttribute>() is not null;
+                bool recordsUndo = method.GetCustomAttribute<UndoRecordAttribute>() is not null;
+
+                bool canRecordUndo = marshalToUi
+                    && typeof(IToolResult).IsAssignableFrom(method.ReturnType)
+                    && method.GetParameters().Any(p => p.ParameterType == typeof(RhinoDoc));
+                if (recordsUndo && !canRecordUndo)
+                    throw new InvalidOperationException($"MCP tool '{name}' has [UndoRecord], so it must take a RhinoDoc and return synchronously on the UI thread.");
 
                 ToolHandler handler = new(
                     method, name, toolAttr.Title, description,
                     toolAttr.ReadOnly, toolAttr.Destructive,
-                    marshalToUi, inPanelOnly, services);
+                    marshalToUi, inPanelOnly, recordsUndo, services);
 
                 if (!registry.ByName.TryAdd(name, handler))
                     throw new InvalidOperationException($"Duplicate MCP tool name: {name}");
@@ -97,12 +105,14 @@ internal sealed class ToolHandler
     // `/agent` endpoint); the external `/` endpoint hides them and refuses calls.
     public bool InPanelOnly { get; }
 
+    private bool RecordsUndo { get; }
+
     public JsonElement InputSchema { get; }
 
     public ToolHandler(
         MethodInfo method, string name, string? title, string? description,
         bool readOnly, bool destructive,
-        bool marshalToUi, bool inPanelOnly, IServiceProvider services)
+        bool marshalToUi, bool inPanelOnly, bool recordsUndo, IServiceProvider services)
     {
         _method = method;
         Name = name;
@@ -112,6 +122,7 @@ internal sealed class ToolHandler
         Destructive = destructive;
         _marshalToUi = marshalToUi;
         InPanelOnly = inPanelOnly;
+        RecordsUndo = recordsUndo;
 
         _parameters = method.GetParameters()
             .Select(pi => ResolveBinding(pi, services))
@@ -137,6 +148,9 @@ internal sealed class ToolHandler
         if (!_marshalToUi || RhinoApp.IsRunningHeadless)
             return InvokeCoreAsync(arguments, scope, ct);
 
+        if (RecordsUndo && scope.GetService(typeof(RhinoDoc)) is RhinoDoc doc)
+            return InvokeInUndoRecordAsync(doc, arguments, scope, ct);
+
         // Default policy: marshal every tool to the Rhino UI thread. macOS's
         // AppKit aborts the process if any UI/document API is touched off the
         // main thread, and most tools manipulate RhinoDoc. Tools that opt out
@@ -152,6 +166,60 @@ internal sealed class ToolHandler
     }
 
     private static bool GH2Loaded { get; set; } = false;
+
+    // Gives up inside the MCP clients' own tool-call timeouts, so the agent hears "busy" rather than a dropped call.
+    private static TimeSpan UndoWaitLimit { get; } = TimeSpan.FromSeconds(30);
+    private static TimeSpan UndoPollInterval { get; } = TimeSpan.FromMilliseconds(250);
+
+    private async Task<CallToolResult> InvokeInUndoRecordAsync(
+        RhinoDoc doc, IDictionary<string, JsonElement>? arguments, IServiceProvider scope, CancellationToken ct)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+        while (true)
+        {
+            Task<CallToolResult>? started = await OnUiThreadAsync(() => TryStartInUndoRecord(doc, arguments, scope, ct)).ConfigureAwait(false);
+            if (started is not null)
+                return await started.ConfigureAwait(false);
+
+            if (waited.Elapsed >= UndoWaitLimit)
+                return ToolResultFormatter.Format(Tools.ToolResult.Failure(
+                    ToolError.RH_Doc_Busy,
+                    $"Rhino is busy: a command or another tool kept the document's undo record open for {UndoWaitLimit.TotalSeconds:0} seconds.",
+                    "Try again once the user's command or the other tool has finished."));
+
+            await Task.Delay(UndoPollInterval, ct).ConfigureAwait(false);
+        }
+    }
+
+    // The check and the open share one UI-thread callback, so no other record can open in between.
+    private Task<CallToolResult>? TryStartInUndoRecord(
+        RhinoDoc doc, IDictionary<string, JsonElement>? arguments, IServiceProvider scope, CancellationToken ct)
+    {
+        if (doc.UndoRecordingIsActive)
+            return null;
+
+        uint record = doc.BeginUndoRecord($"AI: {Title ?? Name}");
+        try
+        {
+            return InvokeCoreAsync(arguments, scope, ct);
+        }
+        finally
+        {
+            if (record != 0)
+                doc.EndUndoRecord(record);
+        }
+    }
+
+    private static Task<T> OnUiThreadAsync<T>(Func<T> work)
+    {
+        TaskCompletionSource<T> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        RhinoApp.InvokeOnUiThread(new Action(() =>
+        {
+            try { tcs.SetResult(work()); }
+            catch (Exception ex) { tcs.SetException(ex); }
+        }));
+        return tcs.Task;
+    }
 
     private async Task<CallToolResult> InvokeCoreAsync(
         IDictionary<string, JsonElement>? arguments, IServiceProvider scope, CancellationToken ct)
