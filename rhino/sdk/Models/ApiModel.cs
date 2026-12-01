@@ -52,7 +52,7 @@ internal abstract class ApiModel(string name, string vendor, Uri host, Protocol 
         using HttpResponseMessage response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"{Vendor} rejected the request ({(int)response.StatusCode})");
+            throw new HttpRequestException($"{Vendor} rejected the request ({(int)response.StatusCode}): {await RejectionReasonAsync(response, token).ConfigureAwait(false)}");
 
         using Stream stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
 
@@ -77,6 +77,29 @@ internal abstract class ApiModel(string name, string vendor, Uri host, Protocol 
 
         foreach (ITurn turn in Converter.FromResponse(harness, converted))
             yield return turn;
+    }
+
+    private static async Task<string> RejectionReasonAsync(HttpResponseMessage response, CancellationToken token)
+    {
+        string body = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+        return ErrorMessage(body) ?? (body.Length > 500 ? body[..500] : body);
+    }
+
+    private static string? ErrorMessage(string body)
+    {
+        JsonNode? root;
+        try
+        {
+            root = JsonNode.Parse(body);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        JsonNode? error = (root as JsonObject)?["error"];
+        JsonNode? message = error is JsonObject details ? details["message"] : error;
+        return message is JsonValue value && value.TryGetValue(out string? text) ? text : null;
     }
 
     private HttpRequestMessage GetRequest(RequestSettings settings, JsonObject body)
