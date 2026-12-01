@@ -66,7 +66,7 @@ public class ClaudeStreamFailureTests
         Assert.That(replies, Is.Empty);
     }
 
-    [Test, Ignore("TODO")]
+    [Test]
     public void MissingSessionEndsAsInvalidSession()
     {
         TurnEnd end = Parse("resume-missing").OfType<TurnEnd>().Single();

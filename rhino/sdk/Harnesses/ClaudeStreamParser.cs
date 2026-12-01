@@ -147,7 +147,8 @@ internal sealed class ClaudeStreamParser(Harness harness, Guid launchedSessionId
                 : errors.Count > 0 ? string.Join("\n", errors)
                 : $"Claude stopped early ({subtype}).";
 
-            return Ending(usage, new TurnEnd(FailureReason(node), failure, duration: duration));
+            StopReason failureReason = errors.Exists(IsMissingSession) ? StopReason.InvalidSession : FailureReason(node);
+            return Ending(usage, new TurnEnd(failureReason, failure, duration: duration));
         }
 
         bool isAborted = subtype is not null && subtype != "success";
@@ -173,6 +174,9 @@ internal sealed class ClaudeStreamParser(Harness harness, Guid launchedSessionId
     }
 
     private static List<ITurn> Ending(UsageTurn? usage, TurnEnd end) => usage is null ? [end] : [usage, end];
+
+    // A failed --resume has no error code, only this text.
+    private static bool IsMissingSession(string error) => error.StartsWith("No conversation found with session ID", StringComparison.Ordinal);
 
     // The error code rides on the CLI's synthetic assistant message; the result line after it only says is_error.
     private StopReason FailureReason(JsonNode result) => (ApiErrorCode, result["api_error"]?.GetValue<string>()) switch
