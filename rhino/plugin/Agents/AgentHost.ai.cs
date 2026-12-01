@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 
+using Rhino.Runtime;
+
 using Rhino.AI.PlugIns;
 
 namespace Rhino.AI;
@@ -43,6 +45,8 @@ internal static class AgentHost
             return agent.WithHarness(new RhinoHarness(PlugInRegistry.Register()!) { AskUser = PermissionPrompt.AskAsync });
 
         agent.Harness.AskUser = PermissionPrompt.AskAsync;
+        string name = agent.Definition?.DisplayName ?? "err";
+        agent.Harness.StandardErrorReceived += (_, line) => HostUtils.LogDebugEvent($"[rhino-ai] {name} stderr: {line}\n");
         return agent;
     }
 

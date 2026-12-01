@@ -548,6 +548,7 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
         private void RememberError(string? line)
         {
             if (string.IsNullOrWhiteSpace(line)) return;
+            Owner.RaiseStandardErrorReceived(line!);
             ErrorTail.Enqueue(line!);
             while (ErrorTail.Count > ErrorTailLines && ErrorTail.TryDequeue(out _)) { }
         }

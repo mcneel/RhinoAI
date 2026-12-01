@@ -46,12 +46,6 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         bool ended = false;
         await foreach (ITurn turn in StreamLoopAsync(process, agent, sessionId, channel, token))
         {
-            while (process.TryPop(out ITurn processTurn))
-            {
-                ended |= processTurn is TurnEnd;
-                yield return processTurn;
-            }
-
             ended |= turn is TurnEnd;
             yield return turn;
         }
@@ -74,15 +68,9 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
         await process.WaitForExitAsync(token);
 
-        while (process.TryPop(out ITurn processTurn))
-        {
-            ended |= processTurn is TurnEnd;
-            yield return processTurn;
-        }
-
-        // No exit code as the reason: the stderr lines already yielded say why, and "1" does not.
+        // No exit code as the reason: stderr says why, and "1" does not.
         if (!ended)
-            yield return new TurnEnd(StopReason.Error);
+            yield return new TurnEnd(StopReason.Error, process.ErrorTail);
     }
 
     private bool LoggedIn { get; set; } = false;
@@ -310,7 +298,7 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
         process.StartInfo.AddArgument("--disable-slash-commands");
 
-        return new(process);
+        return new(process, RaiseStandardErrorReceived);
     }
 
     // A leased in-memory MCP already runs Rhino's permission chain per call, so letting the CLI ask too would prompt twice.

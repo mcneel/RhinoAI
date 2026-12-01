@@ -47,12 +47,6 @@ internal sealed class CodexHarnessLegacy(PlugIns.PlugInToken token) : Harness(to
         bool ended = false;
         await foreach (ITurn turn in StreamLoopAsync(process, agent, token))
         {
-            while (process.TryPop(out ITurn processTurn))
-            {
-                ended |= processTurn is TurnEnd;
-                yield return processTurn;
-            }
-
             ended |= turn is TurnEnd;
             yield return turn;
         }
@@ -75,15 +69,9 @@ internal sealed class CodexHarnessLegacy(PlugIns.PlugInToken token) : Harness(to
 
         await process.WaitForExitAsync(token);
 
-        while (process.TryPop(out ITurn processTurn))
-        {
-            ended |= processTurn is TurnEnd;
-            yield return processTurn;
-        }
-
-        // No exit code as the reason: the stderr lines and error events already yielded say why, and "1" does not.
+        // No exit code as the reason: stderr and the error events already yielded say why, and "1" does not.
         if (!ended)
-            yield return new TurnEnd(StopReason.Error);
+            yield return new TurnEnd(StopReason.Error, process.ErrorTail);
     }
 
     public override async Task<IEnumerable<ITurn>> LoopAsync(Agent agent, IEnumerable<ITurn> start, CancellationToken token)
@@ -215,7 +203,7 @@ internal sealed class CodexHarnessLegacy(PlugIns.PlugInToken token) : Harness(to
 
         process.StartInfo.AddArgument("-");
 
-        AIProcess turnProcess = new(process);
+        AIProcess turnProcess = new(process, RaiseStandardErrorReceived);
         turnProcess.Start();
         return turnProcess;
     }

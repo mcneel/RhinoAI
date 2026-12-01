@@ -12,36 +12,36 @@ namespace Rhino.AI;
 internal class AIProcess : IDisposable
 {
 
+    private const int ErrorTailLines = 20;
+
     public Process Process { get; }
 
-    private ConcurrentQueue<ITurn> Turns { get; } = [];
+    private Action<string> ReportErrorLine { get; }
+
+    private ConcurrentQueue<string> ErrorLines { get; } = new();
     public StreamWriter StandardInput => Process.StandardInput;
     public StreamReader StandardOutput => Process.StandardOutput;
 
     public int ExitCode => Process.ExitCode;
 
-    public AIProcess(Process process)
+    // CLIs write warnings and progress to stderr on turns that succeed, so it only explains a process that died without a result.
+    public string? ErrorTail => ErrorLines.IsEmpty ? null : string.Join("\n", ErrorLines);
+
+    public AIProcess(Process process, Action<string> reportErrorLine)
     {
         Process = process;
+        ReportErrorLine = reportErrorLine;
 
         process.ErrorDataReceived += ReadErrors;
     }
 
     private void ReadErrors(object sender, DataReceivedEventArgs e)
     {
-        if (e.Data is null) return;
-        Turns.Enqueue(new MessageTurn(e.Data, RoleType.System, DateTime.UtcNow) { Success = false });
-    }
-
-    public bool TryPop(out ITurn turn) => Turns.TryDequeue(out turn!) && turn is not null;
-
-    public bool TryPop<TTurn>(out TTurn turn) where TTurn : ITurn
-    {
-        turn = default!;
-        if (!Turns.TryDequeue(out ITurn? unCast)) return false;
-        if (unCast is not TTurn castTurn) return false;
-        turn = castTurn;
-        return true;
+        if (string.IsNullOrWhiteSpace(e.Data)) return;
+        string line = e.Data!;
+        ReportErrorLine(line);
+        ErrorLines.Enqueue(line);
+        while (ErrorLines.Count > ErrorTailLines && ErrorLines.TryDequeue(out _)) { }
     }
 
     public void Start()

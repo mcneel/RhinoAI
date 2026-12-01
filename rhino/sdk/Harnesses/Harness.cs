@@ -165,6 +165,9 @@ public class Harness
     internal void RaiseBeforeAskUserPermission(IPermissionRequest e) => BeforeAskUserPermission?.Invoke(this, e);
     public event EventHandler<IPermissionRequest>? BeforeAskUserPermission;
 
+    internal void RaiseStandardErrorReceived(string line) => StandardErrorReceived?.Invoke(this, line);
+    public event EventHandler<string>? StandardErrorReceived;
+
     /// <summary>
     /// Awaitable Permissions request. If null, permissions are assumed true.
     /// </summary>

@@ -10,7 +10,7 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName)
 
     private string AgentName { get; } = agentName;
 
-    // CLI harnesses report stderr and sign-in failures as system messages, and only the last one explains a turn that died.
+    // CLI harnesses report sign-in and launch failures as system messages, and only the last one explains a turn that died.
     private string? LastSystemMessage { get; set; }
 
     private bool HasEnded { get; set; }
