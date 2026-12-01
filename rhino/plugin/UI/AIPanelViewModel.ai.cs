@@ -185,6 +185,7 @@ internal partial class AIPanelViewModel : IDisposable
             ExitReviewCommand => ExitReview(),
             SelectAgentCommand select => SelectAgent(select.Name),
             LoginCommand => Login(),
+            UsageCommand => ShowUsage(),
             AnswerQuestionCommand answer => Answer(answer.Items),
             DismissQuestionCommand dismiss => Dismiss(dismiss.Ids),
             AnswerPermissionCommand permission => AnswerPermission(permission.Id, permission.Answer),
@@ -359,6 +360,30 @@ internal partial class AIPanelViewModel : IDisposable
         ExitReview();
         agent.Login();
         return true;
+    }
+
+    private bool ShowUsage()
+    {
+        if (!RhinoApp.IsInternetAccessAllowed)
+        {
+            Bridge.Post(PlanUsageEvents.Offline());
+            return false;
+        }
+
+        if (Document is not { } doc || !AgentHost.TryFor(doc, out AgentRunner agent))
+        {
+            Bridge.Post(PlanUsageEvents.NoAgent());
+            return false;
+        }
+
+        _ = SendUsageAsync(agent);
+        return true;
+    }
+
+    private async Task SendUsageAsync(AgentRunner agent)
+    {
+        UsageEvent usage = PlanUsageEvents.From(agent.Name, await agent.ReadUsageAsync().ConfigureAwait(false));
+        RhinoApp.InvokeOnUiThread(new Action(() => Bridge.Post(usage)));
     }
 
     private bool Answer(IReadOnlyList<QuestionAnswer> items)

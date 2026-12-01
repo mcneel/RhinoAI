@@ -120,10 +120,18 @@ export const EN = {
   'mcp.toolCountOne': '1 tool',
   'mcp.toolCountMany': '{0} tools',
 
+  'usage.title': 'Plan usage',
+  'usage.loading': 'Checking usage…',
+  'usage.percent': '{0}% used',
+  'usage.reached': 'Limit reached',
+  'usage.resets': 'Resets {0}',
+  'usage.close': 'Close',
+
   'cmd.newHint': 'Start a fresh conversation',
   'cmd.historyHint': 'Browse past conversations',
   'cmd.agentHint': 'Switch agent or model',
   'cmd.loginHint': 'Sign in to the selected CLI agent',
+  'cmd.usageHint': 'Show plan usage for the selected CLI agent',
   'cmd.stopHint': 'Cancel the running turn',
   'cmd.settingsHint': 'Open AI settings',
 

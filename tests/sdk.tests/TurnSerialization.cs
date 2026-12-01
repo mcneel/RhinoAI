@@ -29,6 +29,7 @@ public class TurnSerialization
                 new ToolJson("json", JsonSerializer.SerializeToElement(new[] { 1, 2 })),
             },new ThoughtSignature("Them", "Eye", "Value", true)),
             new TurnStart(DateTime.UtcNow, TimeSpan.FromTicks(2), 15),
+            new RateLimitTurn(TimeSpan.FromDays(7), "Fable", 52, false, DateTimeOffset.FromUnixTimeSeconds(1796105220), DateTime.UtcNow),
         };
 
         string json = JsonSerializer.Serialize(turns);
@@ -47,6 +48,8 @@ public class TurnSerialization
         UsageTurn usage = turnsOut.OfType<UsageTurn>().Single();
         Assert.That(usage, Is.EqualTo(turns[1]));
         Assert.That(usage.TokenCount, Is.EqualTo(1234));
+
+        Assert.That(turnsOut.OfType<RateLimitTurn>().Single(), Is.EqualTo(turns.OfType<RateLimitTurn>().Single()));
     }
 
     [Test]

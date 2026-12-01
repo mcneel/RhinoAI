@@ -4,11 +4,19 @@ using Rhino.AI.Models;
 
 namespace Rhino.AI;
 
-internal sealed class TurnRecorder(Conversation conversation, string agentName)
+internal sealed class TurnRecorder(Conversation conversation, string agentName, Guid agentId, UsageSteps usageSteps)
 {
     private Conversation Conversation { get; } = conversation;
 
     private string AgentName { get; } = agentName;
+
+    private Guid AgentId { get; } = agentId;
+
+    private UsageSteps UsageSteps { get; } = usageSteps;
+
+    private RateLimitTurn? ReachedLimit { get; set; }
+
+    private bool IsLimitExplained { get; set; }
 
     // CLI harnesses report sign-in and launch failures as system messages, and only the last one explains a turn that died.
     private string? LastSystemMessage { get; set; }
@@ -41,6 +49,10 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName)
                 Conversation.RecordUsage(new TokenUsage(usage.InputTokens, usage.OutputTokens));
                 break;
 
+            case RateLimitTurn limit:
+                RecordLimit(limit);
+                break;
+
             case TurnEnd end:
                 RecordEnd(end);
                 break;
@@ -51,7 +63,25 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName)
     {
         if (!HasEnded && LastSystemMessage is { Length: > 0 } message)
             Conversation.FailTurn(message);
+
+        // Only a Claude turn ends on UsageLimit, so a limit reached on any other ending still needs its own line.
+        if (ReachedLimit is RateLimitTurn reached && !IsLimitExplained && UsageSteps.Reach(WindowOf(reached), reached.ResetsAt))
+            Conversation.NoteSystem(UsageLimitText.Reached(AgentName, reached));
     }
+
+    private void RecordLimit(RateLimitTurn limit)
+    {
+        if (limit.LimitReached)
+        {
+            ReachedLimit = limit;
+            return;
+        }
+
+        if (limit.UsedPercent is int used && UsageSteps.Cross(WindowOf(limit), used, limit.ResetsAt) is not null)
+            Conversation.NoteSystem(UsageLimitText.Step(AgentName, limit, used));
+    }
+
+    private UsageWindow WindowOf(RateLimitTurn limit) => new(AgentId, limit.Window, limit.Scope);
 
     private void RecordEnd(TurnEnd end)
     {
@@ -76,6 +106,12 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName)
 
             case StopReason.MaxTokens:
                 Conversation.FailTurn(LOC.STR("Reply was cut off at the max output token limit."));
+                return;
+
+            case StopReason.UsageLimit when ReachedLimit is RateLimitTurn reached:
+                IsLimitExplained = true;
+                UsageSteps.Reach(WindowOf(reached), reached.ResetsAt);
+                Conversation.FailTurn(UsageLimitText.Reached(AgentName, reached));
                 return;
         }
 

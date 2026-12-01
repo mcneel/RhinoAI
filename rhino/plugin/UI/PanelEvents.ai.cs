@@ -32,6 +32,7 @@ namespace Rhino.AI.UI;
 [JsonDerivedType(typeof(NoticeEvent), "notice")]
 [JsonDerivedType(typeof(StatusEvent), "status")]
 [JsonDerivedType(typeof(McpsEvent), "mcps")]
+[JsonDerivedType(typeof(UsageEvent), "usage")]
 [JsonDerivedType(typeof(ZoomEvent), "zoom")]
 [JsonDerivedType(typeof(ReloadEvent), "reload")]
 internal abstract record PanelEvent;
@@ -61,6 +62,9 @@ internal sealed record McpsEvent(IReadOnlyList<PanelMcp> Mcps) : PanelEvent;
 
 // Kind is stdio, http or memory. Tools is 0 until a lazily started MCP has been initialized.
 internal sealed record PanelMcp(string Name, string Kind, int Tools, bool Enabled, bool CanToggle);
+
+internal sealed record UsageEvent(string? Agent, IReadOnlyList<PanelUsageLimit> Limits, string? Note) : PanelEvent;
+internal sealed record PanelUsageLimit(string Label, int? UsedPercent, bool Reached, string? ResetsAt);
 
 // The host owns the menu, the panel owns the zoom ladder, so this carries an intent rather than a
 // level and the ladder is never duplicated on this side. "set" is the exception: the stored level.

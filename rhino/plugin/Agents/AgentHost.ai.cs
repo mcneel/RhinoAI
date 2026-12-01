@@ -13,6 +13,8 @@ internal static class AgentHost
 
     private static Dictionary<uint, Guid> ActiveIds { get; } = new();
 
+    private static UsageSteps UsageSteps { get; } = new(() => DateTimeOffset.UtcNow);
+
     static AgentHost()
     {
         RhinoDoc.CloseDocument += OnCloseDocument;
@@ -80,7 +82,7 @@ internal static class AgentHost
         if (definition.GetAgent(PlugInRegistry.Register()!) is not { } agent || WithOwnHarness(agent) is not { } harnessed)
             return false;
 
-        runner = AgentRunner.Start(definition, harnessed, DocTitle(doc));
+        runner = AgentRunner.Start(definition, harnessed, DocTitle(doc), UsageSteps);
         Runners[key] = runner;
         return true;
     }
@@ -98,7 +100,7 @@ internal static class AgentHost
         if (Runners.Remove(key, out AgentRunner? prior))
             SafeDispose(prior);
 
-        runner = AgentRunner.Resume(definition, harnessed, dto);
+        runner = AgentRunner.Resume(definition, harnessed, dto, UsageSteps);
         Runners[key] = runner;
         SetActive(doc, definition.Id);
         return true;

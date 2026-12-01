@@ -19,14 +19,15 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
     public override async IAsyncEnumerable<ITurn> StreamLoopAsync(Agent agent, IEnumerable<ITurn> start, [EnumeratorCancellation] CancellationToken token)
     {
-        if (agent.Model is not ClaudeDesktopModel) yield break;
+        if (agent.Model is not ClaudeDesktopModel model) yield break;
+        string exePath = model.ExePath ?? throw new FileNotFoundException("Claude CLI not found.");
 
         string prompt = UserLine(start.OfType<MessageTurn>().Last(m => m.Role == RoleType.User));
 
         List<ITurn> turns = new(start);
 
         Guid sessionId = agent.Config.SessionId == Guid.Empty ? Guid.NewGuid() : agent.Config.SessionId;
-        using AIProcess process = CreateClaude(agent, sessionId, turns, token);
+        using AIProcess process = CreateClaude(agent, exePath, sessionId, turns, token);
         if (TryStart(process) is ITurn failTurn)
         {
             yield return failTurn;
@@ -35,13 +36,21 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
         using CancellationTokenRegistration _ = token.Register(process.Kill);
 
+        Task<IReadOnlyList<RateLimitTurn>> limits = ClaudeUsage.ReadAsync(this, exePath, Config.CurrentWorkingDirectory, token);
+
         ClaudeControlChannel channel = new(this, agent, process.StandardInput, token);
         Task writing = channel.SendAsync(prompt);
 
         bool ended = false;
         await foreach (ITurn turn in StreamLoopAsync(process, agent, sessionId, channel, token))
         {
-            ended |= turn is TurnEnd;
+            if (turn is TurnEnd)
+            {
+                ended = true;
+                foreach (RateLimitTurn limit in await limits.ConfigureAwait(false))
+                    yield return limit;
+            }
+
             yield return turn;
         }
 
@@ -65,7 +74,12 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
         // No exit code as the reason: stderr says why, and "1" does not.
         if (!ended)
+        {
+            foreach (RateLimitTurn limit in await limits.ConfigureAwait(false))
+                yield return limit;
+
             yield return new TurnEnd(StopReason.Error, process.ErrorTail);
+        }
     }
 
     public override async Task<IEnumerable<ITurn>> LoopAsync(Agent agent, IEnumerable<ITurn> start, CancellationToken token)
@@ -123,9 +137,8 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         }
     }
 
-    private AIProcess CreateClaude(Agent agent, Guid sessionId, IEnumerable<ITurn> start, CancellationToken token)
+    private AIProcess CreateClaude(Agent agent, string exePath, Guid sessionId, IEnumerable<ITurn> start, CancellationToken token)
     {
-        string exePath = (agent.Model as ClaudeDesktopModel)?.ExePath ?? throw new FileNotFoundException("Claude CLI not found.");
         Process process = NewProcess(exePath, Config.CurrentWorkingDirectory);
 
         process.StartInfo.Environment["MCP_TIMEOUT"] = ((long)McpTimeouts.Startup.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);

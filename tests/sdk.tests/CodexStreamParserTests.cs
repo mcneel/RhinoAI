@@ -13,8 +13,6 @@ public class CodexStreamParserTests
 
     private sealed class Replay
     {
-        public List<CodexRateLimits> RateLimits { get; } = [];
-
         public CodexStreamParser Parser { get; }
 
         public Replay()
@@ -28,7 +26,7 @@ public class CodexStreamParserTests
             ]));
             harness.AddMcp(mcp);
 
-            Parser = new(harness, new Dictionary<string, Mcp> { ["Test"] = mcp }, RateLimits.Add);
+            Parser = new(harness, new Dictionary<string, Mcp> { ["Test"] = mcp });
         }
 
         public List<ITurn> Run(string recording)
@@ -39,8 +37,7 @@ public class CodexStreamParserTests
                 if (JsonNode.Parse(line) is not JsonObject message) continue;
                 if (message["id"] is not null || message["method"]?.GetValue<string>() is not string method) continue;
 
-                if (Parser.Parse(method, message["params"] as JsonObject ?? []) is ITurn turn)
-                    turns.Add(turn);
+                turns.AddRange(Parser.Parse(method, message["params"] as JsonObject ?? []));
             }
 
             return turns;
@@ -52,8 +49,8 @@ public class CodexStreamParserTests
     [Test]
     public void PlainReply()
     {
-        Replay replay = new();
-        List<ITurn> turns = replay.Run("codex-reply.jsonl");
+        List<ITurn> all = new Replay().Run("codex-reply.jsonl");
+        List<ITurn> turns = all.Where(t => t is not RateLimitTurn).ToList();
 
         Assert.That(turns.Select(t => t.GetType()), Is.EqualTo(new[] { typeof(TurnStart), typeof(MessageTurn), typeof(UsageTurn), typeof(TurnEnd) }));
 
@@ -69,17 +66,18 @@ public class CodexStreamParserTests
         Assert.That(end.Reason, Is.EqualTo(StopReason.EndTurn));
         Assert.That(end.TokenCount, Is.Null);
 
-        CodexRateLimits limits = replay.RateLimits.Single();
-        Assert.That(limits.Primary, Is.EqualTo(new CodexRateLimitWindow(9, 300, DateTimeOffset.FromUnixTimeSeconds(1795813573))));
-        Assert.That(limits.Secondary, Is.EqualTo(new CodexRateLimitWindow(3, 10080, DateTimeOffset.FromUnixTimeSeconds(1796350759))));
-        Assert.That(limits.PlanType, Is.EqualTo("plus"));
-        Assert.That(limits.LimitReached, Is.Null);
+        List<RateLimitTurn> limits = all.OfType<RateLimitTurn>().ToList();
+        Assert.That(limits.Select(l => (l.Window, l.Scope, l.UsedPercent, l.LimitReached, l.ResetsAt)), Is.EqualTo(new (TimeSpan?, string?, int?, bool, DateTimeOffset?)[]
+        {
+            (TimeSpan.FromHours(5), null, 9, false, DateTimeOffset.FromUnixTimeSeconds(1795813573)),
+            (TimeSpan.FromDays(7), null, 3, false, DateTimeOffset.FromUnixTimeSeconds(1796350759)),
+        }));
     }
 
     [Test]
     public void FailedAndSucceededToolCalls()
     {
-        List<ITurn> turns = new Replay().Run("codex-tools.jsonl").Where(t => t is not UsageTurn).ToList();
+        List<ITurn> turns = new Replay().Run("codex-tools.jsonl").Where(t => t is not UsageTurn and not RateLimitTurn).ToList();
 
         Assert.That(turns.Select(t => t.GetType()), Is.EqualTo(new[]
         {
@@ -124,19 +122,41 @@ public class CodexStreamParserTests
     }
 
     [Test]
-    public void WarnsOnceWhenALimitIsNearlyUsed()
+    public void EveryRateLimitUpdateIsReported()
     {
         Replay replay = new();
         const string nearlyUsed = """{"rateLimits":{"primary":{"usedPercent":85,"windowDurationMins":300},"secondary":null,"planType":"plus","rateLimitReachedType":null}}""";
 
-        ITurn? first = replay.Parser.Parse("account/rateLimits/updated", Params(nearlyUsed));
-        ITurn? second = replay.Parser.Parse("account/rateLimits/updated", Params(nearlyUsed));
+        RateLimitTurn first = (RateLimitTurn)replay.Parser.Parse("account/rateLimits/updated", Params(nearlyUsed)).Single();
+        IReadOnlyList<ITurn> second = replay.Parser.Parse("account/rateLimits/updated", Params(nearlyUsed));
 
-        Assert.That(first, Is.TypeOf<MessageTurn>());
-        Assert.That(first!.Role, Is.EqualTo(RoleType.System));
-        Assert.That(first.Data, Is.EqualTo("Codex usage: 85% of your 5-hour limit used."));
-        Assert.That(second, Is.Null);
-        Assert.That(replay.RateLimits, Has.Count.EqualTo(2));
+        Assert.That(first.Window, Is.EqualTo(TimeSpan.FromHours(5)));
+        Assert.That(first.UsedPercent, Is.EqualTo(85));
+        Assert.That(first.LimitReached, Is.False);
+        Assert.That(first.ResetsAt, Is.Null);
+        Assert.That(second, Has.Count.EqualTo(1), "Deciding what to show, and how often, is the panel's job.");
+    }
+
+    [Test]
+    public void ReachedLimitMarksTheFullestWindow()
+    {
+        const string reached = """{"rateLimits":{"primary":{"usedPercent":100,"windowDurationMins":300,"resetsAt":1795813573},"secondary":{"usedPercent":40,"windowDurationMins":10080},"rateLimitReachedType":"rate_limit_reached"}}""";
+
+        List<RateLimitTurn> limits = new Replay().Parser.Parse("account/rateLimits/updated", Params(reached)).Cast<RateLimitTurn>().ToList();
+
+        Assert.That(limits.Select(l => l.LimitReached), Is.EqualTo(new[] { true, false }));
+        Assert.That(limits[0].ResetsAt, Is.EqualTo(DateTimeOffset.FromUnixTimeSeconds(1795813573)));
+    }
+
+    [Test]
+    public void ReachedLimitWithoutWindowsIsStillReported()
+    {
+        const string reached = """{"rateLimits":{"primary":null,"secondary":null,"rateLimitReachedType":"rate_limit_reached"}}""";
+
+        RateLimitTurn limit = (RateLimitTurn)new Replay().Parser.Parse("account/rateLimits/updated", Params(reached)).Single();
+
+        Assert.That(limit.LimitReached, Is.True);
+        Assert.That(limit.Window, Is.Null);
     }
 
     [TestCase("""{"turn":{"status":"interrupted"}}""", StopReason.Cancelled, "")]
@@ -144,7 +164,7 @@ public class CodexStreamParserTests
     [TestCase("""{"turn":{"status":"failed"}}""", StopReason.Error, "Codex turn failed.")]
     public void TurnCompletedCarriesItsStatus(string parameters, StopReason reason, string message)
     {
-        TurnEnd end = (TurnEnd)new Replay().Parser.Parse("turn/completed", Params(parameters))!;
+        TurnEnd end = (TurnEnd)new Replay().Parser.Parse("turn/completed", Params(parameters)).Single();
 
         Assert.That(end.Reason, Is.EqualTo(reason));
         Assert.That(end.Data, Is.EqualTo(message));

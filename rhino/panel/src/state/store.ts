@@ -17,6 +17,7 @@ import {
   type HostEvent,
   type HostInfo,
   type McpInfo,
+  type UsageReport,
   type NoticeLevel,
   type PendingPermission,
   type PendingQuestion,
@@ -109,6 +110,8 @@ export class Store {
   readonly activeAgentName = signal<string | null>(null);
   /** null until the host answers an `mcps.list`, and again whenever the agent changes under it. */
   readonly mcps = signal<readonly McpInfo[] | null>(null);
+  /** null while the host reads the agent's plan usage, which takes a CLI launch. */
+  readonly usage = signal<UsageReport | null>(null);
   readonly context = signal<readonly ContextItem[]>([]);
   readonly history = signal<readonly HistoryEntry[]>([]);
   readonly session = signal<SessionView | null>(null);
@@ -165,12 +168,19 @@ export class Store {
 
       case 'agents':
         this.agents.set(event.agents);
-        if (this.activeAgentName() !== event.active) this.mcps.set(null);
+        if (this.activeAgentName() !== event.active) {
+          this.mcps.set(null);
+          this.usage.set(null);
+        }
         this.activeAgentName.set(event.active);
         return;
 
       case 'mcps':
         this.mcps.set(event.mcps);
+        return;
+
+      case 'usage':
+        this.usage.set(event);
         return;
 
       case 'context':

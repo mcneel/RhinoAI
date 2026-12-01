@@ -126,10 +126,18 @@ internal static class PanelStrings
         ["mcp.toolCountOne"] = LOC.STR("1 tool"),
         ["mcp.toolCountMany"] = LOC.STR("{0} tools"),
 
+        ["usage.title"] = LOC.STR("Plan usage"),
+        ["usage.loading"] = LOC.STR("Checking usage…"),
+        ["usage.percent"] = LOC.STR("{0}% used"),
+        ["usage.reached"] = LOC.STR("Limit reached"),
+        ["usage.resets"] = LOC.STR("Resets {0}"),
+        ["usage.close"] = LOC.STR("Close"),
+
         ["cmd.newHint"] = Localization.LocalizeString("Start a fresh conversation", 155),
         ["cmd.historyHint"] = Localization.LocalizeString("Browse past conversations", 156),
         ["cmd.agentHint"] = Localization.LocalizeString("Switch agent or model", 157),
         ["cmd.loginHint"] = Localization.LocalizeString("Sign in to the selected CLI agent", 158),
+        ["cmd.usageHint"] = LOC.STR("Show plan usage for the selected CLI agent"),
         ["cmd.stopHint"] = Localization.LocalizeString("Cancel the running turn", 159),
         ["cmd.settingsHint"] = Localization.LocalizeString("Open AI settings", 160),
 

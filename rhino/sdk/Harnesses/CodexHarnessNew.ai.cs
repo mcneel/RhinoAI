@@ -17,19 +17,11 @@ using Rhino.AI.Models;
 
 namespace Rhino.AI;
 
-internal sealed record CodexRateLimitWindow(int UsedPercent, long? WindowMinutes, DateTimeOffset? ResetsAt);
-
-internal sealed record CodexRateLimits(CodexRateLimitWindow? Primary, CodexRateLimitWindow? Secondary, string? PlanType, string? LimitReached);
-
 internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
 {
 
     private static readonly string[] DisabledFeatures = ["shell_tool", "unified_exec", "multi_agent", "goals",
         "view_image", "sleep_tool", "apps", "tool_suggest", "remote_plugin", "browser_use", "computer_use"];
-
-    public CodexRateLimits? RateLimits { get; private set; }
-
-    public event EventHandler<CodexRateLimits>? RateLimitsUpdated;
 
     public override async IAsyncEnumerable<ITurn> StreamLoopAsync(Agent agent, IEnumerable<ITurn> start, [EnumeratorCancellation] CancellationToken token)
     {
@@ -52,12 +44,6 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
         }
 
         await running.ConfigureAwait(false);
-    }
-
-    private void ReportRateLimits(CodexRateLimits limits)
-    {
-        RateLimits = limits;
-        RateLimitsUpdated?.Invoke(this, limits);
     }
 
     internal static JsonObject ClientInfo() => new()
@@ -144,7 +130,7 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
             Owner = owner;
             Agent = agent;
             Model = model;
-            Parser = new(owner, Servers, owner.ReportRateLimits);
+            Parser = new(owner, Servers);
 
             Process = NewAppServer(
                 model.ExePath ?? throw new FileNotFoundException("Codex CLI not found."),
@@ -375,15 +361,12 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
 
         private void OnNotification(string method, JsonObject parameters)
         {
-            switch (Parser.Parse(method, parameters))
+            foreach (ITurn turn in Parser.Parse(method, parameters))
             {
-                case TurnEnd end:
+                if (turn is TurnEnd end)
                     TurnEnded.TrySetResult(end);
-                    break;
-
-                case ITurn turn:
+                else
                     Write(turn);
-                    break;
             }
         }
 

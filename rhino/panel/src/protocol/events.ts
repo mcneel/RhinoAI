@@ -32,6 +32,20 @@ export interface AgentInfo {
 export type McpKind = 'stdio' | 'http' | 'memory';
 
 /** An MCP on the active agent's harness. `tools` is 0 until a lazily started MCP has been initialized. */
+export interface UsageLimitInfo {
+  label: string;
+  usedPercent?: number;
+  reached: boolean;
+  resetsAt?: string;
+}
+
+export interface UsageReport {
+  agent?: string;
+  limits: UsageLimitInfo[];
+  /** Why there are no limits to show: an API agent, a missing CLI, or a sign-in without a plan. */
+  note?: string;
+}
+
 export interface McpInfo {
   name: string;
   kind: McpKind;
@@ -228,6 +242,7 @@ export type HostEvent =
   | { type: 'notice'; level: NoticeLevel; text: string }
   | { type: 'status'; text: string | null }
   | { type: 'mcps'; mcps: McpInfo[] }
+  | ({ type: 'usage' } & UsageReport)
   // The host owns the right-click menu, but the panel owns the zoom ladder, so the menu sends back
   // an intent rather than a level. `set` is the other direction: the level the host had stored.
   | { type: 'zoom'; action: 'in' | 'out' | 'reset' }
@@ -258,6 +273,7 @@ export type PanelCommand =
   | { type: 'conversation.exitReview' }
   | { type: 'agent.select'; name: string }
   | { type: 'agent.login' }
+  | { type: 'agent.usage' }
   | { type: 'question.answer'; items: QuestionAnswer[] }
   | { type: 'question.dismiss'; ids: string[] }
   | { type: 'permission.answer'; id: string; answer: PermissionAnswer }

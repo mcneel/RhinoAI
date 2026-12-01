@@ -973,6 +973,24 @@ export class MockHost implements Bridge {
         this.notice('info', 'The Rhino host would open your browser to sign in to the selected CLI agent.');
         return;
 
+      case 'agent.usage': {
+        const hours = (count: number): string => new Date(Date.now() + count * 3_600_000).toISOString();
+        window.setTimeout(
+          () =>
+            this.emit({
+              type: 'usage',
+              agent: 'Claude Code',
+              limits: [
+                { label: '5-hour limit', usedPercent: 25, reached: false, resetsAt: hours(2) },
+                { label: 'Weekly limit', usedPercent: 78, reached: false, resetsAt: hours(80) },
+                { label: 'Weekly Fable limit', usedPercent: 0, reached: false, resetsAt: hours(80) },
+              ],
+            }),
+          900,
+        );
+        return;
+      }
+
       case 'url.open':
         window.open(command.url, '_blank', 'noopener');
         return;

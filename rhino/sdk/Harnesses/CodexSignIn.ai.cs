@@ -15,7 +15,6 @@ internal sealed class CodexSignIn(string exePath, string workingDirectory, strin
 
     public static TimeSpan SignInLimit { get; } = TimeSpan.FromMinutes(10);
 
-    private const long InitializeId = 1;
     private const long AccountId = 2;
 
     private string ExePath { get; } = exePath;
@@ -41,9 +40,9 @@ internal sealed class CodexSignIn(string exePath, string workingDirectory, strin
 
         try
         {
-            if (!await InitializeAsync(codex).ConfigureAwait(false)) return CliAuthState.Unknown;
+            if (!await CodexRpc.InitializeAsync(codex).ConfigureAwait(false)) return CliAuthState.Unknown;
 
-            JsonObject? reply = await CallAsync(codex, AccountId, "account/read", new JsonObject()).ConfigureAwait(false);
+            JsonObject? reply = await CodexRpc.CallAsync(codex, AccountId, "account/read", new JsonObject()).ConfigureAwait(false);
             return ReadAccount(reply?["result"]);
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
@@ -109,78 +108,22 @@ internal sealed class CodexSignIn(string exePath, string workingDirectory, strin
 
     private async Task<CliSignInResult?> SignInOverRpcAsync(Process codex)
     {
-        if (!await InitializeAsync(codex).ConfigureAwait(false)) return null;
+        if (!await CodexRpc.InitializeAsync(codex).ConfigureAwait(false)) return null;
 
-        JsonObject? started = await CallAsync(codex, AccountId, "account/login/start", new JsonObject { ["type"] = "chatgpt" }).ConfigureAwait(false);
+        JsonObject? started = await CodexRpc.CallAsync(codex, AccountId, "account/login/start", new JsonObject { ["type"] = "chatgpt" }).ConfigureAwait(false);
         if (started is null) return null;
         if (started["error"] is JsonNode error) return new CliSignInResult.Failed(Text(error["message"]) ?? error.ToJsonString());
         if (Text(started["result"]?["authUrl"]) is not string url) return new CliSignInResult.Failed(null);
 
         if (!OpenBrowser(url)) return new CliSignInResult.CouldNotOpenBrowser();
 
-        JsonObject? completed = await NextAsync(codex, message => Text(message["method"]) == "account/login/completed").ConfigureAwait(false);
+        JsonObject? completed = await CodexRpc.NextAsync(codex, message => Text(message["method"]) == "account/login/completed").ConfigureAwait(false);
         if (completed is null) return null;
 
         JsonNode? outcome = completed["params"];
         return Flag(outcome?["success"]) == true
             ? new CliSignInResult.SignedIn()
             : new CliSignInResult.Failed(Text(outcome?["error"]));
-    }
-
-    private static async Task<bool> InitializeAsync(Process codex)
-    {
-        JsonObject? reply = await CallAsync(codex, InitializeId, "initialize", new JsonObject { ["clientInfo"] = CodexHarness.ClientInfo() }).ConfigureAwait(false);
-        if (reply is null || reply["error"] is not null) return false;
-
-        await SendAsync(codex, new JsonObject { ["method"] = "initialized" }).ConfigureAwait(false);
-        return true;
-    }
-
-    private static async Task<JsonObject?> CallAsync(Process codex, long id, string method, JsonObject parameters)
-    {
-        await SendAsync(codex, new JsonObject { ["id"] = id, ["method"] = method, ["params"] = parameters }).ConfigureAwait(false);
-        return await NextAsync(codex, message => message["method"] is null && message["id"] is JsonValue reply && reply.TryGetValue(out long replyId) && replyId == id).ConfigureAwait(false);
-    }
-
-    private static async Task<JsonObject?> NextAsync(Process codex, Func<JsonObject, bool> isWanted)
-    {
-        string? line;
-        while ((line = await codex.StandardOutput.ReadLineAsync().ConfigureAwait(false)) is not null)
-        {
-            if (Parse(line) is not JsonObject message) continue;
-
-            if (message["id"] is JsonNode requestId && message["method"] is not null)
-            {
-                await SendAsync(codex, new JsonObject
-                {
-                    ["id"] = requestId.DeepClone(),
-                    ["error"] = new JsonObject { ["code"] = -32601, ["message"] = "Rhino is only signing in." },
-                }).ConfigureAwait(false);
-                continue;
-            }
-
-            if (isWanted(message)) return message;
-        }
-
-        return null;
-    }
-
-    private static async Task SendAsync(Process codex, JsonObject message)
-    {
-        await codex.StandardInput.WriteLineAsync(message.ToJsonString()).ConfigureAwait(false);
-        await codex.StandardInput.FlushAsync().ConfigureAwait(false);
-    }
-
-    private static JsonNode? Parse(string line)
-    {
-        try
-        {
-            return JsonNode.Parse(line);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? text) ? text : null;

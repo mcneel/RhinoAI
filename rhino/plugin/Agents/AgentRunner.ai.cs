@@ -32,27 +32,30 @@ internal sealed class AgentRunner : IDisposable
 
     private CliSignInRunner SignIn { get; }
 
+    private UsageSteps UsageSteps { get; }
+
     public string Key => DefinitionId.ToString();
 
     public string Name => Definition?.DisplayName ?? Key;
 
     public bool Runs(Agent agent) => ReferenceEquals(Agent, agent);
 
-    private AgentRunner(IAgentDefinition definition, Agent agent, Conversation conversation)
+    private AgentRunner(IAgentDefinition definition, Agent agent, Conversation conversation, UsageSteps usageSteps)
     {
         DefinitionId = definition.Id;
         Agent = agent;
         Conversation = conversation;
         SignIn = new CliSignInRunner(conversation);
+        UsageSteps = usageSteps;
     }
 
-    public static AgentRunner Start(IAgentDefinition definition, Agent agent, string docTitle) =>
-        new(definition, agent, new Conversation(Guid.NewGuid(), definition.Id.ToString(), docTitle));
+    public static AgentRunner Start(IAgentDefinition definition, Agent agent, string docTitle, UsageSteps usageSteps) =>
+        new(definition, agent, new Conversation(Guid.NewGuid(), definition.Id.ToString(), docTitle), usageSteps);
 
-    public static AgentRunner Resume(IAgentDefinition definition, Agent agent, ConversationDto dto)
+    public static AgentRunner Resume(IAgentDefinition definition, Agent agent, ConversationDto dto, UsageSteps usageSteps)
     {
         Conversation restored = Conversation.Restore(dto, definition.Id.ToString());
-        AgentRunner runner = new(definition, agent, restored);
+        AgentRunner runner = new(definition, agent, restored, usageSteps);
 
         if (definition is CliAgentDefinition)
             agent.Config.SessionId = restored.AgentSessionId;
@@ -81,7 +84,7 @@ internal sealed class AgentRunner : IDisposable
         Agent.Harness.Config.CurrentWorkingDirectory = cwd;
 
         Conversation.BeginTurn(message.Text, [.. message.Attachments.Select(static a => a.Info)]);
-        TurnRecorder recorder = new(Conversation, Name);
+        TurnRecorder recorder = new(Conversation, Name, DefinitionId, UsageSteps);
         try
         {
             await foreach (ITurn turn in Agent.StreamAsync(Contents(message), cancellation.Token).ConfigureAwait(false))
@@ -130,10 +133,42 @@ internal sealed class AgentRunner : IDisposable
             Conversation.NoteSystem(string.Format(LOC.STR("{0} does not need a sign-in. API keys are set in AI settings."), Name));
     }
 
+    public async Task<UsageReading> ReadUsageAsync()
+    {
+        IModel? model = Agent.Model;
+        Task<IReadOnlyList<RateLimitTurn>>? reading = model switch
+        {
+            ClaudeDesktopModel { ExePath: string exePath } => ClaudeUsage.ReadAsync(Agent.Harness, exePath, Path.GetTempPath(), CancellationToken.None),
+            CodexDesktopModel { ExePath: string exePath } => CodexUsage.ReadAsync(exePath, Path.GetTempPath(), CodexHome, CancellationToken.None),
+            _ => null,
+        };
+
+        if (reading is null)
+            return model is DesktopModel ? new UsageReading.CliNotFound() : new UsageReading.NoPlan();
+
+        IReadOnlyList<RateLimitTurn> limits = await reading.ConfigureAwait(false);
+        foreach (RateLimitTurn limit in limits)
+            MarkShown(limit);
+
+        return new UsageReading.Read(limits);
+    }
+
+    // Steps the usage panel already showed would otherwise be announced again on the next turn.
+    private void MarkShown(RateLimitTurn limit)
+    {
+        UsageWindow window = new(DefinitionId, limit.Window, limit.Scope);
+        if (limit.LimitReached)
+            UsageSteps.Reach(window, limit.ResetsAt);
+        else if (limit.UsedPercent is int used)
+            UsageSteps.Cross(window, used, limit.ResetsAt);
+    }
+
+    private string? CodexHome => Agent.Config.UseLocalSettings ? null : CodexDesktopModel.IsolatedCodexHome;
+
     private ICliSignIn? SignInFor(IModel? model) => model switch
     {
         ClaudeDesktopModel { ExePath: string exePath } => new ClaudeSignIn(exePath, Path.GetTempPath()),
-        CodexDesktopModel { ExePath: string exePath } => new CodexSignIn(exePath, Path.GetTempPath(), Agent.Config.UseLocalSettings ? null : CodexDesktopModel.IsolatedCodexHome),
+        CodexDesktopModel { ExePath: string exePath } => new CodexSignIn(exePath, Path.GetTempPath(), CodexHome),
         _ => null,
     };
 

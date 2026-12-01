@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Collections.Generic;
 
@@ -8,39 +7,21 @@ using Rhino.AI.Models;
 
 namespace Rhino.AI;
 
-internal sealed class CodexStreamParser(Harness harness, IReadOnlyDictionary<string, Mcp> servers, Action<CodexRateLimits> onRateLimits)
+internal sealed class CodexStreamParser(Harness harness, IReadOnlyDictionary<string, Mcp> servers)
 {
 
-    private const int WarnPercent = 80;
-
-    private bool HasWarned { get; set; }
-
-    public ITurn? Parse(string method, JsonObject parameters)
+    public IReadOnlyList<ITurn> Parse(string method, JsonObject parameters) => method switch
     {
-        switch (method)
-        {
-            case "turn/started":
-                return new TurnStart();
+        "turn/started" => [new TurnStart()],
+        "item/started" => One(parameters["item"] is JsonObject started ? ToolCallTurn(started) : null),
+        "item/completed" => One(parameters["item"] is JsonObject completed ? CompletedTurn(completed) : null),
+        "thread/tokenUsage/updated" => One(UsageOf(parameters["tokenUsage"]?["last"])),
+        "account/rateLimits/updated" => RateLimitTurns(parameters["rateLimits"]),
+        "turn/completed" => [TurnEndOf(parameters["turn"])],
+        _ => [],
+    };
 
-            case "item/started":
-                return parameters["item"] is JsonObject started ? ToolCallTurn(started) : null;
-
-            case "item/completed":
-                return parameters["item"] is JsonObject completed ? CompletedTurn(completed) : null;
-
-            case "thread/tokenUsage/updated":
-                return UsageOf(parameters["tokenUsage"]?["last"]);
-
-            case "account/rateLimits/updated":
-                return RateLimitWarning(parameters["rateLimits"]);
-
-            case "turn/completed":
-                return TurnEndOf(parameters["turn"]);
-
-            default:
-                return null;
-        }
-    }
+    private static IReadOnlyList<ITurn> One(ITurn? turn) => turn is null ? [] : [turn];
 
     private string McpNameOf(string? server)
         => server is not null && servers.TryGetValue(server, out Mcp? mcp) ? mcp.Name : server ?? string.Empty;
@@ -123,63 +104,38 @@ internal sealed class CodexStreamParser(Harness harness, IReadOnlyDictionary<str
         _ => new TurnEnd(StopReason.Error, turn?["error"]?["message"]?.GetValue<string>() ?? "Codex turn failed."),
     };
 
-    private MessageTurn? RateLimitWarning(JsonNode? node)
+    internal static IReadOnlyList<ITurn> RateLimitTurns(JsonNode? limits)
     {
-        if (node is null) return null;
+        if (limits is null) return [];
 
-        CodexRateLimits limits = new(
-            Window(node["primary"]),
-            Window(node["secondary"]),
-            node["planType"]?.GetValue<string>(),
-            node["rateLimitReachedType"]?.GetValue<string>());
+        JsonNode?[] windows = [limits["primary"], limits["secondary"]];
+        int fullest = windows.Max(window => UsedPercent(window) ?? 0);
+        bool isReached = limits["rateLimitReachedType"]?.GetValue<string>() is not null;
 
-        onRateLimits(limits);
+        List<ITurn> turns = new(windows.Length);
+        foreach (JsonNode? window in windows)
+        {
+            if (window is null || UsedPercent(window) is not int used) continue;
 
-        if (HasWarned || Warning(limits) is not string warning) return null;
-        HasWarned = true;
-        return new MessageTurn(warning, RoleType.System);
+            long? minutes = Long(window["windowDurationMins"]);
+            long? resetsAt = Long(window["resetsAt"]);
+
+            // Codex names the kind of limit reached, not the window, so the fullest window carries it.
+            turns.Add(new RateLimitTurn(
+                minutes is long length ? TimeSpan.FromMinutes(length) : null,
+                scope: null,
+                used,
+                limitReached: isReached && used == fullest,
+                resetsAt is long seconds ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null));
+        }
+
+        if (isReached && turns.Count == 0)
+            turns.Add(new RateLimitTurn(window: null, scope: null, usedPercent: null, limitReached: true, resetsAt: null));
+
+        return turns;
     }
 
-    private static CodexRateLimitWindow? Window(JsonNode? node)
-    {
-        if (node is null) return null;
-
-        long? resetsAt = Long(node["resetsAt"]);
-        return new CodexRateLimitWindow(
-            (int)(Long(node["usedPercent"]) ?? 0),
-            Long(node["windowDurationMins"]),
-            resetsAt is long seconds ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null);
-    }
-
-    private static string? Warning(CodexRateLimits limits)
-    {
-        CodexRateLimitWindow? fullest = new[] { limits.Primary, limits.Secondary }
-            .Where(window => window is not null)
-            .OrderByDescending(window => window!.UsedPercent)
-            .FirstOrDefault();
-
-        if (limits.LimitReached is string reached)
-            return $"Codex usage limit reached ({reached}).{Resets(fullest)}";
-
-        if (fullest is null || fullest.UsedPercent < WarnPercent) return null;
-
-        return $"Codex usage: {fullest.UsedPercent}% of your {WindowLabel(fullest.WindowMinutes)} limit used.{Resets(fullest)}";
-    }
-
-    private static string Resets(CodexRateLimitWindow? window)
-        => window?.ResetsAt is DateTimeOffset resetsAt
-            ? $" Resets {resetsAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)}."
-            : string.Empty;
-
-    private static string WindowLabel(long? minutes) => minutes switch
-    {
-        300 => "5-hour",
-        10080 => "weekly",
-        43200 => "30-day",
-        long other when other % 1440 == 0 => $"{other / 1440}-day",
-        long other => $"{other / 60}-hour",
-        null => "usage",
-    };
+    private static int? UsedPercent(JsonNode? window) => Long(window?["usedPercent"]) is long used ? (int)used : null;
 
     private static long? Long(JsonNode? node)
         => node is JsonValue value && value.TryGetValue(out double number) ? (long)number : null;

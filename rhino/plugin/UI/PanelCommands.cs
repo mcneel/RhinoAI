@@ -11,6 +11,7 @@ namespace Rhino.AI.UI;
 [JsonDerivedType(typeof(ExitReviewCommand), "conversation.exitReview")]
 [JsonDerivedType(typeof(SelectAgentCommand), "agent.select")]
 [JsonDerivedType(typeof(LoginCommand), "agent.login")]
+[JsonDerivedType(typeof(UsageCommand), "agent.usage")]
 [JsonDerivedType(typeof(AnswerQuestionCommand), "question.answer")]
 [JsonDerivedType(typeof(DismissQuestionCommand), "question.dismiss")]
 [JsonDerivedType(typeof(AnswerPermissionCommand), "permission.answer")]
@@ -33,6 +34,7 @@ internal sealed record ResumeConversationCommand(string SessionId) : PanelComman
 internal sealed record ExitReviewCommand : PanelCommand;
 internal sealed record SelectAgentCommand(string Name) : PanelCommand;
 internal sealed record LoginCommand : PanelCommand;
+internal sealed record UsageCommand : PanelCommand;
 internal sealed record AnswerQuestionCommand(IReadOnlyList<QuestionAnswer> Items) : PanelCommand;
 internal sealed record DismissQuestionCommand(IReadOnlyList<string> Ids) : PanelCommand;
 internal sealed record AnswerPermissionCommand(string Id, PermissionAnswer Answer) : PanelCommand;

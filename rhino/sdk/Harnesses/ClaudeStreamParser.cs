@@ -30,6 +30,7 @@ internal sealed class ClaudeStreamParser(Harness harness, Guid launchedSessionId
                 "result" => ParseResult(node),
                 "assistant" => ParseAssistant(node),
                 "control_request" => ParseControlRequest(node),
+                "rate_limit_event" => ParseRateLimit(node),
 
                 _ => [],
             };
@@ -175,6 +176,72 @@ internal sealed class ClaudeStreamParser(Harness harness, Guid launchedSessionId
 
     private static List<ITurn> Ending(UsageTurn? usage, TurnEnd end) => usage is null ? [end] : [usage, end];
 
+    private static TimeSpan FiveHours { get; } = TimeSpan.FromHours(5);
+
+    private static TimeSpan OneWeek { get; } = TimeSpan.FromDays(7);
+
+    // An "allowed" event arrives every turn and carries no percentage; the percentages come from /usage instead.
+    private static List<ITurn> ParseRateLimit(JsonNode node)
+    {
+        JsonNode? info = node["rate_limit_info"];
+        if (info?["status"]?.GetValue<string>() != "rejected") return [];
+
+        string? type = info["rateLimitType"]?.GetValue<string>();
+        DateTimeOffset? resetsAt = Number(info["resetsAt"]) is double seconds ? DateTimeOffset.FromUnixTimeSeconds((long)seconds) : null;
+
+        return [new RateLimitTurn(LimitTypeWindow(type), LimitTypeScope(type), usedPercent: null, limitReached: true, resetsAt)];
+    }
+
+    private static TimeSpan? LimitTypeWindow(string? rateLimitType) => rateLimitType switch
+    {
+        "five_hour" => FiveHours,
+        "seven_day" or "seven_day_opus" or "seven_day_sonnet" => OneWeek,
+        _ => null,
+    };
+
+    private static string? LimitTypeScope(string? rateLimitType) => rateLimitType switch
+    {
+        "seven_day_opus" => "Opus",
+        "seven_day_sonnet" => "Sonnet",
+        _ => null,
+    };
+
+    private static List<ITurn> ParseUsageReport(JsonNode report)
+    {
+        if (report["rate_limits"]?["limits"] is not JsonArray limits) return [];
+
+        List<ITurn> turns = new(limits.Count);
+        foreach (JsonNode? limit in limits)
+        {
+            if (limit is null || Number(limit["percent"]) is not double percent) continue;
+
+            JsonNode? scope = limit["scope"];
+            int used = (int)Math.Round(percent);
+
+            turns.Add(new RateLimitTurn(
+                GroupWindow(limit["group"]?.GetValue<string>()),
+                scope?["model"]?["display_name"]?.GetValue<string>() ?? scope?["surface"]?["display_name"]?.GetValue<string>(),
+                used,
+                limitReached: used >= 100,
+                IsoTime(limit["resets_at"]?.GetValue<string>())));
+        }
+
+        return turns;
+    }
+
+    private static TimeSpan? GroupWindow(string? group) => group switch
+    {
+        "session" => FiveHours,
+        "weekly" => OneWeek,
+        _ => null,
+    };
+
+    private static DateTimeOffset? IsoTime(string? text)
+        => DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset parsed) ? parsed : null;
+
+    private static double? Number(JsonNode? node)
+        => node is JsonValue value && value.TryGetValue(out double number) ? number : null;
+
     // A failed --resume has no error code, only this text.
     private static bool IsMissingSession(string error) => error.StartsWith("No conversation found with session ID", StringComparison.Ordinal);
 
@@ -202,6 +269,9 @@ internal sealed class ClaudeStreamParser(Harness harness, Guid launchedSessionId
         bool isApiError = node["is_api_error_message"]?.GetValue<bool>() == true;
         ApiErrorCode = isApiError ? node["error"]?.GetValue<string>() : null;
         if (isApiError) return [];
+
+        // The /usage text repeats these numbers in English, so only the structured copy is kept.
+        if (node["usage_report"] is JsonNode report) return ParseUsageReport(report);
 
         if (node["message"]?["content"] is not JsonArray contents) return [];
 

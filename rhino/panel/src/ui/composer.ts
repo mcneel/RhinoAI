@@ -9,6 +9,7 @@ import type { Attachment, ContextItem } from '../protocol/events.js';
 import type { PanelContext } from './context.js';
 import { icon, type IconName } from './icons.js';
 import { mcpMenu } from './mcpMenu.js';
+import { usageMenu } from './usageMenu.js';
 
 interface Command {
   key: string;
@@ -23,6 +24,17 @@ const COMMANDS: readonly Command[] = [
   { key: 'history', label: '/history', hint: 'cmd.historyHint', icon: 'history', run: (c) => c.ui.openOverlay('history') },
   { key: 'agent', label: '/agent', hint: 'cmd.agentHint', icon: 'agent', run: (c) => c.ui.openOverlay('agents') },
   { key: 'login', label: '/login', hint: 'cmd.loginHint', icon: 'agent', run: (c) => c.send({ type: 'agent.login' }) },
+  {
+    key: 'usage',
+    label: '/usage',
+    hint: 'cmd.usageHint',
+    icon: 'bolt',
+    run: (c) => {
+      c.store.usage.set(null);
+      c.send({ type: 'agent.usage' });
+      c.ui.overlay.set('usage');
+    },
+  },
   { key: 'stop', label: '/stop', hint: 'cmd.stopHint', icon: 'stop', run: (c) => c.send({ type: 'cancel' }) },
   { key: 'settings', label: '/settings', hint: 'cmd.settingsHint', icon: 'settings', run: (c) => c.send({ type: 'settings.open' }) },
 ];
@@ -268,6 +280,10 @@ export function composer(ctx: PanelContext): Child {
     when(
       () => ui.overlay() === 'mcps',
       () => mcpMenu(ctx),
+    ),
+    when(
+      () => ui.overlay() === 'usage',
+      () => usageMenu(ctx),
     ),
     when(
       () => ui.pickedContext().length > 0,

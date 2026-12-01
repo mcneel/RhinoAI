@@ -338,6 +338,26 @@ try {
   await page.keyboard.press('Escape');
   await wait(150);
 
+  await type('/usage');
+  await wait(200);
+  await page.keyboard.press('Enter');
+  await wait(150);
+  const usageLoading = await page.evaluate(() => document.querySelector('.usage-menu .menu-note')?.textContent ?? null);
+  check('/usage opens the usage panel while the host reads', usageLoading !== null, `${usageLoading}`);
+  const usageRows = await until(page, () => document.querySelectorAll('.usage-menu .usage-row').length, 3000);
+  check('the usage panel lists each limit', usageRows === 3, `${usageRows} rows`);
+  await blurPanel();
+  const usage = await page.evaluate(() => ({
+    open: document.querySelectorAll('.usage-menu').length,
+    high: document.querySelectorAll('.usage-menu .usage-row.high').length,
+    draft: document.querySelector('.composer textarea').value,
+  }));
+  check('the usage panel stays open when focus leaves the panel', usage.open === 1 && usage.high === 1 && usage.draft === '', JSON.stringify(usage));
+  await shot('04b-usage');
+  await page.click('.usage-head .icon-btn');
+  await wait(150);
+  check('the usage panel closes from its close button', (await page.evaluate(() => document.querySelectorAll('.usage-menu').length)) === 0);
+
   // ------------------------------------------------------------------- layout
   for (const [label, preset] of [['narrow', 'Narrow'], ['docked', 'Docked'], ['wide', 'Wide'], ['full', 'Full']]) {
     await page.evaluate((p) => {
