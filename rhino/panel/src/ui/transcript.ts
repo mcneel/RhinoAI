@@ -1,6 +1,7 @@
 import { bind, each, el, onCleanup, when } from '../core/dom.js';
 import type { Child } from '../core/dom.js';
 import { clockTime, formatTokens, relativeTime } from '../state/format.js';
+import { replyText } from '../state/reply.js';
 import { t } from '../i18n/t.js';
 import type { BlockView, TurnView } from '../state/store.js';
 import type { Attachment, ContextItem, PlanStep } from '../protocol/events.js';
@@ -99,14 +100,6 @@ function block(ctx: PanelContext, turn: TurnView, view: BlockView): Child {
     case 'notice':
       return el('div', { class: 'lifecycle', text: view.text });
   }
-}
-
-function replyText(turn: TurnView): string {
-  return turn
-    .blocks()
-    .filter((view) => view.kind === 'text')
-    .map((view) => view.text.peek())
-    .join('\n\n');
 }
 
 function turnFooter(ctx: PanelContext, turn: TurnView): Child {

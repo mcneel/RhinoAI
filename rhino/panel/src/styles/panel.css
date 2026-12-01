@@ -1204,6 +1204,7 @@ a:hover { text-decoration: underline; }
   border-radius: var(--r);
   padding: 5.4px 7.2px;
 }
+.turn-error span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 .lifecycle {
   align-self: center;
