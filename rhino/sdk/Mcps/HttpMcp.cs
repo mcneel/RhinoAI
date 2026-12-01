@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -62,7 +63,7 @@ public sealed class HttpMcp(string name, Uri url, IDictionary<string, string> he
         }
 
         foreach (McpClient.ListedTool tool in tools)
-            PrivateTools[tool.Name] = new HttpTool(this, tool.Name, tool.Description, tool.ReadOnly, tool.Destructive, tool.Args);
+            PrivateTools[tool.Name] = new HttpTool(this, tool.Name, tool.Description, tool.ReadOnly, tool.Destructive, tool.Args, tool.InputSchema);
 
         Initialized = true;
         return true;
@@ -193,7 +194,7 @@ public sealed class HttpMcp(string name, Uri url, IDictionary<string, string> he
         PrivateTools.Clear();
     }
 
-    private sealed record HttpTool(HttpMcp Host, string Name, string Description, bool ReadOnly, bool Destructive, ToolParameter[] Args) : ITool
+    private sealed record HttpTool(HttpMcp Host, string Name, string Description, bool ReadOnly, bool Destructive, ToolParameter[] Args, JsonElement InputSchema) : ITool, IDeclaredSchema
     {
         public Task<ToolReturn> UseAsync(IReadOnlyList<IToolArg> args, CancellationToken token)
             => Host.RunToolAsync(Name, args, token);

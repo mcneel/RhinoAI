@@ -3,6 +3,7 @@ using System.IO;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -64,7 +65,7 @@ public class StdioMcp(string name, string command, IEnumerable<string> args, IDi
         ErrorDrain = DrainErrorAsync();
 
         foreach (McpClient.ListedTool tool in await McpClient.ConnectAsync(RequestAsync, NotifyAsync, token).ConfigureAwait(false))
-            PrivateTools[tool.Name] = new StdioTool(this, tool.Name, tool.Description, tool.ReadOnly, tool.Destructive, tool.Args);
+            PrivateTools[tool.Name] = new StdioTool(this, tool.Name, tool.Description, tool.ReadOnly, tool.Destructive, tool.Args, tool.InputSchema);
 
         Initialized = true;
         return true;
@@ -182,7 +183,7 @@ public class StdioMcp(string name, string command, IEnumerable<string> args, IDi
         PrivateTools.Clear();
     }
 
-    private sealed record StdioTool(StdioMcp Host, string Name, string Description, bool ReadOnly, bool Destructive, ToolParameter[] Args) : ITool
+    private sealed record StdioTool(StdioMcp Host, string Name, string Description, bool ReadOnly, bool Destructive, ToolParameter[] Args, JsonElement InputSchema) : ITool, IDeclaredSchema
     {
         public async Task<ToolReturn> UseAsync(IReadOnlyList<IToolArg> args, CancellationToken token)
             => await Host.RunToolAsync(Name, args, token);

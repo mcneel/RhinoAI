@@ -241,7 +241,7 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
             {
                 ["name"] = ToolSchema.WireName(mcp.Name, tool.Name),
                 ["description"] = tool.Description,
-                ["parameters"] = ToolSchema.Parameters(tool, SchemaType),
+                ["parametersJsonSchema"] = ToolSchema.Parameters(tool, SchemaType),
             });
         }
 
@@ -258,12 +258,12 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
 
     private static string SchemaType(ToolArgType type) => type switch
     {
-        ToolArgType.String or ToolArgType.FilePath or ToolArgType.URL => "STRING",
-        ToolArgType.Number => "NUMBER",
-        ToolArgType.Integer => "INTEGER",
-        ToolArgType.Boolean => "BOOLEAN",
-        ToolArgType.Array => "ARRAY",
-        ToolArgType.Object => "OBJECT",
+        ToolArgType.String or ToolArgType.FilePath or ToolArgType.URL => "string",
+        ToolArgType.Number => "number",
+        ToolArgType.Integer => "integer",
+        ToolArgType.Boolean => "boolean",
+        ToolArgType.Array => "array",
+        ToolArgType.Object => "object",
         
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Tool argument has no declared type."),
     };

@@ -20,7 +20,7 @@ internal static class McpClient
 
     public delegate Task Notify(string method, CancellationToken token);
 
-    public sealed record ListedTool(string Name, string Description, bool ReadOnly, bool Destructive, ToolParameter[] Args);
+    public sealed record ListedTool(string Name, string Description, bool ReadOnly, bool Destructive, ToolParameter[] Args, JsonElement InputSchema);
 
     public static async Task<IReadOnlyList<ListedTool>> ConnectAsync(Request request, Notify notify, CancellationToken token)
     {
@@ -51,7 +51,8 @@ internal static class McpClient
                 // The spec defaults destructiveHint to true, so absence must not read as safe.
                 bool destructive = !readOnly && annotations?["destructiveHint"]?.GetValueKind() != JsonValueKind.False;
 
-                tools.Add(new ListedTool(name, tool["description"]?.ToString() ?? "", readOnly, destructive, ToolSchema.ParseParameters(tool["inputSchema"])));
+                JsonNode? inputSchema = tool["inputSchema"];
+                tools.Add(new ListedTool(name, tool["description"]?.ToString() ?? "", readOnly, destructive, ToolSchema.ParseParameters(inputSchema), DeclaredSchema(inputSchema)));
             }
 
             cursor = listed?["nextCursor"]?.ToString();
@@ -59,6 +60,13 @@ internal static class McpClient
         while (cursor is not null);
 
         return tools;
+    }
+
+    private static JsonElement DeclaredSchema(JsonNode? inputSchema)
+    {
+        JsonObject schema = inputSchema as JsonObject ?? new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() };
+        using JsonDocument document = JsonDocument.Parse(schema.ToJsonString());
+        return document.RootElement.Clone();
     }
 
     public static async Task<ToolReturn> CallToolAsync(Request request, ITool tool, IReadOnlyList<IToolArg> args, CancellationToken token)

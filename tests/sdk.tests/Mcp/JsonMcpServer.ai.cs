@@ -11,6 +11,21 @@ namespace sdk.tests;
 public sealed class JsonMcpServer : IAsyncDisposable
 {
 
+    public const string SelectSchema = """
+        {
+          "type": "object",
+          "properties": {
+            "ids": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Object GUIDs" },
+            "target": { "$ref": "#/$defs/target" }
+          },
+          "required": ["ids"],
+          "additionalProperties": false,
+          "$defs": {
+            "target": { "type": "object", "properties": { "layer": { "type": "string" } } }
+          }
+        }
+        """;
+
     private WebApplication App { get; }
 
     public Uri Url { get; }
@@ -56,7 +71,8 @@ public sealed class JsonMcpServer : IAsyncDisposable
             {
                 ["tools"] = new JsonArray(
                     Tool("echo", new JsonObject { ["text"] = new JsonObject { ["type"] = "string" } }, "text"),
-                    Tool("authorization", new JsonObject())),
+                    Tool("authorization", new JsonObject()),
+                    new JsonObject { ["name"] = "select", ["description"] = "select", ["inputSchema"] = JsonNode.Parse(SelectSchema) }),
             },
             "tools/call" => Text(request["params"]?["name"]?.ToString() switch
             {

@@ -36,12 +36,18 @@ internal static class ToolSchema
         return true;
     }
 
-    public static JsonObject Parameters(ITool tool, Func<ToolArgType, string> typeName)
+    public static JsonObject Parameters(ITool tool, Func<ToolArgType, string> typeName) => tool switch
+    {
+        IDeclaredSchema declared => JsonObject.Create(declared.InputSchema) ?? throw new InvalidOperationException($"{tool.Name}'s declared input schema is not a JSON object."),
+        _ => Built(tool.Args, typeName),
+    };
+
+    private static JsonObject Built(ToolParameter[] args, Func<ToolArgType, string> typeName)
     {
         JsonObject properties = [];
         JsonArray required = [];
 
-        foreach (ToolParameter arg in tool.Args)
+        foreach (ToolParameter arg in args)
         {
             properties[arg.Name] = new JsonObject
             {
