@@ -1,8 +1,10 @@
+using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
 using Rhino.UI;
+using Rhino.AI.Models;
 using Rhino.AI.PlugIns;
 
 namespace Rhino.AI;
@@ -28,6 +30,8 @@ internal sealed class AgentRunner : IDisposable
 
     public Conversation Conversation { get; }
 
+    private CliSignInRunner SignIn { get; }
+
     public string Key => DefinitionId.ToString();
 
     public string Name => Definition?.DisplayName ?? Key;
@@ -39,6 +43,7 @@ internal sealed class AgentRunner : IDisposable
         DefinitionId = definition.Id;
         Agent = agent;
         Conversation = conversation;
+        SignIn = new CliSignInRunner(conversation);
     }
 
     public static AgentRunner Start(IAgentDefinition definition, Agent agent, string docTitle) =>
@@ -109,11 +114,28 @@ internal sealed class AgentRunner : IDisposable
 
             if (isDisposed)
                 DisposeHarness();
+            else if (recorder.HasAuthFailure && SignInFor(Agent.Model) is ICliSignIn signIn)
+                _ = SignIn.SignInIfSignedOutAsync(signIn, Name);
         }
     }
 
-    public void Login() =>
-        Conversation.NoteSystem(LOC.STR("Sign-in starts automatically with your next prompt."));
+    public void Login()
+    {
+        IModel? model = Agent.Model;
+        if (SignInFor(model) is ICliSignIn signIn)
+            SignIn.Start(signIn, Name);
+        else if (model is DesktopModel)
+            Conversation.NoteSystem(string.Format(LOC.STR("Could not find the {0} CLI."), Name));
+        else
+            Conversation.NoteSystem(string.Format(LOC.STR("{0} does not need a sign-in. API keys are set in AI settings."), Name));
+    }
+
+    private ICliSignIn? SignInFor(IModel? model) => model switch
+    {
+        ClaudeDesktopModel { ExePath: string exePath } => new ClaudeSignIn(exePath, Path.GetTempPath()),
+        CodexDesktopModel { ExePath: string exePath } => new CodexSignIn(exePath, Path.GetTempPath(), Agent.Config.UseLocalSettings ? null : CodexDesktopModel.IsolatedCodexHome),
+        _ => null,
+    };
 
     public void Cancel()
     {
@@ -132,6 +154,8 @@ internal sealed class AgentRunner : IDisposable
             isTurnRunning = TurnCancellation is not null;
             TurnCancellation?.Cancel();
         }
+
+        SignIn.Dispose();
 
         if (!isTurnRunning)
             DisposeHarness();

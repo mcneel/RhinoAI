@@ -60,6 +60,54 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
         RateLimitsUpdated?.Invoke(this, limits);
     }
 
+    internal static JsonObject ClientInfo() => new()
+    {
+        ["name"] = "rhino",
+        ["title"] = "Rhino",
+        ["version"] = typeof(CodexHarness).Assembly.GetName().Version?.ToString() ?? "0.0.0",
+    };
+
+    internal static Process NewAppServer(string exePath, string workingDirectory, string? codexHome)
+    {
+        Process process = new()
+        {
+            EnableRaisingEvents = true,
+            StartInfo = new()
+            {
+                FileName = exePath,
+                WorkingDirectory = workingDirectory,
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            }
+        };
+
+        UTF8Encoding utf8 = new(encoderShouldEmitUTF8Identifier: false);
+#if !NET48
+        process.StartInfo.StandardInputEncoding = utf8;
+#endif
+        process.StartInfo.StandardOutputEncoding = utf8;
+        process.StartInfo.StandardErrorEncoding = utf8;
+
+        process.StartInfo.AddArgument("app-server");
+
+        if (codexHome is not null)
+        {
+            Directory.CreateDirectory(codexHome);
+            process.StartInfo.Environment["CODEX_HOME"] = codexHome;
+
+            foreach (string feature in DisabledFeatures)
+            {
+                process.StartInfo.AddArgument("--disable");
+                process.StartInfo.AddArgument(feature);
+            }
+        }
+
+        return process;
+    }
+
     private readonly record struct RpcReply(JsonNode? Result, string? Error);
 
     private sealed class Session : IDisposable
@@ -68,7 +116,6 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
         private const int ErrorTailLines = 20;
         // Codex's default "auto" never asks about readOnlyHint tools, so Rhino's Ask and argument rules would not run for them.
         private const string AskRhinoEveryCall = "prompt";
-        private static readonly TimeSpan SignInTimeout = TimeSpan.FromMinutes(10);
 
         private CodexHarness Owner { get; }
         private Agent Agent { get; }
@@ -81,7 +128,6 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
         private ConcurrentDictionary<long, TaskCompletionSource<RpcReply>> Pending { get; } = new();
         private SemaphoreSlim WriteGate { get; } = new(1, 1);
         private TaskCompletionSource<ITurn> TurnEnded { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private TaskCompletionSource<JsonNode?> SignInCompleted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private ConcurrentQueue<string> ErrorTail { get; } = new();
         private Dictionary<string, Mcp> Servers { get; } = new(StringComparer.Ordinal);
         private List<global::Rhino.AI.Mcps.MemoryMcpManager.McpLease> Leases { get; } = [];
@@ -100,41 +146,10 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
             Model = model;
             Parser = new(owner, Servers, owner.ReportRateLimits);
 
-            Process = new()
-            {
-                EnableRaisingEvents = true,
-                StartInfo = new()
-                {
-                    FileName = model.ExePath ?? throw new FileNotFoundException("Codex CLI not found."),
-                    WorkingDirectory = owner.Config.CurrentWorkingDirectory,
-                    UseShellExecute = false,
-                    RedirectStandardInput = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true,
-                }
-            };
-
-            UTF8Encoding utf8 = new(encoderShouldEmitUTF8Identifier: false);
-#if !NET48
-            Process.StartInfo.StandardInputEncoding = utf8;
-#endif
-            Process.StartInfo.StandardOutputEncoding = utf8;
-            Process.StartInfo.StandardErrorEncoding = utf8;
-
-            Process.StartInfo.AddArgument("app-server");
-
-            if (IsIsolated)
-            {
-                Directory.CreateDirectory(CodexDesktopModel.IsolatedCodexHome);
-                Process.StartInfo.Environment["CODEX_HOME"] = CodexDesktopModel.IsolatedCodexHome;
-
-                foreach (string feature in DisabledFeatures)
-                {
-                    Process.StartInfo.AddArgument("--disable");
-                    Process.StartInfo.AddArgument(feature);
-                }
-            }
+            Process = NewAppServer(
+                model.ExePath ?? throw new FileNotFoundException("Codex CLI not found."),
+                owner.Config.CurrentWorkingDirectory,
+                IsIsolated ? CodexDesktopModel.IsolatedCodexHome : null);
 
             Process.ErrorDataReceived += (_, e) => RememberError(e.Data);
         }
@@ -148,18 +163,10 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
                 Process.BeginErrorReadLine();
                 _ = ReadLoopAsync();
 
-                await CallAsync("initialize", new JsonObject
-                {
-                    ["clientInfo"] = new JsonObject
-                    {
-                        ["name"] = "rhino",
-                        ["title"] = "Rhino",
-                        ["version"] = typeof(CodexHarness).Assembly.GetName().Version?.ToString() ?? "0.0.0",
-                    },
-                }, token).ConfigureAwait(false);
+                await CallAsync("initialize", new JsonObject { ["clientInfo"] = ClientInfo() }, token).ConfigureAwait(false);
                 await SendAsync(new JsonObject { ["method"] = "initialized" }).ConfigureAwait(false);
 
-                if (!await EnsureSignedInAsync(token).ConfigureAwait(false)) return;
+                if (!await IsSignedInAsync(token).ConfigureAwait(false)) return;
 
                 ThreadId = await OpenThreadAsync(instructions, token).ConfigureAwait(false);
                 if (ThreadId is null) return;
@@ -179,40 +186,12 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
             }
         }
 
-        private async Task<bool> EnsureSignedInAsync(CancellationToken token)
+        private async Task<bool> IsSignedInAsync(CancellationToken token)
         {
             JsonNode? account = await CallAsync("account/read", new JsonObject(), token).ConfigureAwait(false);
-            if (account?["account"] is JsonObject) return true;
-            if (account?["requiresOpenaiAuth"]?.GetValue<bool>() == false) return true;
+            if (CodexSignIn.ReadAccount(account) != CliAuthState.SignedOut) return true;
 
-            JsonNode? login = await CallAsync("account/login/start", new JsonObject { ["type"] = "chatgpt" }, token).ConfigureAwait(false);
-            if (login?["authUrl"]?.GetValue<string>() is not string url)
-            {
-                Write(new TurnEnd(StopReason.Error, "Codex did not return a sign-in link."));
-                return false;
-            }
-
-            Write(new MessageTurn($"Sign in to ChatGPT in your browser to use Codex in Rhino. If no browser opened, use this link: {url}", RoleType.System));
-            OpenBrowser(url);
-
-            using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(token);
-            limit.CancelAfter(SignInTimeout);
-
-            JsonNode? completed;
-            try
-            {
-                completed = await WithCancellation(SignInCompleted.Task, limit.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested)
-            {
-                Write(new TurnEnd(StopReason.Error, "Codex sign-in timed out."));
-                return false;
-            }
-
-            if (completed?["success"]?.GetValue<bool>() == true) return true;
-
-            string reason = completed?["error"]?.GetValue<string>() ?? "Codex stopped before sign-in finished.";
-            Write(new TurnEnd(StopReason.Error, $"Codex sign-in failed: {reason}"));
+            Write(new TurnEnd(StopReason.UnAuthenticated));
             return false;
         }
 
@@ -368,7 +347,6 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
                         waiter.TrySetResult(new RpcReply(null, reason));
                 }
 
-                SignInCompleted.TrySetResult(null);
                 TurnEnded.TrySetResult(new TurnEnd(StopReason.Error, reason));
             }
         }
@@ -397,12 +375,6 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
 
         private void OnNotification(string method, JsonObject parameters)
         {
-            if (method == "account/login/completed")
-            {
-                SignInCompleted.TrySetResult(parameters);
-                return;
-            }
-
             switch (Parser.Parse(method, parameters))
             {
                 case TurnEnd end:
@@ -555,15 +527,6 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
 
         private string WithErrorTail(string message)
             => ErrorTail.IsEmpty ? message : $"{message}\n{string.Join("\n", ErrorTail)}";
-
-        private static void OpenBrowser(string url)
-        {
-            try
-            {
-                using Process? browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-            }
-            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or PlatformNotSupportedException) { }
-        }
 
         public void Dispose()
         {

@@ -19,12 +19,7 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
     public override async IAsyncEnumerable<ITurn> StreamLoopAsync(Agent agent, IEnumerable<ITurn> start, [EnumeratorCancellation] CancellationToken token)
     {
-        if (agent.Model is not ClaudeDesktopModel claudeModel) yield break;
-        if (await EnsureLoggedIn(token, claudeModel) is string loginFailureMessage)
-        {
-            yield return new MessageTurn(loginFailureMessage, RoleType.System) { Success = false };
-            yield break;
-        }
+        if (agent.Model is not ClaudeDesktopModel) yield break;
 
         string prompt = UserLine(start.OfType<MessageTurn>().Last(m => m.Role == RoleType.User));
 
@@ -73,96 +68,6 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
             yield return new TurnEnd(StopReason.Error, process.ErrorTail);
     }
 
-    private bool LoggedIn { get; set; } = false;
-    private async Task<string?> EnsureLoggedIn(CancellationToken token, ClaudeDesktopModel claudeModel)
-    {
-        if (LoggedIn) return null;
-        try
-        {
-            using Process claude = GetClaudeProcess(token, claudeModel);
-            claude.StartInfo.AddArgument("auth");
-            claude.StartInfo.AddArgument("status");
-
-            using CancellationTokenRegistration _ = token.Register(() =>
-            {
-                try { claude.Kill(entireProcessTree: true); } catch (Exception) { }
-            });
-
-            if (!claude.Start())
-            {
-                return "Could not start Claude to Log In";
-            }
-
-            List<string> lines = [];
-            while (true)
-            {
-                string? line = await claude.StandardOutput.ReadLineAsync(token).ConfigureAwait(false);
-                if (line is null || line.Length == 0) break;
-                lines.Add(line);
-            }
-
-            await claude.WaitForExitAsync(token);
-
-            string data = string.Join("\n", lines);
-            JsonNode? node = JsonObject.Parse(data);
-            if (node?["loggedIn"]?.GetValue<bool>() == true)
-            {
-                LoggedIn = true;
-                return null;
-            }
-            return await LogIn(claudeModel, token);
-        }
-        catch (Exception ex)
-        {
-            return ex.Message;
-        }
-    }
-
-    private static TimeSpan LogInTimeout { get; } = TimeSpan.FromMinutes(5);
-
-    private async Task<string?> LogIn(ClaudeDesktopModel model, CancellationToken token)
-    {
-        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(token);
-        limit.CancelAfter(LogInTimeout);
-
-        using Process claude = GetClaudeProcess(token, model);
-        claude.StartInfo.AddArgument("auth");
-        claude.StartInfo.AddArgument("login");
-        claude.StartInfo.AddArgument("--claudeai");
-
-        using CancellationTokenRegistration _ = limit.Token.Register(() =>
-        {
-            try { claude.Kill(entireProcessTree: true); } catch (Exception) { }
-        });
-
-        if (!claude.Start()) return "Could not start Claude to Log In";
-
-        List<string> lines = [];
-        try
-        {
-            while (true)
-            {
-                string? line = await claude.StandardOutput.ReadLineAsync(limit.Token).ConfigureAwait(false);
-                if (line is null || line.Length == 0) break;
-                lines.Add(line);
-            }
-
-            await claude.WaitForExitAsync(limit.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
-
-        // The timeout kills the CLI, and on net48 the reads cannot be cancelled, so they may end quietly instead of throwing.
-        if (limit.IsCancellationRequested && !token.IsCancellationRequested)
-            return "Claude log in timed out after 5 minutes.";
-
-        if (claude.ExitCode == 0) return null;
-
-        string data = string.Join("\n", lines);
-        // JsonNode? node = JsonObject.Parse(data);
-
-        return data;
-    }
-
     public override async Task<IEnumerable<ITurn>> LoopAsync(Agent agent, IEnumerable<ITurn> start, CancellationToken token)
     {
         if (agent.Model is not ClaudeDesktopModel claudeModel) return [];
@@ -176,11 +81,8 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         return turns;
     }
 
-    private Process GetClaudeProcess(CancellationToken token, IModel model)
+    internal static Process NewProcess(string exePath, string workingDirectory)
     {
-        ClaudeDesktopModel claudeModel = (ClaudeDesktopModel)model;
-        string exePath = claudeModel.ExePath ?? throw new FileNotFoundException("Claude CLI not found.");
-
         Process process = new()
         {
             EnableRaisingEvents = true,
@@ -192,7 +94,7 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
                 RedirectStandardOutput = true,
 
                 FileName = exePath,
-                WorkingDirectory = Config.CurrentWorkingDirectory,
+                WorkingDirectory = workingDirectory,
                 CreateNoWindow = true,
                 // ArgumentList
             }
@@ -223,8 +125,8 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
     private AIProcess CreateClaude(Agent agent, Guid sessionId, IEnumerable<ITurn> start, CancellationToken token)
     {
-        // TODO : Check agent.Model
-        Process process = GetClaudeProcess(token, agent.Model!);
+        string exePath = (agent.Model as ClaudeDesktopModel)?.ExePath ?? throw new FileNotFoundException("Claude CLI not found.");
+        Process process = NewProcess(exePath, Config.CurrentWorkingDirectory);
 
         process.StartInfo.Environment["MCP_TIMEOUT"] = ((long)McpTimeouts.Startup.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
 

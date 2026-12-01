@@ -15,6 +15,8 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName)
 
     private bool HasEnded { get; set; }
 
+    public bool HasAuthFailure { get; private set; }
+
     public void Record(ITurn turn)
     {
         switch (turn)
@@ -59,6 +61,13 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName)
         {
             case StopReason.InvalidSession:
                 Conversation.MarkSessionLost(string.Format(LOC.STR("{0} no longer has this conversation, so it can't be continued. Start a new conversation to keep working."), AgentName));
+                return;
+
+            case StopReason.UnAuthenticated:
+                HasAuthFailure = true;
+                Conversation.FailTurn(end.Data is { Length: > 0 } detail
+                    ? string.Format(LOC.STR("{0} could not authenticate: {1}"), AgentName, detail)
+                    : string.Format(LOC.STR("{0} is not signed in."), AgentName));
                 return;
 
             case StopReason.RanOutOfTokens:
