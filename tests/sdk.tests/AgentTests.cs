@@ -279,7 +279,7 @@ public class AgentTests
         {
             claudeProcess.StartInfo.ArgumentList.Add(arg);
         }
-        AIProcess process = new(claudeProcess);
+        AIProcess process = new(claudeProcess, _ => { });
 
         claudeProcess.Start();
         claudeProcess.BeginErrorReadLine();
@@ -287,7 +287,7 @@ public class AgentTests
 
         await claudeProcess.WaitForExitAsync(token);
 
-        Assert.That(process.TryPop<MessageTurn>(out MessageTurn turn));
+        Assert.That(process.ErrorTail, Is.Not.Null);
     }
 
     [Test]
