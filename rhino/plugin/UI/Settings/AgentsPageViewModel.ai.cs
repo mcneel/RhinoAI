@@ -93,7 +93,16 @@ internal sealed class AgentsPageViewModel : SimpleViewModel
     private AgentsContext Context { get; }
 
     public void AddFromTemplate(AgentSettings template)
-        => Insert(template with { Id = NewId(), Name = AgentNames.Unique(template.Name, TakenNames()), Enabled = true }, null);
+    {
+        bool isRestore = !Agents.Any(agent => agent.Id == template.Id);
+        Insert(template with
+        {
+            Id = isRestore ? template.Id : NewId(),
+            Name = AgentNames.Unique(template.Name, TakenNames()),
+            Enabled = true,
+            Builtin = isRestore,
+        }, null);
+    }
 
     public void AddCustom(AgentKind kind)
     {
