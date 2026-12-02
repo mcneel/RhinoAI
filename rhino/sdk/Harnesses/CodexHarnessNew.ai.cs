@@ -119,7 +119,7 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
         private SemaphoreSlim WriteGate { get; } = new(1, 1);
         private TaskCompletionSource<ITurn> TurnEnded { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private ConcurrentQueue<string> ErrorTail { get; } = new();
-        private Dictionary<string, Mcp> Servers { get; } = new(StringComparer.Ordinal);
+        private Dictionary<string, Mcp> Servers { get; } = new(StringComparer.OrdinalIgnoreCase);
         private List<global::Rhino.AI.Mcps.MemoryMcpManager.McpLease> Leases { get; } = [];
         private CodexStreamParser Parser { get; }
 

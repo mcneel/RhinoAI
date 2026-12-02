@@ -34,7 +34,7 @@ internal static class ToolCatalogReader
 
     private static ServerInfo Builtin(IReadOnlyList<ToolRule> rules)
     {
-        Dictionary<string, ToolInfo> tools = new(StringComparer.Ordinal);
+        Dictionary<string, ToolInfo> tools = new(StringComparer.OrdinalIgnoreCase);
         foreach (ToolInfo tool in ScanPlugInTools())
         {
             if (!tools.ContainsKey(tool.Name))
@@ -49,7 +49,7 @@ internal static class ToolCatalogReader
 
         foreach (ToolRule rule in rules)
         {
-            if (rule.Server != BuiltinServerName || rule.Tool == AnyTool || tools.ContainsKey(rule.Tool))
+            if (!string.Equals(rule.Server, BuiltinServerName, StringComparison.OrdinalIgnoreCase) || rule.Tool == AnyTool || tools.ContainsKey(rule.Tool))
                 continue;
             tools.Add(rule.Tool, new ToolInfo(rule.Tool, Humanize(rule.Tool), string.Empty, ToolEffect.Edit, rule.Args.Select(a => a.Name).ToList()));
         }

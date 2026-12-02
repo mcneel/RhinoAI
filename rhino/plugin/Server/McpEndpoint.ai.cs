@@ -142,7 +142,7 @@ internal sealed class McpDispatcher
 
     private static bool IsDenied(string toolName)
         => AIInstances.Preferences.Permissions.ProhibitedTools().Any(permission =>
-            permission.McpName == ToolCatalogReader.BuiltinServerName
+            string.Equals(permission.McpName, ToolCatalogReader.BuiltinServerName, StringComparison.OrdinalIgnoreCase)
             && (permission.ToolName == "*" || string.Equals(permission.ToolName, toolName, StringComparison.OrdinalIgnoreCase)));
 
     private Task<JsonRpcResponse> HandleToolsList()

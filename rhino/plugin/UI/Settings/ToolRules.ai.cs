@@ -11,23 +11,23 @@ internal static class ToolRules
         => rule.ArgumentPermissions.Values.All(arg => arg.Value.Trim() == ArgRule.Anything);
 
     public static Permissability Explicit(IReadOnlyList<Permission> rules, string server, string tool)
-        => rules.LastOrDefault(rule => rule.McpName == server && rule.ToolName == tool && IsPlain(rule))?.Permissability
+        => rules.LastOrDefault(rule => string.Equals(rule.McpName, server, StringComparison.OrdinalIgnoreCase) && string.Equals(rule.ToolName, tool, StringComparison.OrdinalIgnoreCase) && IsPlain(rule))?.Permissability
             ?? Permissability.Unset;
 
     public static Permissability ServerWide(IReadOnlyList<Permission> rules, string server)
-        => rules.LastOrDefault(rule => (rule.McpName == server || rule.McpName == Any) && rule.ToolName == Any && IsPlain(rule))?.Permissability
+        => rules.LastOrDefault(rule => (string.Equals(rule.McpName, server, StringComparison.OrdinalIgnoreCase) || rule.McpName == Any) && rule.ToolName == Any && IsPlain(rule))?.Permissability
             ?? Permissability.Unset;
 
     public static bool HasConditions(IReadOnlyList<Permission> rules, string server, string tool)
-        => rules.Any(rule => rule.McpName == server && rule.ToolName == tool && !IsPlain(rule));
+        => rules.Any(rule => string.Equals(rule.McpName, server, StringComparison.OrdinalIgnoreCase) && string.Equals(rule.ToolName, tool, StringComparison.OrdinalIgnoreCase) && !IsPlain(rule));
 
     public static IReadOnlyList<Permission> WithChanges(IReadOnlyList<Permission> rules, IReadOnlyList<ToolChange> changes)
     {
-        Dictionary<(string Server, string Tool), ToolChange> pending = new(changes.Count);
+        Dictionary<(string Server, string Tool), ToolChange> pending = new(changes.Count, KeyComparer.Instance);
         foreach (ToolChange change in changes)
             pending[(change.Server, change.Tool)] = change;
 
-        Dictionary<(string Server, string Tool), int> lastPlain = [];
+        Dictionary<(string Server, string Tool), int> lastPlain = new(KeyComparer.Instance);
         for (int index = 0; index < rules.Count; index++)
         {
             Permission rule = rules[index];
@@ -69,5 +69,16 @@ internal static class ToolRules
             args[name] = new ToolArgPermission(name, ArgRule.Anything);
 
         return new Permission(change.Server, change.Tool, change.Permission, args);
+    }
+
+    private sealed class KeyComparer : IEqualityComparer<(string Server, string Tool)>
+    {
+        public static KeyComparer Instance { get; } = new();
+
+        public bool Equals((string Server, string Tool) left, (string Server, string Tool) right)
+            => StringComparer.OrdinalIgnoreCase.Equals(left.Server, right.Server) && StringComparer.OrdinalIgnoreCase.Equals(left.Tool, right.Tool);
+
+        public int GetHashCode((string Server, string Tool) key)
+            => unchecked((StringComparer.OrdinalIgnoreCase.GetHashCode(key.Server) * 397) ^ StringComparer.OrdinalIgnoreCase.GetHashCode(key.Tool));
     }
 }

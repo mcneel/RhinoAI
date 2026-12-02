@@ -207,8 +207,8 @@ public sealed class PermissionSet
     internal void Replace(Permission permission)
     {
         Permissions.RemoveWhere(existing =>
-            string.Equals(existing.McpName, permission.McpName) &&
-            string.Equals(existing.ToolName, permission.ToolName));
+            string.Equals(existing.McpName, permission.McpName, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(existing.ToolName, permission.ToolName, StringComparison.OrdinalIgnoreCase));
         Permissions.Add(permission);
     }
 

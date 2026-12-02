@@ -99,6 +99,19 @@ public class PermissionTests
         Assert.That(set.All.Count(p => p.ToolName == "tool"), Is.EqualTo(1));
     }
 
+    [TestCase("rhino", "run_python")]
+    [TestCase("RHINO", "Run_Python")]
+    public void ReplaceIgnoresNameCase(string server, string tool)
+    {
+        PermissionSet set = new();
+        set.AddPermission(new Permission("Rhino", "run_python", Permissability.Ask, []));
+
+        set.Replace(new Permission(server, tool, Permissability.Always, []));
+
+        Assert.That(set.All, Has.Count.EqualTo(1));
+        Assert.That(set.HasPermission("Rhino", "run_python", []), Is.EqualTo(Permissability.Always));
+    }
+
     [TestCase(Permissability.Always)]
     [TestCase(Permissability.Ask)]
     [TestCase(Permissability.Deny)]
