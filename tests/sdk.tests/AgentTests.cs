@@ -305,7 +305,8 @@ public class AgentTests
 
     private static Process GetClaudeProcess()
     {
-        ClaudeDesktopModel desktopModel = (ClaudeDesktopModel)AIInstances.Agents.FromParameters("Anthropic", AgentType.Cli)?.GetModel("opus")!;
+        ClaudeDesktopModel desktopModel = AIInstances.Agents.FromParameters("Anthropic", AgentType.Cli)?.GetModel("opus") as ClaudeDesktopModel
+            ?? throw new FileNotFoundException("Claude CLI not found.");
         string exePath = desktopModel.ExePath ?? throw new FileNotFoundException("Claude CLI not found.");
 
         Process process = new()

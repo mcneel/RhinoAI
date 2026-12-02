@@ -77,7 +77,10 @@ public sealed class Agents
         if (PreferredDefinition is { } preferred && Matches(preferred, vendor, type))
             return preferred;
 
-        return Definitions.FirstOrDefault(definition => Matches(definition, vendor, type));
+        return Definitions.Where(definition => Matches(definition, vendor, type))
+                          .OrderByDescending(definition => definition is CliAgentDefinition)
+                          .ThenBy(definition => definition.DisplayName, StringComparer.OrdinalIgnoreCase)
+                          .FirstOrDefault();
     }
 
     private static bool Matches(IAgentDefinition definition, string vendor, AgentType type)
@@ -85,13 +88,15 @@ public sealed class Agents
         if (!definition.Enabled) return false;
         if (!string.Equals(definition.Vendor, vendor, StringComparison.OrdinalIgnoreCase)) return false;
 
-        return type switch
+        bool kindMatches = type switch
         {
             AgentType.Cli => definition is CliAgentDefinition,
             AgentType.Api or AgentType.Local => definition is HttpAgentDefinition,
             AgentType.Unknown => true,
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
         };
+
+        return kindMatches && definition.Available;
     }
 
     internal IAgentDefinition? FromId(Guid id)
