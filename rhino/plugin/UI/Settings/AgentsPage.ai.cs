@@ -133,6 +133,20 @@ internal sealed class AgentsPage : Panel
             Model.Reset();
     }
 
+    private void ConfirmRestore(AgentItemViewModel agent)
+    {
+        DialogResult answer = Eto.Forms.MessageBox.Show(
+            this,
+            LOC.STR("This puts back the agent's original name, connection, models, and prompt. Saved API keys are kept. Changes apply when you click OK."),
+            string.Format(LOC.STR("Restore {0} to Defaults?"), agent.DisplayName),
+            MessageBoxButtons.YesNo,
+            MessageBoxType.Question,
+            MessageBoxDefaultButton.No);
+
+        if (answer == DialogResult.Yes)
+            Model.Restore(agent);
+    }
+
     private void Track(NotifyCollectionChangedEventArgs change)
     {
         if (change.Action == NotifyCollectionChangedAction.Reset)
@@ -210,6 +224,7 @@ internal sealed class AgentsPage : Panel
         CheckMenuItem isDefault = new() { Text = LOC.STR("Default Agent") };
         CheckMenuItem enabled = new() { Text = LOC.STR("Enabled") };
         ButtonMenuItem duplicate = new() { Text = LOC.STR("Duplicate") };
+        ButtonMenuItem restore = new() { Text = LOC.STR("Restore Defaults") };
         ButtonMenuItem remove = new() { Text = LOC.STR("Remove") };
 
         isDefault.Click += (_, _) =>
@@ -227,19 +242,25 @@ internal sealed class AgentsPage : Panel
             if (target is not null)
                 Model.Duplicate(target);
         };
+        restore.Click += (_, _) =>
+        {
+            if (target is not null)
+                ConfirmRestore(target);
+        };
         remove.Click += (_, _) =>
         {
             if (target is not null)
                 AgentRemoval.Confirm(grid, Model, target);
         };
 
-        ContextMenu menu = new() { Items = { isDefault, enabled, new SeparatorMenuItem(), duplicate, remove } };
+        ContextMenu menu = new() { Items = { isDefault, enabled, new SeparatorMenuItem(), duplicate, restore, remove } };
         menu.Opening += (_, _) =>
         {
             target = grid.GetCellAt(grid.PointFromScreen(Mouse.Position))?.Item as AgentItemViewModel ?? grid.SelectedItem as AgentItemViewModel;
             foreach (MenuItem item in new MenuItem[] { isDefault, enabled, duplicate, remove })
                 item.Enabled = target is not null;
             isDefault.Enabled = target is { Enabled: true };
+            restore.Enabled = target is not null && Model.CanRestore(target);
             isDefault.Checked = target?.IsDefault == true;
             enabled.Checked = target?.Enabled == true;
         };

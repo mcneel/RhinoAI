@@ -120,6 +120,28 @@ internal sealed class AgentsPageViewModel : SimpleViewModel
     public void Duplicate(AgentItemViewModel agent)
         => Insert(agent.ToSettings(NewId(), AgentNames.Unique(string.Format(LOC.STR("{0} copy"), agent.DisplayName), TakenNames())), agent);
 
+    public bool CanRestore(AgentItemViewModel agent) => TemplateOf(agent) is not null;
+
+    public void Restore(AgentItemViewModel agent)
+    {
+        int index = Agents.IndexOf(agent);
+        if (index < 0)
+            return;
+        AgentSettings template = TemplateOf(agent) ?? throw new InvalidOperationException("Only a built-in agent can be restored.");
+
+        IEnumerable<string> others = Agents.Where(other => !ReferenceEquals(other, agent)).Select(other => other.Name);
+        AgentItemViewModel restored = Watch(new AgentItemViewModel(template with { Name = AgentNames.Unique(template.Name, others) }, false, Context));
+        Agents[index] = restored;
+        if (ReferenceEquals(defaultAgent, agent))
+        {
+            defaultAgent = restored;
+            restored.IsDefault = true;
+        }
+
+        Selected = restored;
+        isChanged = true;
+    }
+
     public void Remove(AgentItemViewModel agent)
     {
         int index = Agents.IndexOf(agent);
@@ -232,6 +254,8 @@ internal sealed class AgentsPageViewModel : SimpleViewModel
     };
 
     private static string NewId() => Guid.NewGuid().ToString();
+
+    private AgentSettings? TemplateOf(AgentItemViewModel agent) => Templates.FirstOrDefault(template => template.Id == agent.Id);
 
     private bool RunsHere(AgentSettings template) => template.Platforms.Count == 0 || template.Platforms.Contains(Context.Os);
 
