@@ -194,7 +194,7 @@ internal sealed class AgentsPageViewModel : SimpleViewModel
 
         HashSet<Guid> kept = new(built.Select(definition => definition.Id));
         foreach (IAgentDefinition stale in existing.Values.Where(definition => definition is CliAgentDefinition or HttpAgentDefinition && !kept.Contains(definition.Id)))
-            AIInstances.Agents.Remove(stale.Id);
+            AIInstances.Agents.Delete(stale.Id);
 
         foreach (AgentDefinition definition in built)
         {

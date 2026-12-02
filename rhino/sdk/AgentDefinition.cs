@@ -45,6 +45,8 @@ public interface IAgentDefinition
 
     public bool Enabled { get; set; }
 
+    public bool Deleted { get; internal set; }
+
     public IReadOnlyCollection<ModelDefinition> AvailableModels { get; }
 
     internal IEnumerable<Agent> RegisteredAgents { get; }
@@ -77,6 +79,8 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
     public string? CurrentModelId { get; set; }
 
     public bool Enabled { get; set; } = true;
+
+    public bool Deleted { get; set; }
 
     // TODO : Document WHY this exists, I've forgotten
     public Platform Platforms { get; init; } = Platform.All;

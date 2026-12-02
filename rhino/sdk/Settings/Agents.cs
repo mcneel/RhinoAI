@@ -17,11 +17,10 @@ public sealed class Agents
     [JsonPropertyName(nameof(Definitions))]
     private ConcurrentDictionary<Guid, IAgentDefinition> PrivateDefinitions { get; set; } = new();
     [JsonIgnore]
-    public IReadOnlyCollection<IAgentDefinition> Definitions => PrivateDefinitions.Values.ToList();
+    public IReadOnlyCollection<IAgentDefinition> Definitions => PrivateDefinitions.Values.Where(def => !def.Deleted).ToList();
 
     [JsonIgnore]
-    public IAgentDefinition? PreferredDefinition
-        => PrivateDefinitions.TryGetValue(AIInstances.Preferences.PreferedAgentId, out IAgentDefinition? def) ? def : null;
+    public IAgentDefinition? PreferredDefinition => FromId(AIInstances.Preferences.PreferedAgentId);
 
     internal bool Add(IAgentDefinition definition)
         => PrivateDefinitions.TryAdd(definition.Id, definition);
@@ -29,8 +28,16 @@ public sealed class Agents
     internal bool Remove(Guid id)
         => PrivateDefinitions.TryRemove(id, out _);
 
+    internal bool Delete(Guid id)
+    {
+        if (FromId(id) is not IAgentDefinition def) return false;
+
+        def.Deleted = true;
+        return true;
+    }
+
     public bool Exists(IAgentDefinition? definition)
-        => definition is not null && PrivateDefinitions.ContainsKey(definition.Id);
+        => definition is not null && FromId(definition.Id) is not null;
 
     private bool LoadAgentsFromJson()
     {
@@ -100,10 +107,7 @@ public sealed class Agents
     }
 
     internal IAgentDefinition? FromId(Guid id)
-    {
-        PrivateDefinitions.TryGetValue(id, out IAgentDefinition? def);
-        return def;
-    }
+        => PrivateDefinitions.TryGetValue(id, out IAgentDefinition? def) && !def.Deleted ? def : null;
 
 }
 
