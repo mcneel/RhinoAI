@@ -112,6 +112,12 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
                 Fail(LOC.STR("Reply was cut off at the max output token limit."));
                 return;
 
+            case StopReason.Refusal:
+                Fail(end.Data is { Length: > 0 } refusal
+                    ? string.Format(LOC.STR("{0} declined to continue with this request: {1}"), AgentName, refusal)
+                    : string.Format(LOC.STR("{0} declined to continue with this request."), AgentName));
+                return;
+
             case StopReason.UsageLimit when ReachedLimit is RateLimitTurn reached:
                 IsLimitExplained = true;
                 UsageSteps.Reach(WindowOf(reached), reached.ResetsAt);
