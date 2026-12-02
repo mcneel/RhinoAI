@@ -46,7 +46,7 @@ public class UserPreferences
 
     private static Dictionary<string, (string Tool, string[] Args)[]> DefaultAllow { get; } =
     new() {
-        { "rhino",
+        { RhinoMcpName,
         [
             ("ask_user", ["questions"]),
 
@@ -95,29 +95,26 @@ public class UserPreferences
             ("g2_start", ["slot"])
         ]
         },
-        {
-            "default",
-            [
-            // Default Tools Mcp
+        { DefaultToolsMcp.NAME,
+        [
             ("list_resources", ["mcp_name", "keywords"]),
-                ("read_resources", ["mcp_name","resource_name"]),
-                ("read_skill", ["name"]),
-            ]
+            ("read_resources", ["mcp_name", "resource_name"]),
+            ("read_skill", ["name"]),
+        ]
         }
     };
 
     public void InitDefaults()
     {
-        foreach (string key in DefaultAllow.Keys)
+        foreach (KeyValuePair<string, (string Tool, string[] Args)[]> mcp in DefaultAllow)
         {
-            if (!DefaultAllow.TryGetValue(key, out (string Tool, string[] Args)[]? allows) || allows is null) continue;
-            foreach ((string tool, string[] args) in allows)
+            foreach ((string tool, string[] args) in mcp.Value)
             {
                 Dictionary<string, ToolArgPermission> argPermissions = new(args.Length);
                 foreach (string arg in args)
                     argPermissions[arg] = new ToolArgPermission(arg, ArgRule.Anything);
 
-                Permissions.AddPermission(new Permission(RhinoMcpName, tool, Permissability.Always, argPermissions));
+                Permissions.AddPermission(new Permission(mcp.Key, tool, Permissability.Always, argPermissions));
             }
         }
     }
