@@ -105,17 +105,20 @@ public class RhinoAIPlugin : PlugIn
 
     private static void LoadPreferences()
     {
-        LegacySettingsMigration.Run();
-
-        if (!PersistentSettings.RhinoAppSettings.TryGetChild(SettingsKey, out PersistentSettings settings)) return;
-        if (!settings.TryGetString(PreferencesKey, out string json)) return;
-
-        if (!AIInstances.LoadFromJson(json, out string? error))
+        if (!PersistentSettings.RhinoAppSettings.TryGetChild(SettingsKey, out PersistentSettings settings)
+            || !settings.TryGetString(PreferencesKey, out string json))
         {
-            settings.SetString(UnreadablePreferencesKey, json);
-            settings.HideSettingFromUserInterface(UnreadablePreferencesKey);
-            RhinoApp.WriteLine(string.Format("Could not load User Preferences: {0} The unreadable copy is kept in {1}/{2}.", error, SettingsKey, UnreadablePreferencesKey));
+            LegacySettingsMigration.Run();
+            return;
         }
+
+        if (AIInstances.LoadFromJson(json, out string? error))
+            return;
+
+        settings.SetString(UnreadablePreferencesKey, json);
+        settings.HideSettingFromUserInterface(UnreadablePreferencesKey);
+        HostUtils.LogDebugEvent(string.Format("Could not load User Preferences: {0} The unreadable copy is kept in {1}/{2}.", error, SettingsKey, UnreadablePreferencesKey));
+        LegacySettingsMigration.Run();
     }
 
     internal static void SavePreferences()
