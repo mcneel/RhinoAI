@@ -231,6 +231,7 @@ export type HostEvent =
   | { type: 'turn.tool'; turnId: string; call: ToolCall }
   | { type: 'turn.tool.patch'; turnId: string; callId: string; patch: ToolPatch }
   | { type: 'turn.image'; turnId: string; image: TurnImage }
+  | { type: 'turn.notice'; turnId: string; blockId: string; level: NoticeLevel; text: string }
   | { type: 'turn.plan'; turnId: string; steps: PlanStep[] }
   | { type: 'turn.usage'; turnId: string; usage: TokenUsage }
   | { type: 'turn.end'; turnId: string; status: TurnStatus; error?: string }

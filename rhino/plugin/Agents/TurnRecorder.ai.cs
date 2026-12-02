@@ -69,7 +69,7 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
 
         // Only a Claude turn ends on UsageLimit, so a limit reached on any other ending still needs its own line.
         if (ReachedLimit is RateLimitTurn reached && !IsLimitExplained && UsageSteps.Reach(WindowOf(reached), reached.ResetsAt))
-            Conversation.NoteSystem(UsageLimitText.Reached(AgentName, reached));
+            Conversation.Record(TurnEventKind.Notice, UsageLimitText.Reached(reached));
     }
 
     private void RecordLimit(RateLimitTurn limit)
@@ -81,7 +81,7 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
         }
 
         if (limit.UsedPercent is int used && UsageSteps.Cross(WindowOf(limit), used, limit.ResetsAt) is not null)
-            Conversation.NoteSystem(UsageLimitText.Step(AgentName, limit, used));
+            Conversation.Record(TurnEventKind.Notice, UsageLimitText.Step(limit, used));
     }
 
     private UsageWindow WindowOf(RateLimitTurn limit) => new(AgentId, limit.Window, limit.Scope);
@@ -115,7 +115,7 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
             case StopReason.UsageLimit when ReachedLimit is RateLimitTurn reached:
                 IsLimitExplained = true;
                 UsageSteps.Reach(WindowOf(reached), reached.ResetsAt);
-                Fail(UsageLimitText.Reached(AgentName, reached));
+                Fail(UsageLimitText.Reached(reached));
                 return;
         }
 

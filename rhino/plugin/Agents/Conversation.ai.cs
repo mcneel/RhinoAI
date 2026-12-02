@@ -9,6 +9,7 @@ internal enum TurnEventKind
     ToolUse,
     Result,
     SessionStarted,
+    Notice,
 }
 
 // Args/Result are empty for kinds that don't carry them; ToolUse holds the tool's input JSON in
@@ -334,6 +335,10 @@ internal sealed class Conversation
                         case TurnEventKind.Result:
                             sb.AppendLine();
                             sb.AppendLine(ev.Text);
+                            break;
+                        case TurnEventKind.Notice:
+                            sb.AppendLine();
+                            sb.AppendLine($"  · {ev.Text}");
                             break;
                         default:
                             sb.Append(ev.Text);

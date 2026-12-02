@@ -264,6 +264,14 @@ export class Store {
         return;
       }
 
+      case 'turn.notice': {
+        const turn = this.turn(event.turnId);
+        if (!turn) return;
+        if (turn.blocks().some((block) => block.id === event.blockId)) return;
+        turn.blocks.set((blocks) => [...blocks, { kind: 'notice', id: event.blockId, level: event.level, text: event.text }]);
+        return;
+      }
+
       case 'turn.plan':
         this.turn(event.turnId)?.plan.set(event.steps);
         return;

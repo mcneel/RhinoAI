@@ -22,6 +22,7 @@ namespace Rhino.AI.UI;
 [JsonDerivedType(typeof(TurnToolEvent), "turn.tool")]
 [JsonDerivedType(typeof(TurnToolPatchEvent), "turn.tool.patch")]
 [JsonDerivedType(typeof(TurnImageEvent), "turn.image")]
+[JsonDerivedType(typeof(TurnNoticeEvent), "turn.notice")]
 [JsonDerivedType(typeof(TurnUsageEvent), "turn.usage")]
 [JsonDerivedType(typeof(TurnEndEvent), "turn.end")]
 [JsonDerivedType(typeof(QuestionEvent), "question")]
@@ -49,6 +50,7 @@ internal sealed record TurnTextEvent(string TurnId, string BlockId, string Delta
 internal sealed record TurnToolEvent(string TurnId, PanelToolCall Call) : PanelEvent;
 internal sealed record TurnToolPatchEvent(string TurnId, string CallId, PanelToolPatch Patch) : PanelEvent;
 internal sealed record TurnImageEvent(string TurnId, PanelImage Image) : PanelEvent;
+internal sealed record TurnNoticeEvent(string TurnId, string BlockId, string Level, string Text) : PanelEvent;
 internal sealed record TurnUsageEvent(string TurnId, PanelUsage Usage) : PanelEvent;
 internal sealed record TurnEndEvent(string TurnId, string Status, string? Error) : PanelEvent;
 internal sealed record QuestionEvent(PanelQuestion Question) : PanelEvent;

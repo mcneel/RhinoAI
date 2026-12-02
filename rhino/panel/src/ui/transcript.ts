@@ -98,9 +98,15 @@ function block(ctx: PanelContext, turn: TurnView, view: BlockView): Child {
     case 'image':
       return imageBlock(ctx, view.image);
     case 'notice':
-      return el('div', { class: 'lifecycle', text: view.text });
+      return el(
+        'span',
+        { class: `chip turn-notice${NOTICE_TONE[view.level]}`, title: view.text },
+        el('span', { text: view.text }),
+      );
   }
 }
+
+const NOTICE_TONE = { info: '', warn: ' warn', error: ' err' } as const;
 
 function turnFooter(ctx: PanelContext, turn: TurnView): Child {
   const usage = () => turn.usage();

@@ -349,10 +349,12 @@ try {
   await blurPanel();
   const usage = await page.evaluate(() => ({
     open: document.querySelectorAll('.usage-menu').length,
-    high: document.querySelectorAll('.usage-menu .usage-row.high').length,
+    barsMatch: [...document.querySelectorAll('.usage-menu .usage-row')].every((row) =>
+      row.querySelector('.usage-line span')?.textContent === `${parseInt(row.querySelector('.usage-fill')?.style.width ?? '', 10)}% used`),
     draft: document.querySelector('.composer textarea').value,
   }));
-  check('the usage panel stays open when focus leaves the panel', usage.open === 1 && usage.high === 1 && usage.draft === '', JSON.stringify(usage));
+  check('the usage panel stays open when focus leaves the panel', usage.open === 1 && usage.draft === '', JSON.stringify(usage));
+  check('each usage bar is as long as its percentage', usage.barsMatch, JSON.stringify(usage));
   await shot('04b-usage');
   await page.click('.usage-head .icon-btn');
   await wait(150);

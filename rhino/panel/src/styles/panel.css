@@ -773,6 +773,7 @@ a:hover { text-decoration: underline; }
 .chip button:hover { opacity: 1; }
 
 .chip-row { display: flex; flex-wrap: wrap; gap: 3.6px; min-width: 0; }
+.turn-notice { align-self: center; border-radius: var(--r); }
 
 /* ------------------------------------------------------- question overlay */
 

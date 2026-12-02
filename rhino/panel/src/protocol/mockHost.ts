@@ -14,9 +14,11 @@ import type {
   ToolCall,
   ToolPatch,
   TokenUsage,
+  UsageLimitInfo,
 } from './events.js';
 import { isAttachable, MAX_ATTACHMENT_BYTES, readAttachments } from './attachments.js';
 import { viewportCapture } from './viewport.js';
+import { resetTime } from '../state/format.js';
 
 const ABORTED = Symbol('aborted');
 
@@ -841,6 +843,9 @@ const SCENARIOS: readonly Scenario[] = [
 
 // ---------------------------------------------------------------- the host
 
+const PLAN_STEPS = [25, 50, 75, 95] as const;
+const PLAN_PER_TURN = 20;
+
 export class MockHost implements Bridge {
   readonly kind = 'mock' as const;
 
@@ -849,6 +854,10 @@ export class MockHost implements Bridge {
   private script: Script | null = null;
   private activeTurn: string | null = null;
   private booted = false;
+  private planUsed = 0;
+  private planStep = 0;
+  private readonly planResetsAt = Date.now() + 4.5 * 3_600_000;
+  private readonly weeklyResetsAt = Date.now() + 80 * 3_600_000;
 
   subscribe(handler: (event: HostEvent) => void): () => void {
     this.handlers.add(handler);
@@ -973,23 +982,9 @@ export class MockHost implements Bridge {
         this.notice('info', 'The Rhino host would open your browser to sign in to the selected CLI agent.');
         return;
 
-      case 'agent.usage': {
-        const hours = (count: number): string => new Date(Date.now() + count * 3_600_000).toISOString();
-        window.setTimeout(
-          () =>
-            this.emit({
-              type: 'usage',
-              agent: 'Claude Code',
-              limits: [
-                { label: '5-hour limit', usedPercent: 25, reached: false, resetsAt: hours(2) },
-                { label: 'Weekly limit', usedPercent: 78, reached: false, resetsAt: hours(80) },
-                { label: 'Weekly Fable limit', usedPercent: 0, reached: false, resetsAt: hours(80) },
-              ],
-            }),
-          900,
-        );
+      case 'agent.usage':
+        window.setTimeout(() => this.emit({ type: 'usage', agent: 'Claude Code', limits: this.planLimits() }), 900);
         return;
-      }
 
       case 'url.open':
         window.open(command.url, '_blank', 'noopener');
@@ -1005,6 +1000,8 @@ export class MockHost implements Bridge {
   }
 
   emit(event: HostEvent): void {
+    // The plug-in records a crossed step before the turn ends, so the line lands inside the turn.
+    if (event.type === 'turn.end' && event.status === 'ok') this.spendPlan(event.turnId);
     for (const handler of this.handlers) handler(event);
   }
 
@@ -1101,6 +1098,31 @@ export class MockHost implements Bridge {
       callId: id,
       patch: { status: 'failed', title, durationMs: workMs, error },
     });
+  }
+
+  // Mirrors UsageSteps in the plug-in: only the highest step a turn crosses is announced, and only once.
+  private spendPlan(turnId: string): void {
+    this.planUsed = Math.min(100, this.planUsed + PLAN_PER_TURN);
+    const step = PLAN_STEPS.filter((candidate) => candidate <= this.planUsed).at(-1);
+    if (step === undefined || step <= this.planStep) return;
+    this.planStep = step;
+    const resets = resetTime(new Date(this.planResetsAt).toISOString());
+    this.emit({
+      type: 'turn.notice',
+      turnId,
+      blockId: nextId('usage'),
+      level: 'info',
+      text: `${this.planUsed}% of your 5-hour limit used. Resets ${resets}.`,
+    });
+  }
+
+  private planLimits(): UsageLimitInfo[] {
+    const at = (time: number): string => new Date(time).toISOString();
+    return [
+      { label: '5-hour limit', usedPercent: this.planUsed, reached: this.planUsed >= 100, resetsAt: at(this.planResetsAt) },
+      { label: 'Weekly limit', usedPercent: 31 + Math.round(this.planUsed / 10), reached: false, resetsAt: at(this.weeklyResetsAt) },
+      { label: 'Weekly Fable limit', usedPercent: 0, reached: false, resetsAt: at(this.weeklyResetsAt) },
+    ];
   }
 
   // Mirrors the plug-in: a turn cut short reports its in-flight calls as unknown, never as done.

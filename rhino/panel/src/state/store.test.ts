@@ -116,3 +116,25 @@ test('a lost session ends the live conversation without dropping its transcript'
   assert.equal(store.session()?.resumable, false);
   assert.equal(store.turns().length, 1);
 });
+
+test('a turn notice stays in its turn as a block, not a toast, and a replay adds it once', () => {
+  const store = new Store();
+  store.apply({
+    type: 'conversation',
+    snapshot: { sessionId: 's', agent: 'claude', docTitle: 'd', startedAt: '', turns: [], mode: 'live', resumable: true },
+  });
+  store.apply({
+    type: 'turn.begin',
+    turn: { id: 't', prompt: 'p', attachments: [], context: [], startedAt: '', status: 'running', usage: null, blocks: [], plan: [], undoable: false },
+  });
+
+  const notice = { type: 'turn.notice', turnId: 't', blockId: 't-b1', level: 'info', text: '52% of your 5-hour limit used.' } as const;
+  store.apply(notice);
+  store.apply(notice);
+
+  assert.deepEqual(
+    store.turns()[0]?.blocks().map((block) => (block.kind === 'notice' ? block.text : block.kind)),
+    ['52% of your 5-hour limit used.'],
+  );
+  assert.equal(store.notices().length, 0);
+});

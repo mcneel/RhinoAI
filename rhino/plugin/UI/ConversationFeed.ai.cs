@@ -193,6 +193,11 @@ internal sealed class ConversationFeed
                         Emit(new TurnTextEvent(cursor.Id, $"{cursor.Id}-b{++cursor.TextBlocks}", ev.Text));
                     AppendAndScan(cursor, ev.Text);
                     break;
+
+                case TurnEventKind.Notice:
+                    cursor.OpenTextBlock = null;
+                    Emit(new TurnNoticeEvent(cursor.Id, $"{cursor.Id}-b{++cursor.TextBlocks}", "info", ev.Text));
+                    break;
             }
         }
 
