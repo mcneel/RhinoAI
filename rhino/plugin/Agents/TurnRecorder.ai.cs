@@ -123,6 +123,10 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
                 UsageSteps.Reach(WindowOf(reached), reached.ResetsAt);
                 Fail(UsageLimitText.Reached(reached));
                 return;
+
+            case StopReason.Cancelled:
+                ShowHeldNote();
+                return;
         }
 
         if (end.Success)
@@ -141,8 +145,9 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
             ShowHeldNote();
         HeldSystemMessage = null;
 
-        if (reason is { Length: > 0 })
-            Conversation.FailTurn(reason);
+        Conversation.FailTurn(reason is { Length: > 0 }
+            ? reason
+            : string.Format(LOC.STR("{0} stopped before finishing the turn."), AgentName));
     }
 
     private void ShowHeldNote()

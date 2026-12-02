@@ -69,9 +69,9 @@ internal sealed class CodexHarnessLegacy(PlugIns.PlugInToken token) : Harness(to
 
         await process.WaitForExitAsync(token);
 
-        // No exit code as the reason: stderr and the error events already yielded say why, and "1" does not.
+        // Exit code only when stderr is silent: stderr and the error events already yielded say why, and "1" does not.
         if (!ended)
-            yield return new TurnEnd(StopReason.Error, process.ErrorTail);
+            yield return new TurnEnd(StopReason.Error, process.ErrorTail ?? $"codex exited with code {process.ExitCode} before finishing the turn.");
     }
 
     public override async Task<IEnumerable<ITurn>> LoopAsync(Agent agent, IEnumerable<ITurn> start, CancellationToken token)

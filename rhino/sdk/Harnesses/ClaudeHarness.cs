@@ -72,13 +72,13 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
         await process.WaitForExitAsync(token);
 
-        // No exit code as the reason: stderr says why, and "1" does not.
+        // Exit code only when stderr is silent: stderr says why, and "1" does not.
         if (!ended)
         {
             foreach (RateLimitTurn limit in await limits.ConfigureAwait(false))
                 yield return limit;
 
-            yield return new TurnEnd(StopReason.Error, process.ErrorTail);
+            yield return new TurnEnd(StopReason.Error, process.ErrorTail ?? $"claude exited with code {process.ExitCode} before finishing the turn.");
         }
     }
 
