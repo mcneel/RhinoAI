@@ -13,9 +13,11 @@ public class ClaudeStreamParserTests
     {
         public Guid? SessionId { get; private set; }
 
+        public Harness Harness { get; } = new(PlugInToken.Invalid);
+
         public ClaudeStreamParser Parser { get; }
 
-        public Replay() => Parser = new(new Harness(PlugInToken.Invalid), Launched, reported => SessionId = reported);
+        public Replay() => Parser = new(Harness, Launched, reported => SessionId = reported);
 
         public List<ITurn> Run(string recording) => Lines(recording).SelectMany(Parser.Parse).ToList();
     }

@@ -168,6 +168,15 @@ public class Harness
     internal void RaiseStandardErrorReceived(string line) => StandardErrorReceived?.Invoke(this, line);
     public event EventHandler<string>? StandardErrorReceived;
 
+    // Stdout lines can carry base64 images and whole tool results, so only the start is reported.
+    private const int UnreadableLineLength = 300;
+
+    internal void RaiseUnreadableOutput(string line, Exception error)
+    {
+        string shown = line.Length <= UnreadableLineLength ? line : $"{line.Substring(0, UnreadableLineLength)}...";
+        RaiseStandardErrorReceived($"unreadable output ({error.Message}): {shown}");
+    }
+
     /// <summary>
     /// Awaitable Permissions request. If null, permissions are assumed true.
     /// </summary>

@@ -314,17 +314,14 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
                 {
                     if (line.Length == 0) continue;
 
-                    JsonNode? message;
                     try
                     {
-                        message = JsonNode.Parse(line);
+                        if (JsonNode.Parse(line) is JsonObject message) Dispatch(message);
                     }
-                    catch (JsonException)
+                    catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
                     {
-                        continue;
+                        Owner.RaiseUnreadableOutput(line, ex);
                     }
-
-                    if (message is JsonObject obj) Dispatch(obj);
                 }
             }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException) { }

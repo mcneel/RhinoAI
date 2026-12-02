@@ -1,6 +1,5 @@
 using System;
 using System.Text.Json;
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Collections.Generic;
@@ -37,7 +36,7 @@ internal sealed class ClaudeStreamParser(Harness harness, Guid launchedSessionId
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
-            Debug.WriteLine(ex);
+            harness.RaiseUnreadableOutput(line, ex);
             return [];
         }
     }
