@@ -123,41 +123,23 @@ public sealed class Agent
     public StreamedAgentResult StreamAsync(IEnumerable<IMessageContent> contents, CancellationToken token)
         => new(StreamTurnsAsync(contents, token));
 
-    /// <summary>
-    /// Check if the Agent is ready or not.
-    /// If the user removed the agent, disabled the agent, or uninstalled it during runtime, it won't be ready.
-    /// </summary>
-    /// <param name="reason">The reason for the failure</param>
-    /// <returns>true if available</returns>
-    public bool AgentIsReady(out string reason)
+    internal AgentNotReadyReason? NotReadyReason => Definition switch
     {
-        IAgentDefinition? def = Definition;
-
-        reason = "User removed the source of this agent";
-        if (def is null) return false;
-
-        reason = "User removed the source of this agent";
-        if (!AIInstances.Agents.Exists(def)) return false;
-
-        reason = "Definition is not disabled";
-        if (!def.Enabled) return false;
-
-        reason = "Agent is not available";
-        if (!def.Available) return false;
-
-        reason = "";
-        return true;
-    }
+        null => AgentNotReadyReason.Removed,
+        { Enabled: false } => AgentNotReadyReason.Disabled,
+        { Available: false } => AgentNotReadyReason.Unavailable,
+        _ => null,
+    };
 
     private async IAsyncEnumerable<ITurn> StreamTurnsAsync(IEnumerable<IMessageContent> contents, [EnumeratorCancellation] CancellationToken token)
     {
         if (!TurnGate.Wait(0, CancellationToken.None))
             throw new InvalidOperationException($"{nameof(StreamAsync)} cannot be run until the previous call has finished on the same agent.");
 
-        if (!AgentIsReady(out string reason))
+        if (NotReadyReason is AgentNotReadyReason reason)
         {
             TurnGate.Release();
-            throw new InvalidOperationException(reason);
+            throw new AgentNotReadyException(reason);
         }
 
         try

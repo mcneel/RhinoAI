@@ -99,6 +99,10 @@ internal sealed class AgentRunner : IDisposable
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
         }
+        catch (AgentNotReadyException ex)
+        {
+            Conversation.FailTurn(NotReadyText(ex.Reason));
+        }
         catch (Exception ex)
         {
             Conversation.FailTurn(ex.Message);
@@ -124,6 +128,15 @@ internal sealed class AgentRunner : IDisposable
                 _ = SignIn.SignInIfSignedOutAsync(signIn, Name);
         }
     }
+
+    private string NotReadyText(AgentNotReadyReason reason) => reason switch
+    {
+        AgentNotReadyReason.Removed => LOC.STR("This agent has been removed. Choose another agent to keep working."),
+        AgentNotReadyReason.Disabled => string.Format(LOC.STR("{0} is disabled. Enable it in AI settings to keep working."), Name),
+        AgentNotReadyReason.Unavailable when Definition is CliAgentDefinition => string.Format(LOC.STR("Could not find the {0} CLI."), Name),
+        AgentNotReadyReason.Unavailable => string.Format(LOC.STR("{0} is not set up. Check it in AI settings."), Name),
+        _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
+    };
 
     private void AdoptAgentSessionId()
     {

@@ -7,7 +7,9 @@ namespace sdk.tests;
 internal sealed class TestDefinition() : AgentDefinition("Test", "Test Def")
 {
 
-    public override bool Available => true;
+    public bool IsAvailable { get; set; } = true;
+
+    public override bool Available => IsAvailable;
 
     private IModel? Model { get; set; }
 
