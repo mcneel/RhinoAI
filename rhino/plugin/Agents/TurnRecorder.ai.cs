@@ -18,8 +18,8 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
 
     private bool IsLimitExplained { get; set; }
 
-    // CLI harnesses report sign-in and launch failures as system messages, and only the last one explains a turn that died.
-    private string? LastSystemMessage { get; set; }
+    // A system message is either a note on a turn that goes ahead or the reason a turn died, and only the next message or the turn's end tells which.
+    private string? HeldSystemMessage { get; set; }
 
     private bool HasEnded { get; set; }
 
@@ -34,7 +34,8 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
                 break;
 
             case MessageTurn { Role: RoleType.System } message:
-                LastSystemMessage = message.Data;
+                ShowHeldNote();
+                HeldSystemMessage = message.Data;
                 break;
 
             case ToolTurn tool:
@@ -61,8 +62,10 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
 
     public void Finish()
     {
-        if (!HasEnded && LastSystemMessage is { Length: > 0 } message)
-            Conversation.FailTurn(message);
+        if (HasEnded)
+            ShowHeldNote();
+        else
+            Fail(HeldSystemMessage);
 
         // Only a Claude turn ends on UsageLimit, so a limit reached on any other ending still needs its own line.
         if (ReachedLimit is RateLimitTurn reached && !IsLimitExplained && UsageSteps.Reach(WindowOf(reached), reached.ResetsAt))
@@ -90,35 +93,56 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
         switch (end.Reason)
         {
             case StopReason.InvalidSession:
+                ShowHeldNote();
                 Conversation.MarkSessionLost(string.Format(LOC.STR("{0} no longer has this conversation, so it can't be continued. Start a new conversation to keep working."), AgentName));
                 return;
 
             case StopReason.UnAuthenticated:
                 HasAuthFailure = true;
-                Conversation.FailTurn(end.Data is { Length: > 0 } detail
+                Fail(end.Data is { Length: > 0 } detail
                     ? string.Format(LOC.STR("{0} could not authenticate: {1}"), AgentName, detail)
                     : string.Format(LOC.STR("{0} is not signed in."), AgentName));
                 return;
 
             case StopReason.RanOutOfTokens:
-                Conversation.FailTurn(LOC.STR("Ran out of output tokens while thinking. Raise this model's max output tokens in AI settings."));
+                Fail(LOC.STR("Ran out of output tokens while thinking. Raise this model's max output tokens in AI settings."));
                 return;
 
             case StopReason.MaxTokens:
-                Conversation.FailTurn(LOC.STR("Reply was cut off at the max output token limit."));
+                Fail(LOC.STR("Reply was cut off at the max output token limit."));
                 return;
 
             case StopReason.UsageLimit when ReachedLimit is RateLimitTurn reached:
                 IsLimitExplained = true;
                 UsageSteps.Reach(WindowOf(reached), reached.ResetsAt);
-                Conversation.FailTurn(UsageLimitText.Reached(AgentName, reached));
+                Fail(UsageLimitText.Reached(AgentName, reached));
                 return;
         }
 
-        if (end.Success) return;
+        if (end.Success)
+        {
+            ShowHeldNote();
+            return;
+        }
 
-        string? reason = end.Data is { Length: > 0 } data ? data : LastSystemMessage;
+        Fail(end.Data is { Length: > 0 } data ? data : HeldSystemMessage);
+    }
+
+    // The held message is the reason itself when the turn gave none, or when Codex repeats its last error as the turn's.
+    private void Fail(string? reason)
+    {
+        if (HeldSystemMessage != reason)
+            ShowHeldNote();
+        HeldSystemMessage = null;
+
         if (reason is { Length: > 0 })
             Conversation.FailTurn(reason);
+    }
+
+    private void ShowHeldNote()
+    {
+        if (HeldSystemMessage is { Length: > 0 } note)
+            Conversation.NoteSystem(string.Format(LOC.STR("{0}: {1}"), AgentName, note));
+        HeldSystemMessage = null;
     }
 }

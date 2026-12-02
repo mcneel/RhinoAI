@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Collections.Generic;
 
@@ -17,11 +18,22 @@ internal sealed class CodexStreamParser(Harness harness, IReadOnlyDictionary<str
         "item/completed" => One(parameters["item"] is JsonObject completed ? CompletedTurn(completed) : null),
         "thread/tokenUsage/updated" => One(UsageOf(parameters["tokenUsage"]?["last"])),
         "account/rateLimits/updated" => RateLimitTurns(parameters["rateLimits"]),
+        "mcpServer/startupStatus/updated" => One(McpStartupFailureOf(parameters)),
+        "error" => [new MessageTurn(ErrorText(parameters["error"]) ?? "Codex reported an error.", RoleType.System)],
         "turn/completed" => [TurnEndOf(parameters["turn"])],
         _ => [],
     };
 
     private static IReadOnlyList<ITurn> One(ITurn? turn) => turn is null ? [] : [turn];
+
+    private MessageTurn? McpStartupFailureOf(JsonObject status)
+    {
+        if (status["status"]?.GetValue<string>() != "failed") return null;
+
+        string text = status["error"]?.GetValue<string>()
+            ?? $"MCP server {McpNameOf(status["name"]?.GetValue<string>())} failed to start.";
+        return new MessageTurn(text, RoleType.System);
+    }
 
     private string McpNameOf(string? server)
         => server is not null && servers.TryGetValue(server, out Mcp? mcp) ? mcp.Name : server ?? string.Empty;
@@ -101,8 +113,34 @@ internal sealed class CodexStreamParser(Harness harness, IReadOnlyDictionary<str
     {
         "completed" => new TurnEnd(StopReason.EndTurn),
         "interrupted" => new TurnEnd(StopReason.Cancelled),
-        _ => new TurnEnd(StopReason.Error, turn?["error"]?["message"]?.GetValue<string>() ?? "Codex turn failed."),
+        _ => new TurnEnd(StopReason.Error, ErrorText(turn?["error"]) ?? "Codex turn failed."),
     };
+
+    private static string? ErrorText(JsonNode? error)
+    {
+        if (error?["message"]?.GetValue<string>() is not string message) return null;
+
+        string text = UpstreamMessage(message) ?? message;
+        return error["additionalDetails"]?.GetValue<string>() is string details ? $"{text} ({details})" : text;
+    }
+
+    // Codex passes an API error body through as the message, so the readable text is one level down.
+    private static string? UpstreamMessage(string message)
+    {
+        if (!message.TrimStart().StartsWith("{", StringComparison.Ordinal)) return null;
+
+        try
+        {
+            return JsonNode.Parse(message) is JsonObject body
+                && body["error"] is JsonObject error
+                && error["message"] is JsonValue inner
+                && inner.TryGetValue(out string? text) ? text : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     internal static IReadOnlyList<ITurn> RateLimitTurns(JsonNode? limits)
     {
