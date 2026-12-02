@@ -87,8 +87,12 @@ internal sealed class AgentRunner : IDisposable
         TurnRecorder recorder = new(Conversation, Name, DefinitionId, UsageSteps);
         try
         {
+            // Mid-turn, not only at the end: the feed finds a first turn's Codex images by this id.
             await foreach (ITurn turn in Agent.StreamAsync(Contents(message), cancellation.Token).ConfigureAwait(false))
+            {
+                AdoptAgentSessionId();
                 recorder.Record(turn);
+            }
 
             recorder.Finish();
         }
@@ -109,8 +113,7 @@ internal sealed class AgentRunner : IDisposable
             }
             cancellation.Dispose();
 
-            if (Agent.Config.SessionId != Guid.Empty)
-                Conversation.AdoptSessionId(Agent.Config.SessionId);
+            AdoptAgentSessionId();
 
             Conversation.CompleteTurn();
             PersistTurn();
@@ -120,6 +123,13 @@ internal sealed class AgentRunner : IDisposable
             else if (recorder.HasAuthFailure && SignInFor(Agent.Model) is ICliSignIn signIn)
                 _ = SignIn.SignInIfSignedOutAsync(signIn, Name);
         }
+    }
+
+    private void AdoptAgentSessionId()
+    {
+        Guid sessionId = Agent.Config.SessionId;
+        if (sessionId != Guid.Empty)
+            Conversation.AdoptSessionId(sessionId);
     }
 
     public void Login()
