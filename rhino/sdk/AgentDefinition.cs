@@ -92,7 +92,9 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
     [JsonPropertyName("Models")]
     protected HashSet<ModelDefinition> PrivateAvailableModels { get; init; } = [];
     [JsonIgnore]
-    public IReadOnlyCollection<ModelDefinition> AvailableModels => PrivateAvailableModels;
+    public IReadOnlyCollection<ModelDefinition> AvailableModels => PrivateAvailableModels.Where(model => !model.Deleted).ToList();
+
+    internal IReadOnlyCollection<ModelDefinition> AllModels => PrivateAvailableModels;
 
     public bool Add(ModelDefinition definition) => PrivateAvailableModels.Add(definition);
 
@@ -182,7 +184,7 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
 
     public override IModel? GetModel(string modelName)
     {
-        ModelDefinition? def = PrivateAvailableModels.FirstOrDefault(pd => string.Equals(pd.ModelId, modelName, StringComparison.OrdinalIgnoreCase));
+        ModelDefinition? def = AvailableModels.FirstOrDefault(pd => string.Equals(pd.ModelId, modelName, StringComparison.OrdinalIgnoreCase));
         if (def is null) return null;
 
         IEnumerable<string> searchPaths = ValidPaths();
@@ -295,7 +297,7 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
 
     public override IModel? GetModel(string modelName)
     {
-        ModelDefinition? def = PrivateAvailableModels.FirstOrDefault(pd => string.Equals(pd.ModelId, modelName, StringComparison.OrdinalIgnoreCase));
+        ModelDefinition? def = AvailableModels.FirstOrDefault(pd => string.Equals(pd.ModelId, modelName, StringComparison.OrdinalIgnoreCase));
         if (def is null) return null;
 
         Func<string, IModel>? modelFactory = Vendor.ToLowerInvariant() switch
@@ -393,6 +395,9 @@ public sealed record ModelDefinition(string Vendor, string DisplayName, string M
 
     // Never sent: the CLI or API falls back to whatever model it is configured to use.
     public const string DefaultId = "default";
+
+    [JsonInclude]
+    public bool Deleted { get; internal init; }
 
     private int? PrivateMaxOutputTokens { get; set; }
 

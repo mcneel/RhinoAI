@@ -124,9 +124,28 @@ internal sealed class AgentDetailView : Panel
     {
         Panel rows = new();
         TextBox? lastId = null;
-        void Rebuild() => rows.Content = ModelRows(out lastId);
+        List<(ModelItemViewModel Model, RemoveGlyphButton Remove)> removes = [];
+        void ShowRemovable()
+        {
+            foreach ((ModelItemViewModel model, RemoveGlyphButton remove) in removes)
+            {
+                remove.CanRemove = Agent.CanRemoveModel(model);
+                remove.ToolTip = remove.CanRemove ? LOC.STR("Remove model") : LOC.STR("This is the default model. Choose another default to remove it.");
+            }
+        }
+        void Rebuild()
+        {
+            removes.Clear();
+            rows.Content = ModelRows(out lastId, removes);
+            ShowRemovable();
+        }
         Rebuild();
         Agent.Models.CollectionChanged += (_, _) => Rebuild();
+        Agent.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AgentItemViewModel.EffectiveModel))
+                ShowRemovable();
+        };
 
         Button add = new() { Text = LOC.STR("Add Model") };
         add.Click += (_, _) =>
@@ -157,7 +176,7 @@ internal sealed class AgentDetailView : Panel
         };
     }
 
-    private Control ModelRows(out TextBox? lastId)
+    private Control ModelRows(out TextBox? lastId, List<(ModelItemViewModel Model, RemoveGlyphButton Remove)> removes)
     {
         lastId = null;
         if (Agent.Models.Count == 0)
@@ -175,8 +194,9 @@ internal sealed class AgentDetailView : Panel
             name.TextBinding.BindDataContext((ModelItemViewModel m) => m.Name);
             TextBox id = new() { DataContext = model, PlaceholderText = LOC.STR("Model ID"), Font = Mono() };
             id.TextBinding.BindDataContext((ModelItemViewModel m) => m.Id);
-            RemoveGlyphButton remove = new() { ToolTip = LOC.STR("Remove model") };
+            RemoveGlyphButton remove = new();
             remove.Click += (_, _) => Agent.RemoveModel(model);
+            removes.Add((model, remove));
 
             TableRow row = new(new TableCell(name, true), new TableCell(id, true));
             if (Agent.CanLimitOutput)

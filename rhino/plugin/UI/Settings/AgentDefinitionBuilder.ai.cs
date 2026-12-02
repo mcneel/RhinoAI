@@ -47,6 +47,8 @@ internal static class AgentDefinitionBuilder
         definition.Enabled = draft.Enabled;
         foreach (ModelDefinition model in models)
             definition.Add(model);
+        foreach (ModelDefinition removed in RemovedModels(previous, models))
+            definition.Add(removed);
 
         definition.DefaultModelId = BlankToNull(draft.DefaultModelId) ?? models.FirstOrDefault()?.ModelId ?? string.Empty;
         // A kept current model that is no longer listed would leave the agent unable to start, so it falls back to the default.
@@ -114,6 +116,14 @@ internal static class AgentDefinitionBuilder
         }
         return models;
     }
+
+    // A removed model stays as deleted, so a newer Definitions.json never adds it back.
+    private static IEnumerable<ModelDefinition> RemovedModels(IAgentDefinition? previous, IReadOnlyList<ModelDefinition> kept)
+        => previous is AgentDefinition saved
+            ? saved.AllModels
+                .Where(model => !kept.Any(live => string.Equals(live.ModelId, model.ModelId, StringComparison.OrdinalIgnoreCase)))
+                .Select(model => model with { Deleted = true })
+            : [];
 
     private static Platform PlatformOf(IReadOnlyList<HostOs> platforms)
     {

@@ -219,7 +219,13 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         return model;
     }
 
-    public void RemoveModel(ModelItemViewModel model) => Models.Remove(model);
+    public bool CanRemoveModel(ModelItemViewModel model) => !ReferenceEquals(model, EffectiveModel);
+
+    public void RemoveModel(ModelItemViewModel model)
+    {
+        if (CanRemoveModel(model))
+            Models.Remove(model);
+    }
 
     public Task<ModelsResult> FetchModelsAsync(CancellationToken cancellation) => Connection is LocalConnectionViewModel local
         ? ModelsFetcher.FetchAsync(local.Host.Trim(), local.ModelsRoute.Trim(), cancellation)
