@@ -98,6 +98,17 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
 
     public bool Add(ModelDefinition definition) => PrivateAvailableModels.Add(definition);
 
+    internal void AddMissingModels(IEnumerable<ModelDefinition> defaults)
+    {
+        foreach (ModelDefinition model in defaults)
+        {
+            if (!PrivateAvailableModels.Any(known => string.Equals(known.ModelId, model.ModelId, StringComparison.OrdinalIgnoreCase)))
+            {
+                PrivateAvailableModels.Add(model);
+            }
+        }
+    }
+
     public bool Add(IModel definition)
     {
         // TODO : IModel.Id?
@@ -147,13 +158,33 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
 
 }
 
-internal sealed record SearchPath(string Path, bool Enabled);
+internal sealed record SearchPath(string Path, bool Enabled)
+{
+    public static bool IsEquals(SearchPath left, SearchPath right)
+        => string.Equals(left.Path.Trim().Replace('\\', '/'), right.Path.Trim().Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
+}
 
 internal sealed class CliAgentDefinition(string vendor, string displayName) : AgentDefinition(vendor, displayName)
 {
 
     public List<SearchPath> WinSearchPaths { get; init; } = [];
     public List<SearchPath> MacSearchPaths { get; init; } = [];
+
+    internal void AddMissingPaths(CliAgentDefinition defaults)
+    {
+        AddMissing(WinSearchPaths, defaults.WinSearchPaths);
+        AddMissing(MacSearchPaths, defaults.MacSearchPaths);
+        CachedPaths = null;
+    }
+
+    private static void AddMissing(List<SearchPath> saved, IEnumerable<SearchPath> defaults)
+    {
+        foreach (SearchPath defaultPath in defaults)
+        {
+            if (!saved.Any(existing => SearchPath.IsEquals(existing, defaultPath)))
+                saved.Add(defaultPath);
+        }
+    }
 
     private List<string>? CachedPaths { get; set; }
 

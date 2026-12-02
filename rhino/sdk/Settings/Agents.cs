@@ -41,24 +41,51 @@ public sealed class Agents
 
     private bool LoadAgentsFromJson()
     {
+        IReadOnlyList<AgentDefinition>? definitions = DefaultDefinitions();
+        if (definitions is null) return false;
+
+        foreach (AgentDefinition definition in definitions)
+        {
+            Add(definition);
+        }
+
+        return true;
+    }
+
+    internal void UpdateDefinitions()
+    {
+        IReadOnlyList<AgentDefinition>? defaults = DefaultDefinitions();
+        if (defaults is null) return;
+
+        foreach (AgentDefinition definition in defaults)
+        {
+            if (!PrivateDefinitions.TryGetValue(definition.Id, out IAgentDefinition? saved))
+            {
+                Add(definition);
+                continue;
+            }
+
+            if (saved is not AgentDefinition { Deleted: false } kept) continue;
+
+            kept.AddMissingModels(definition.AllModels);
+
+            if (kept is CliAgentDefinition cli && definition is CliAgentDefinition shippedCli)
+            {
+                cli.AddMissingPaths(shippedCli);
+            }
+        }
+    }
+
+    private static IReadOnlyList<AgentDefinition>? DefaultDefinitions()
+    {
         try
         {
             using Stream? stream = typeof(Agents).Assembly.GetManifestResourceStream("Rhino.AI.Definitions.json");
             using StreamReader reader = new(stream!);
-            string json = reader.ReadToEnd();
-            
-            IReadOnlyList<AgentDefinition>? definitions = AgentDefinitionsJson.Parse(json);
-            if (definitions is null) return false;
-
-            foreach (AgentDefinition definition in definitions)
-            {
-                Add(definition);
-            }
-
-            return true;
+            return AgentDefinitionsJson.Parse(reader.ReadToEnd());
         }
         catch { }
-        return false;
+        return null;
     }
 
     // NOTE : These are ONLY ones used for the AI Panel

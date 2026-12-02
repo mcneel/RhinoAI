@@ -48,6 +48,7 @@ public static class AIInstances
                 return false;
             }
 
+            shell.Agents.UpdateDefinitions();
             Agents = shell.Agents;
             Preferences = shell.Prefs;
             Statistics = shell.Statistics ?? Statistics;

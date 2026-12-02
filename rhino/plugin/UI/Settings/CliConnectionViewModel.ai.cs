@@ -58,21 +58,19 @@ internal sealed class CliConnectionViewModel : AgentConnectionViewModel
         List<SearchPath> current = [];
         foreach (string text in Paths.Select(path => path.Text.Trim()))
         {
-            if (text.Length > 0 && !current.Any(kept => IsSamePath(kept.Path, text)))
-                current.Add(new SearchPath(text, true));
+            SearchPath typed = new(text, true);
+            if (text.Length > 0 && !current.Any(kept => SearchPath.IsEquals(kept, typed)))
+                current.Add(typed);
         }
 
         foreach (SearchPath saved in SavedPaths)
         {
-            if (!current.Any(kept => IsSamePath(kept.Path, saved.Path)))
+            if (!current.Any(kept => SearchPath.IsEquals(kept, saved)))
                 current.Add(saved with { Enabled = false });
         }
 
         return current;
     }
-
-    private static bool IsSamePath(string first, string second)
-        => string.Equals(first.Trim().Replace('\\', '/'), second.Trim().Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
     private SearchPathItemViewModel Watch(SearchPathItemViewModel path)
     {
