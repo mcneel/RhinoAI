@@ -602,7 +602,7 @@ internal partial class AIPanelViewModel : IDisposable
                 definition.Id.ToString(),
                 definition.DisplayName,
                 model,
-                definition.AvailableModels.FirstOrDefault(m => m.ModelId == model)?.DisplayName ?? model,
+                definition.AvailableModels.FirstOrDefault(m => m.ModelId == model) is ModelDefinition known ? ModelLabels.Localize(known.DisplayName) : model,
                 availability,
                 null));
         }

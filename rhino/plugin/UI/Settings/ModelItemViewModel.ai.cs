@@ -41,5 +41,5 @@ internal sealed class ModelItemViewModel : SimpleViewModel
 
     public bool IsNamed => id.Trim().Length > 0;
 
-    public string Label => name.Trim().Length > 0 ? name.Trim() : id.Trim();
+    public string Label => name.Trim().Length > 0 ? ModelLabels.Localize(name.Trim()) : id.Trim();
 }

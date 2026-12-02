@@ -112,7 +112,7 @@ internal sealed class UsagePageViewModel : SimpleViewModel
         => AIInstances.Agents.Definitions
             .SelectMany(definition => definition.AvailableModels)
             .FirstOrDefault(known => string.Equals(known.ModelId, model, StringComparison.OrdinalIgnoreCase) && string.Equals(known.Vendor, vendor, StringComparison.OrdinalIgnoreCase))
-            is ModelDefinition known ? known.DisplayName : model;
+            is ModelDefinition known ? ModelLabels.Localize(known.DisplayName) : model;
 
     private UsageView View(IReadOnlyCollection<string> wanted)
     {
