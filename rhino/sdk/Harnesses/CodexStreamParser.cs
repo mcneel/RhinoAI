@@ -20,6 +20,7 @@ internal sealed class CodexStreamParser(Harness harness, IReadOnlyDictionary<str
         "account/rateLimits/updated" => RateLimitTurns(parameters["rateLimits"]),
         "mcpServer/startupStatus/updated" => One(McpStartupFailureOf(parameters)),
         "error" => [new MessageTurn(ErrorText(parameters["error"]) ?? "Codex reported an error.", RoleType.System)],
+        "warning" => One(parameters["message"]?.GetValue<string>() is string warning ? new MessageTurn(warning, RoleType.System) : null),
         "turn/completed" => [TurnEndOf(parameters["turn"])],
         _ => [],
     };
