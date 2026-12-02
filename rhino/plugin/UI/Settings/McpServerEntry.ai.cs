@@ -63,6 +63,7 @@ internal static class McpServerEntry
     private const string WrapperKey = "mcpServers";
     private const string StdioType = "stdio";
     private const string HttpType = "http";
+    private const string SseType = "sse";
 
     private static JsonSerializerOptions Indented { get; } = new() { WriteIndented = true };
     private static JsonDocumentOptions Lenient { get; } = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
@@ -250,6 +251,16 @@ internal static class McpServerEntry
 
         bool isUrl = type == HttpType || (type is null && server.Entry.ContainsKey(UrlKey));
         return isUrl ? ToHttp(server, enabled) : ToStdio(server, enabled);
+    }
+
+    public static NamedServer? SseAsHttp(NamedServer server)
+    {
+        if (!TryText(server.Entry, TypeKey, out string? type) || type != SseType)
+            return null;
+
+        JsonObject entry = (JsonObject)server.Entry.DeepClone();
+        entry[TypeKey] = HttpType;
+        return server with { Entry = entry };
     }
 
     public static IReadOnlyList<string> UnusedKeys(NamedServer server, IMcpDefinition definition)

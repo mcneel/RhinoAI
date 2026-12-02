@@ -158,16 +158,22 @@ internal static class LegacySettingsMigration
         if (preferences.CustomMcps.Any(existing => string.Equals(existing.Name, server.Name, StringComparison.OrdinalIgnoreCase)))
             return Skipped(CustomMcpsKey, server.Name, "a custom MCP already has this name");
 
-        switch (McpServerEntry.ToDefinition(server, true))
+        NamedServer? fromSse = McpServerEntry.SseAsHttp(server);
+        NamedServer usable = fromSse ?? server;
+        switch (McpServerEntry.ToDefinition(usable, true))
         {
             case ServerResult<IMcpDefinition>.Failed failed:
                 return Skipped(CustomMcpsKey, server.Name, failed.Problem.ToString());
 
             case ServerResult<IMcpDefinition>.Ok ok:
                 preferences.CustomMcps.Add(ok.Value);
-                IReadOnlyList<string> dropped = McpServerEntry.UnusedKeys(server, ok.Value);
-                string appliedTo = string.Format("Preferences.CustomMcps ({0})", ok.Value.GetType().Name);
-                return new MigrationStep(CustomMcpsKey, server.Name, dropped.Count == 0 ? appliedTo : string.Format("{0}, dropped {1}", appliedTo, string.Join(", ", dropped)));
+                List<string> notes = [string.Format("Preferences.CustomMcps ({0})", ok.Value.GetType().Name)];
+                if (fromSse is not null)
+                    notes.Add("translated from sse");
+                IReadOnlyList<string> dropped = McpServerEntry.UnusedKeys(usable, ok.Value);
+                if (dropped.Count > 0)
+                    notes.Add(string.Format("dropped {0}", string.Join(", ", dropped)));
+                return new MigrationStep(CustomMcpsKey, server.Name, string.Join(", ", notes));
 
             default:
                 throw new InvalidOperationException("Unknown server result.");
