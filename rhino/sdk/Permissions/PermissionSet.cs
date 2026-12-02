@@ -69,26 +69,28 @@ public sealed class PermissionSet
         => ResolvePermissionChain(definition, mcp.Name, tool.Name, args);
 
     internal static Permissability ResolvePermissionChain(IAgentDefinition? definition, string mcpName, string toolName, IList<IToolArg> args)
+        => ResolvePermissionChain(AIInstances.Preferences, definition, mcpName, toolName, args);
+
+    internal static Permissability ResolvePermissionChain(UserPreferences preferences, IAgentDefinition? definition, string mcpName, string toolName, IList<IToolArg> args)
     {
         if (definition is null) return Permissability.Deny;
 
-        Permissability globalPermissions = AIInstances.Preferences.Permissions.HasPermission(mcpName, toolName, args);
-        if (globalPermissions == Permissability.Deny) return Permissability.Deny;
+        Permissability global = preferences.Permissions.HasPermission(mcpName, toolName, args);
+        Permissability agent = definition.Permissions.HasPermission(mcpName, toolName, args);
+        Permissability resolved = Restrictiveness(global) >= Restrictiveness(agent) ? global : agent;
 
-        Permissability defPermissions = definition.Permissions.HasPermission(mcpName, toolName, args);
-        if (defPermissions == Permissability.Deny) return Permissability.Deny;
-        
-        // Never specified
-        if (globalPermissions == Permissability.Unset && defPermissions == Permissability.Unset) return AIInstances.Preferences.DefaultPermission;
-
-        if (globalPermissions == Permissability.Always && defPermissions == Permissability.Unset) return globalPermissions;
-        if (globalPermissions == Permissability.Unset && defPermissions == Permissability.Always) return defPermissions;
-        
-        // TODO : Add a test -- I think some scenarios are missing here
-        
-        return globalPermissions;
+        return resolved == Permissability.Unset ? preferences.DefaultPermission : resolved;
     }
-    
+
+    private static int Restrictiveness(Permissability permissability) => permissability switch
+    {
+        Permissability.Unset => 0,
+        Permissability.Always => 1,
+        Permissability.Ask => 2,
+        Permissability.Deny => 3,
+        _ => throw new ArgumentOutOfRangeException(nameof(permissability), permissability, null),
+    };
+
     /// <summary>
     /// All tools that are Permissability.Always
     /// </summary>

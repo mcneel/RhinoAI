@@ -275,6 +275,62 @@ public class PermissionTests
         Assert.That(set.ToolsDeniedForAnyArguments("mcp"), Is.EquivalentTo(new[] { "plain", "wildcard", "everywhere" }));
     }
 
+    [TestCase(Permissability.Always, Permissability.Unset, Permissability.Always)]
+    [TestCase(Permissability.Unset, Permissability.Always, Permissability.Always)]
+    [TestCase(Permissability.Always, Permissability.Always, Permissability.Always)]
+    [TestCase(Permissability.Ask, Permissability.Unset, Permissability.Ask)]
+    [TestCase(Permissability.Unset, Permissability.Ask, Permissability.Ask)]
+    [TestCase(Permissability.Ask, Permissability.Always, Permissability.Ask)]
+    [TestCase(Permissability.Always, Permissability.Ask, Permissability.Ask)]
+    [TestCase(Permissability.Ask, Permissability.Ask, Permissability.Ask)]
+    [TestCase(Permissability.Deny, Permissability.Unset, Permissability.Deny)]
+    [TestCase(Permissability.Unset, Permissability.Deny, Permissability.Deny)]
+    [TestCase(Permissability.Deny, Permissability.Always, Permissability.Deny)]
+    [TestCase(Permissability.Always, Permissability.Deny, Permissability.Deny)]
+    [TestCase(Permissability.Deny, Permissability.Ask, Permissability.Deny)]
+    [TestCase(Permissability.Ask, Permissability.Deny, Permissability.Deny)]
+    [TestCase(Permissability.Deny, Permissability.Deny, Permissability.Deny)]
+    public void MostRestrictiveRuleWins(Permissability global, Permissability agent, Permissability expected)
+    {
+        UserPreferences preferences = new();
+        TestDefinition definition = new();
+        if (global != Permissability.Unset)
+            preferences.Permissions.AddPermission(new Permission("MCP", "tool", global, []));
+        if (agent != Permissability.Unset)
+            definition.Permissions.AddPermission(new Permission("MCP", "tool", agent, []));
+
+        Assert.That(PermissionSet.ResolvePermissionChain(preferences, definition, "MCP", "tool", []), Is.EqualTo(expected));
+    }
+
+    [TestCase(Permissability.Always)]
+    [TestCase(Permissability.Ask)]
+    [TestCase(Permissability.Deny)]
+    public void PreferencesDefaultAppliesOnlyWhenNoRuleMatches(Permissability fallback)
+    {
+        UserPreferences preferences = new() { DefaultPermission = fallback };
+        TestDefinition definition = new();
+
+        Assert.That(PermissionSet.ResolvePermissionChain(preferences, definition, "MCP", "tool", []), Is.EqualTo(fallback));
+
+        definition.Permissions.AddPermission(new Permission("MCP", "tool", Permissability.Always, []));
+        Assert.That(PermissionSet.ResolvePermissionChain(preferences, definition, "MCP", "tool", []), Is.EqualTo(Permissability.Always));
+    }
+
+    [Test]
+    public void AgentDefaultAskBeatsGlobalAlways()
+    {
+        UserPreferences preferences = new();
+        preferences.Permissions.AddPermission(new Permission("MCP", "tool", Permissability.Always, []));
+        TestDefinition definition = new();
+        definition.Permissions.DefaultPermission = Permissability.Ask;
+
+        Assert.That(PermissionSet.ResolvePermissionChain(preferences, definition, "MCP", "tool", []), Is.EqualTo(Permissability.Ask));
+    }
+
+    [Test]
+    public void MissingDefinitionIsDenied()
+        => Assert.That(PermissionSet.ResolvePermissionChain(new UserPreferences(), null, "MCP", "tool", []), Is.EqualTo(Permissability.Deny));
+
     [Test]
     public void WholeMcpDenied()
     {
