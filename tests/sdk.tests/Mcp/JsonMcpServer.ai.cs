@@ -72,8 +72,10 @@ public sealed class JsonMcpServer : IAsyncDisposable
                 ["tools"] = new JsonArray(
                     Tool("echo", new JsonObject { ["text"] = new JsonObject { ["type"] = "string" } }, "text"),
                     Tool("authorization", new JsonObject()),
+                    Tool("picture", new JsonObject()),
                     new JsonObject { ["name"] = "select", ["description"] = "select", ["inputSchema"] = JsonNode.Parse(SelectSchema) }),
             },
+            "tools/call" when request["params"]?["name"]?.ToString() == "picture" => Picture(),
             "tools/call" => Text(request["params"]?["name"]?.ToString() switch
             {
                 "echo" => request["params"]?["arguments"]?["text"]?.ToString() ?? "",
@@ -111,6 +113,16 @@ public sealed class JsonMcpServer : IAsyncDisposable
     private static JsonObject Text(string text) => new()
     {
         ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }),
+    };
+
+    public const string PictureBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==";
+
+    private static JsonObject Picture() => new()
+    {
+        ["content"] = new JsonArray(
+            new JsonObject { ["type"] = "text", ["text"] = "a pixel" },
+            new JsonObject { ["type"] = "image", ["data"] = PictureBase64, ["mimeType"] = "image/png" },
+            new JsonObject { ["type"] = "image", ["data"] = "not base64!", ["mimeType"] = "image/png" }),
     };
 
     public async ValueTask DisposeAsync()

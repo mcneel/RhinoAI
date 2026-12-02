@@ -30,7 +30,8 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
                 continue;
             }
 
-            if (ToPart(turn) is not JsonObject part)
+            IReadOnlyList<JsonObject> turnParts = ToParts(turn);
+            if (turnParts.Count == 0)
                 continue;
 
             if (parts is null || turn.Role != role)
@@ -40,7 +41,8 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
                 role = turn.Role;
             }
 
-            parts.Add(part);
+            foreach (JsonObject part in turnParts)
+                parts.Add(part);
         }
 
         JsonObject body = new()
@@ -161,24 +163,49 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
 
     private static bool IsThought(JsonObject part) => (bool?)part["thought"] == true;
 
-    private JsonObject? ToPart(ITurn turn) => turn switch
+    private IReadOnlyList<JsonObject> ToParts(ITurn turn) => turn switch
     {
-        MessageTurn { Role: RoleType.System } => null,
-        MessageTurn message => new JsonObject { ["text"] = message.Message },
-        ContextTurn context => new JsonObject { ["text"] = ContextMarker.Mark(context) },
-        ThinkingTurn thinking => ToThought(thinking),
-        ToolTurn tool => ToCall(tool),
-        ToolResultTurn result => new JsonObject
-        {
-            ["functionResponse"] = new JsonObject
-            {
-                ["id"] = result.Id,
-                ["name"] = result.Name,
-                ["response"] = new JsonObject { ["result"] = result.Data },
-            },
-        },
-        _ => null,
+        MessageTurn { Role: RoleType.System } => [],
+        MessageTurn message => MessageParts.Map(Vendor, message.Content, TextPart, ImagePart),
+        ContextTurn context => [TextPart(ContextMarker.Mark(context))],
+        ThinkingTurn thinking => [ToThought(thinking)],
+        ToolTurn tool => [ToCall(tool)],
+        ToolResultTurn result => [ToResponse(result)],
+        _ => [],
     };
+
+    private static JsonObject TextPart(string text) => new() { ["text"] = text };
+
+    private static JsonObject ImagePart(ImageContent image) => new()
+    {
+        ["inlineData"] = new JsonObject
+        {
+            ["mimeType"] = image.MediaType,
+            ["data"] = Convert.ToBase64String(image.Bytes),
+        },
+    };
+
+    private static JsonObject ToResponse(ToolResultTurn result)
+    {
+        JsonObject response = new()
+        {
+            ["id"] = result.Id,
+            ["name"] = result.Name,
+            ["response"] = new JsonObject { ["result"] = result.Data },
+        };
+
+        JsonArray images = [];
+        foreach (IMessageContent part in result.Return.Content)
+        {
+            if (part is ImageContent image)
+                images.Add(ImagePart(image));
+        }
+
+        if (images.Count > 0)
+            response["parts"] = images;
+
+        return new JsonObject { ["functionResponse"] = response };
+    }
 
     private JsonObject ToThought(ThinkingTurn thinking)
     {

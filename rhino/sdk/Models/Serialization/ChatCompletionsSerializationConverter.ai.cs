@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -33,8 +34,23 @@ internal sealed class ChatCompletionsSerializationConverter(string vendor) : ITu
             calls = [];
         }
 
+        List<ImageContent> toolImages = [];
+
+        // A tool message only carries text, and nothing may come between an assistant's tool calls and their results.
+        void CloseToolImages()
+        {
+            if (toolImages.Count == 0)
+                return;
+
+            messages.Add(new JsonObject { ["role"] = "user", ["content"] = Parts([new TextContent(ToolImagesNote), .. toolImages]) });
+            toolImages.Clear();
+        }
+
         foreach (ITurn turn in turns)
         {
+            if (turn is not ToolResultTurn)
+                CloseToolImages();
+
             switch (turn)
             {
                 case SystemTurn prompt:
@@ -54,7 +70,7 @@ internal sealed class ChatCompletionsSerializationConverter(string vendor) : ITu
 
                 case MessageTurn message:
                     CloseAssistantMessage();
-                    messages.Add(new JsonObject { ["role"] = "user", ["content"] = message.Message });
+                    messages.Add(new JsonObject { ["role"] = "user", ["content"] = UserContent(message) });
                     break;
 
                 case ContextTurn context:
@@ -65,6 +81,7 @@ internal sealed class ChatCompletionsSerializationConverter(string vendor) : ITu
                 case ToolResultTurn result:
                     CloseAssistantMessage();
                     messages.Add(new JsonObject { ["role"] = "tool", ["tool_call_id"] = result.Id, ["content"] = result.Data });
+                    toolImages.AddRange(result.Return.Content.OfType<ImageContent>());
                     break;
 
                 // DeepSeek answers a replayed reasoning_content with a 400, so a thought never goes back up the wire.
@@ -74,6 +91,7 @@ internal sealed class ChatCompletionsSerializationConverter(string vendor) : ITu
         }
 
         CloseAssistantMessage();
+        CloseToolImages();
 
         if (system.Length > 0)
             messages.Insert(0, new JsonObject { ["role"] = "system", ["content"] = system.ToString() });
@@ -218,6 +236,23 @@ internal sealed class ChatCompletionsSerializationConverter(string vendor) : ITu
     }
 
     private static string? Text(JsonNode? node) => (string?)node is string value && value.Length > 0 ? value : null;
+
+    private const string ToolImagesNote = "Images returned by the tool calls above.";
+
+    // Local servers with text-only models may reject the array form, so text-only messages keep the plain string.
+    private JsonNode UserContent(MessageTurn message) => MessageParts.IsTextOnly(message.Content)
+        ? JsonValue.Create(message.Data)
+        : Parts(message.Content);
+
+    private JsonArray Parts(IEnumerable<IMessageContent> content) => [.. MessageParts.Map(Vendor, content, TextPart, ImagePart)];
+
+    private static JsonObject TextPart(string text) => new() { ["type"] = "text", ["text"] = text };
+
+    private static JsonObject ImagePart(ImageContent image) => new()
+    {
+        ["type"] = "image_url",
+        ["image_url"] = new JsonObject { ["url"] = MessageParts.DataUrl(image) },
+    };
 
     private static JsonObject ToCall(ToolTurn tool) => new()
     {

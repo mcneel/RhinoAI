@@ -263,16 +263,7 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
     private static JsonNode ToBlock(IMessageContent content) => content switch
     {
         TextContent text => new JsonObject { ["type"] = "text", ["text"] = text.Text },
-        ImageContent image => new JsonObject
-        {
-            ["type"] = "image",
-            ["source"] = new JsonObject
-            {
-                ["type"] = "base64",
-                ["media_type"] = image.MediaType,
-                ["data"] = Convert.ToBase64String(image.Bytes),
-            },
-        },
+        ImageContent image => ClaudeSerializationConverter.ImageBlock(image),
         _ => throw new NotSupportedException($"The Claude harness cannot send {content.GetType().Name}."),
     };
 

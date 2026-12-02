@@ -107,6 +107,21 @@ public class HttpMcpTests
 
     [Test]
     [CancelAfter(5000)]
+    public async Task ImagesInAToolResultAreKept(CancellationToken token)
+    {
+        using HttpMcp mcp = new ("Test", JsonUrl);
+        Assert.That(await mcp.InitAsync(token));
+
+        ToolReturn result = await mcp.RunToolAsync("picture", [], token);
+        Assert.That(result.Message, Is.EqualTo("a pixel"));
+
+        ImageContent image = result.Content.OfType<ImageContent>().Single();
+        Assert.That(image.MediaType, Is.EqualTo("image/png"));
+        Assert.That(Convert.ToBase64String(image.Bytes), Is.EqualTo(JsonMcpServer.PictureBase64));
+    }
+
+    [Test]
+    [CancelAfter(5000)]
     public async Task HeadersAreSent(CancellationToken token)
     {
         using HttpMcp mcp = new ("Test", JsonUrl, new Dictionary<string, string> { ["Authorization"] = "Bearer cheese" });

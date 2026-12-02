@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
+using Rhino.AI.Models;
+
 namespace Rhino.AI;
 
 // NOTE : This harness cannot be used with Desktop CLI Agents
@@ -170,6 +172,13 @@ public sealed class RhinoHarness : Harness, IDisposable
                     finalTurns.Add(new MessageTurn(contents, message.Role, message.TimeStamp, message.Duration, message.TokenCount));
                     continue;
                 }
+            }
+
+            if (turn is ToolResultTurn result && result.Return.Content.Any(c => c is ImageContent))
+            {
+                ToolReturn textOnly = new(result.Return.Content.Where(c => c is not ImageContent), result.Return.Result, result.Return.Guidance);
+                finalTurns.Add(new ToolResultTurn(result.Id, result.Name, textOnly, result.TimeStamp, result.Duration, result.TokenCount));
+                continue;
             }
 
             finalTurns.Add(turn);

@@ -96,17 +96,36 @@ internal static class McpClient
         }, token).ConfigureAwait(false);
 
         StringBuilder text = new();
+        List<ImageContent> images = [];
         foreach (JsonNode? block in result?["content"]?.AsArray() ?? [])
         {
             if (block?["text"]?.ToString() is string value)
                 text.AppendLine(value);
+            else if (Image(block) is ImageContent image)
+                images.Add(image);
         }
 
-        string message = text.ToString().TrimEnd();
+        List<IMessageContent> content = [new TextContent(text.ToString().TrimEnd()), .. images];
 
         return result?["isError"]?.GetValueKind() == JsonValueKind.True
-            ? ToolReturn.Failure(message, $"'{tool.Name}' refused that call. Read the message before calling it again.")
-            : ToolReturn.Success(message);
+            ? new ToolReturn(content, ToolResult.Failure, $"'{tool.Name}' refused that call. Read the message before calling it again.")
+            : ToolReturn.Success(content);
+    }
+
+    private static ImageContent? Image(JsonNode? block)
+    {
+        if (block?["type"]?.ToString() != "image" || block["data"]?.ToString() is not string data || block["mimeType"]?.ToString() is not string mimeType)
+            return null;
+
+        try
+        {
+            return new ImageContent(Convert.FromBase64String(data), mimeType);
+        }
+        catch (FormatException)
+        {
+            // A server sending broken base64 loses that image, not the whole tool result.
+            return null;
+        }
     }
 
     public static JsonNode? ParseJson(string value)

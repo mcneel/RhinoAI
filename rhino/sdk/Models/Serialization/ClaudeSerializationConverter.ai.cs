@@ -30,7 +30,8 @@ internal sealed class ClaudeSerializationConverter(string vendor = "Anthropic") 
                 continue;
             }
 
-            if (ToBlock(turn) is not JsonObject block)
+            IReadOnlyList<JsonObject> turnBlocks = ToBlocks(turn);
+            if (turnBlocks.Count == 0)
                 continue;
 
             // Claude takes one message per run of same-role turns, not one message per turn.
@@ -41,7 +42,8 @@ internal sealed class ClaudeSerializationConverter(string vendor = "Anthropic") 
                 role = turn.Role;
             }
 
-            blocks.Add(block);
+            foreach (JsonObject block in turnBlocks)
+                blocks.Add(block);
         }
 
         JsonObject body = new()
@@ -166,27 +168,50 @@ internal sealed class ClaudeSerializationConverter(string vendor = "Anthropic") 
         _ => null,
     };
 
-    private JsonObject? ToBlock(ITurn turn) => turn switch
+    private IReadOnlyList<JsonObject> ToBlocks(ITurn turn) => turn switch
     {
-        MessageTurn { Role: RoleType.System } => null,
-        MessageTurn message => new JsonObject { ["type"] = "text", ["text"] = message.Message },
-        ContextTurn context => new JsonObject { ["type"] = "text", ["text"] = ContextMarker.Mark(context) },
-        ThinkingTurn thinking when Replayable(thinking.Signature) is ThoughtSignature signature => ToThinking(thinking, signature),
-        ToolTurn tool => new JsonObject
+        MessageTurn { Role: RoleType.System } => [],
+        MessageTurn message => MessageParts.Map(Vendor, message.Content, TextBlock, ImageBlock),
+        ContextTurn context => [TextBlock(ContextMarker.Mark(context))],
+        ThinkingTurn thinking when Replayable(thinking.Signature) is ThoughtSignature signature => [ToThinking(thinking, signature)],
+        ToolTurn tool =>
+        [
+            new JsonObject
+            {
+                ["type"] = "tool_use",
+                ["id"] = tool.Id,
+                ["name"] = tool.Name,
+                ["input"] = ToolArgs.ToJson(tool.Args),
+            },
+        ],
+        ToolResultTurn result =>
+        [
+            new JsonObject
+            {
+                ["type"] = "tool_result",
+                ["tool_use_id"] = result.Id,
+                ["content"] = ToolResultContent(result),
+                ["is_error"] = !result.Success,
+            },
+        ],
+        _ => [],
+    };
+
+    private JsonNode ToolResultContent(ToolResultTurn result) => MessageParts.ToolResultContent(result) is { Count: > 1 } content
+        ? new JsonArray([.. MessageParts.Map(Vendor, content, TextBlock, ImageBlock)])
+        : JsonValue.Create(result.Data);
+
+    private static JsonObject TextBlock(string text) => new() { ["type"] = "text", ["text"] = text };
+
+    internal static JsonObject ImageBlock(ImageContent image) => new()
+    {
+        ["type"] = "image",
+        ["source"] = new JsonObject
         {
-            ["type"] = "tool_use",
-            ["id"] = tool.Id,
-            ["name"] = tool.Name,
-            ["input"] = ToolArgs.ToJson(tool.Args),
+            ["type"] = "base64",
+            ["media_type"] = image.MediaType,
+            ["data"] = Convert.ToBase64String(image.Bytes),
         },
-        ToolResultTurn result => new JsonObject
-        {
-            ["type"] = "tool_result",
-            ["tool_use_id"] = result.Id,
-            ["content"] = result.Data,
-            ["is_error"] = !result.Success,
-        },
-        _ => null,
     };
 
     private ThoughtSignature? Replayable(ThoughtSignature? signature)

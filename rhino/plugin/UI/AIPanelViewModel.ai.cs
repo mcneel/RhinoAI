@@ -218,8 +218,8 @@ internal partial class AIPanelViewModel : IDisposable
         List<Attachment> attachments = new(request.Attachments.Count);
         foreach (PanelAttachment sent in request.Attachments)
         {
-            if (sent.ToAttachment() is { } attachment)
-                attachments.Add(attachment);
+            if (sent.ToAttachment() is { } attachment && ImageFit.Fit(attachment) is { } fitted)
+                attachments.Add(fitted);
             else
                 Bridge.Post(new NoticeEvent("error", string.Format(Localization.LocalizeString("Could not attach {0}.", 3), sent.Name)));
         }

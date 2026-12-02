@@ -104,7 +104,7 @@ internal sealed class ChatGptSerializationConverter(string vendor = "OpenAI") : 
         {
             ["type"] = "message",
             ["role"] = RoleName(message.Role),
-            ["content"] = message.Message,
+            ["content"] = Content(message.Content, message.Data),
         },
         ContextTurn context => new JsonObject
         {
@@ -130,11 +130,19 @@ internal sealed class ChatGptSerializationConverter(string vendor = "OpenAI") : 
         {
             ["type"] = "function_call_output",
             ["call_id"] = result.Id,
-            ["output"] = result.Data,
+            ["output"] = Content(MessageParts.ToolResultContent(result), result.Data),
         },
 
         _ => null,
     };
+
+    private JsonNode Content(IReadOnlyList<IMessageContent> content, string text) => MessageParts.IsTextOnly(content)
+        ? JsonValue.Create(text)
+        : new JsonArray([.. MessageParts.Map(Vendor, content, InputText, InputImage)]);
+
+    private static JsonObject InputText(string text) => new() { ["type"] = "input_text", ["text"] = text };
+
+    private static JsonObject InputImage(ImageContent image) => new() { ["type"] = "input_image", ["image_url"] = MessageParts.DataUrl(image) };
 
     private ThoughtSignature? Replayable(ThoughtSignature? signature)
         => signature is not null && signature.Vendor == Vendor && signature.Id is not null ? signature : null;
