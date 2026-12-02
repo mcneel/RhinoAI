@@ -94,6 +94,10 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
         return process;
     }
 
+    // Codex gives every resume failure the same code (-32600), so only the message says the thread is gone.
+    internal static StopReason ResumeFailure(string error)
+        => error.StartsWith("no rollout found", StringComparison.Ordinal) ? StopReason.InvalidSession : StopReason.Error;
+
     private readonly record struct RpcReply(JsonNode? Result, string? Error);
 
     private sealed class Session : IDisposable
@@ -198,7 +202,7 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
             RpcReply resumed = await RequestAsync("thread/resume", parameters, token).ConfigureAwait(false);
             if (resumed.Error is string error)
             {
-                Write(new TurnEnd(StopReason.InvalidSession, error));
+                Write(new TurnEnd(ResumeFailure(error), $"thread/resume: {error}"));
                 return null;
             }
 
