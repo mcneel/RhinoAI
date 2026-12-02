@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Reflection;
 using Eto.Drawing;
 using Eto.Forms;
+using Rhino.AI.UI;
 using Rhino.UI;
 
 namespace Rhino.AI;
@@ -49,6 +50,28 @@ internal sealed class AISettingsPanel : Panel
     // the editor from a freshly selected row.
     private bool Loading { get; set; }
 
+    private List<(string Name, AIPage Page)> Pages { get; } = [];
+
+    protected override void OnLoad(EventArgs e)
+    {
+        if (Content is TabControl tabs)
+        {
+            tabs.Pages.Clear();
+            tabs.Pages.Add(new TabPage { Text = Localization.LocalizeString("AI Agents", 17), Content = AgentsTab() });
+            tabs.Pages.Add(new TabPage { Text = Localization.LocalizeString("MCP Servers", 18), Content = McpServersTab() });
+            tabs.Pages.Add(new TabPage { Text = Localization.LocalizeString("Network", 300), Content = NetworkTab() });
+            tabs.Pages.Add(new TabPage { Text = Localization.LocalizeString("Tools", 19), Content = ToolsTab() });
+            tabs.Pages.Add(new TabPage { Text = Localization.LocalizeString("Loading", 20), Content = LoadingTab() });
+        }
+
+        base.OnLoad(e);
+    }
+
+    protected override void OnUnLoad(EventArgs e)
+    {
+        base.OnUnLoad(e);
+    }
+
     public AISettingsPanel()
     {
         Padding = new Padding(20);
@@ -56,13 +79,19 @@ internal sealed class AISettingsPanel : Panel
 
         SeedRows();
 
-        Tabs.Pages.Add(new TabPage { Text = Localization.LocalizeString("AI Agents", 17), Content = AgentsTab() });
-        Tabs.Pages.Add(new TabPage { Text = Localization.LocalizeString("MCP Servers", 18), Content = McpServersTab() });
-        Tabs.Pages.Add(new TabPage { Text = Localization.LocalizeString("Network", 300), Content = NetworkTab() });
-        Tabs.Pages.Add(new TabPage { Text = Localization.LocalizeString("Tools", 19), Content = ToolsTab() });
-        Tabs.Pages.Add(new TabPage { Text = Localization.LocalizeString("Loading", 20), Content = LoadingTab() });
+        ProxyModeBox.SelectedValueChanged += (_, _) =>
+        {
+            ProxyAddressBox.Enabled = ProxyModeBox.SelectedKey == AgentProxyEnvironment.Custom;
+            ProxyErrorLabel.Visible = false;
+        };
 
         Content = Tabs;
+    }
+
+    private void AddPage(TabControl tabs, string name, AIPage page)
+    {
+        tabs.Pages.Add(new TabPage { Text = name, Content = page });
+        Pages.Add((name, page));
     }
 
     // Validate all tabs before saving, and show any error on the tab that needs attention.
@@ -98,6 +127,20 @@ internal sealed class AISettingsPanel : Panel
             proxyAddress = string.Empty;
         ProxyErrorLabel.Visible = false;
 
+        foreach ((string name, AIPage page) in Pages)
+        {
+            if (page.Validate()) continue;
+            error = string.Format(Localization.LocalizeString("The {0} settings are not valid.", 255), name);
+            return false;
+        }
+
+        foreach ((string name, AIPage page) in Pages)
+        {
+            if (page.TryApplyChanges()) continue;
+            error = string.Format(Localization.LocalizeString("The {0} settings could not be applied.", 256), name);
+            return false;
+        }
+
         foreach (AgentRow row in Rows)
         {
             AISettings.SetAgentEnabled(row.Name, row.Enabled);
@@ -113,6 +156,9 @@ internal sealed class AISettingsPanel : Panel
         AISettings.NetworkProxyAddress = proxyAddress;
         AISettings.AutoLoadMCP = AutoLoadMcpBox.Checked == true;
         AISettings.AutoLoadScriptPlugIn = AutoLoadScriptPlugInBox.Checked == true;
+
+        if (ToolLeaves.Count == 0)
+            return true;
 
         // ScanTools hides router-internal underscore tools from the grid, so they have no checkbox to
         // round-trip; carry forward any that were already disabled instead of silently dropping them.
@@ -389,6 +435,7 @@ internal sealed class AISettingsPanel : Panel
 
     private Control NetworkTab()
     {
+        ProxyModeBox.Items.Clear();
         ProxyModeBox.Items.Add(new ListItem { Key = AgentProxyEnvironment.Inherit, Text = Localization.LocalizeString("Inherit environment (default)", 302) });
         ProxyModeBox.Items.Add(new ListItem { Key = AgentProxyEnvironment.System, Text = Localization.LocalizeString("Use system proxy", 303) });
         ProxyModeBox.Items.Add(new ListItem { Key = AgentProxyEnvironment.Custom, Text = Localization.LocalizeString("Custom proxy", 304) });
@@ -397,11 +444,6 @@ internal sealed class AISettingsPanel : Panel
         ProxyModeBox.SelectedKey = AgentProxyEnvironment.IsMode(storedMode) ? storedMode : AgentProxyEnvironment.Inherit;
         ProxyAddressBox.Text = AISettings.NetworkProxyAddress;
         ProxyAddressBox.Enabled = ProxyModeBox.SelectedKey == AgentProxyEnvironment.Custom;
-        ProxyModeBox.SelectedValueChanged += (_, _) =>
-        {
-            ProxyAddressBox.Enabled = ProxyModeBox.SelectedKey == AgentProxyEnvironment.Custom;
-            ProxyErrorLabel.Visible = false;
-        };
 
         Label help = new()
         {
@@ -677,8 +719,8 @@ internal sealed class AISettingsPanel : Panel
 
         //public string DefaultGlyph => IsDefault ? "✓" : string.Empty;
 
-        private static Image DefaultCheckIcon => 
-            Rhino.Resources.Assets.Rhino.Eto.Icons.TryGet(Rhino.Resources.ResourceIds.CheckSvg, new Size(16,16));
+        private static Image DefaultCheckIcon =>
+            Rhino.Resources.Assets.Rhino.Eto.Icons.TryGet(Rhino.Resources.ResourceIds.CheckSvg, new Size(16, 16));
 
         public Image? DefaultImage => IsDefault ? DefaultCheckIcon : null;
 

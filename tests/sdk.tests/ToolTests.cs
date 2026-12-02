@@ -8,7 +8,7 @@ public class ToolTests
 {
 
     private static Rhino.AI.PlugIns.PlugInToken Token => Rhino.AI.PlugIns.PlugInToken.Invalid;
-
+    
     [Test, CancelAfter(5000)]
     public async Task ReadWriteToolSuccess(CancellationToken token)
     {
@@ -18,7 +18,7 @@ public class ToolTests
             WriteTool write = new();
 
             IToolArg[] args = [
-                new ToolPath("file", filePath),
+                new ToolPath("path", filePath),
                 new ToolString("data", "shmoople")
             ];
 
@@ -36,7 +36,7 @@ public class ToolTests
             ReadTool read = new();
 
             IToolArg[] args = [
-                new ToolPath("file", filePath),
+                new ToolPath("path", filePath),
                 new ToolString("data", "shmoople")
             ];
 
@@ -64,23 +64,21 @@ public class ToolTests
     [Test, CancelAfter(60_000)]
     public async Task simpleDelegation(CancellationToken token)
     {
-        DeepSeekModel deepSeek = DeepSeekModel.Default();
-        GenericHarness harness = new(Token);
-        Agent agent = new(Token, deepSeek, harness);
+        Agent? agent = Agent.GetDeepSeekAgent(Token);
+        Assert.That(agent, Is.Not.Null);
 
-        IEnumerable<ITurn> turns = await agent.SendAsync($"Spawn a {DeepSeekModel.Default().Name} subagent to write a letter of resignation from its job as a subagent", token);
-        Assert.That(turns, Turns.EndsWith("resign"));
+        IAgentResult result = await agent.SendAsync($"Spawn a {DeepSeekModel.Default().Name} subagent to write a letter of resignation from its job as a subagent", token);
+        Assert.That(result, Replied.With("resign"));
     }
 
     [Test, CancelAfter(40_000)]
     public async Task FuzzyDelegation(CancellationToken token)
     {
-        DeepSeekModel deepSeek = DeepSeekModel.Default();
-        GenericHarness harness = new(Token);
-        Agent agent = new(Token, deepSeek, harness);
+        Agent? agent = Agent.GetDeepSeekAgent(Token);
+        Assert.That(agent, Is.Not.Null);
 
-        IEnumerable<ITurn> turns = await agent.SendAsync($"Spawn a subagent to write a letter of resignation from its job as a subagent", token);
-        Assert.That(turns, Turns.EndsWith("resign"));
+        IAgentResult result = await agent.SendAsync($"Spawn a subagent to write a letter of resignation from its job as a subagent", token);
+        Assert.That(result, Replied.With("resign"));
     }
 
 }
