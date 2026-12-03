@@ -31,7 +31,11 @@ internal record struct Glob(string GlobPath, bool IncludeDirs = true)
             List<string> tempPaths = [];
             foreach (string path in paths)
             {
-                tempPaths.AddRange(ResolveGlobPath(path, nextPart));
+                try
+                {
+                    tempPaths.AddRange(ResolveGlobPath(path, nextPart));
+                }
+                catch { }
             }
 
             // Nothing found, it's a dead end
@@ -61,7 +65,7 @@ internal record struct Glob(string GlobPath, bool IncludeDirs = true)
         if (nextPart == "**")
         {
             paths.Add(fullPath);
-            paths.AddRange(Directory.EnumerateDirectories(fullPath, "*", SearchOption.AllDirectories));
+            paths.AddRange(EnumerateDirectories(fullPath, "*", recurse: true));
             return paths;
         }
 
@@ -73,16 +77,38 @@ internal record struct Glob(string GlobPath, bool IncludeDirs = true)
             return [];
         }
 
-        foreach (string dir in Directory.EnumerateDirectories(fullPath, nextPart))
+        foreach (string dir in EnumerateDirectories(fullPath, nextPart, recurse: false))
         {
             paths.Add(dir);
         }
 
-        foreach (string file in Directory.EnumerateFiles(fullPath, nextPart))
+        foreach (string file in EnumerateFiles(fullPath, nextPart))
         {
             paths.Add(file);
         }
 
         return paths;
     }
+
+#if NET
+    private static IEnumerable<string> EnumerateDirectories(string path, string pattern, bool recurse) =>
+        Directory.EnumerateDirectories(path, pattern, Options(recurse));
+
+    private static IEnumerable<string> EnumerateFiles(string path, string pattern) =>
+        Directory.EnumerateFiles(path, pattern, Options(recurse: false));
+
+    private static EnumerationOptions Options(bool recurse) => new()
+    {
+        IgnoreInaccessible = true,
+        AttributesToSkip = 0,
+        MatchType = MatchType.Win32,
+        RecurseSubdirectories = recurse,
+    };
+#else
+    private static IEnumerable<string> EnumerateDirectories(string path, string pattern, bool recurse) =>
+        Directory.EnumerateDirectories(path, pattern, recurse ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly);
+
+    private static IEnumerable<string> EnumerateFiles(string path, string pattern) =>
+        Directory.EnumerateFiles(path, pattern);
+#endif
 }
