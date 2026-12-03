@@ -13,6 +13,10 @@ internal static class ApiRejection
 {
     private const int TooManyRequests = 429;
 
+    private const int ServiceUnavailable = 503;
+
+    private const int AnthropicOverloaded = 529;
+
     private const string GoogleRetryInfoType = "type.googleapis.com/google.rpc.RetryInfo";
 
     public static async Task<HttpRequestException> ReadAsync(string vendor, HttpResponseMessage response, CancellationToken token)
@@ -21,10 +25,15 @@ internal static class ApiRejection
         JsonNode? error = Error(body);
         string reason = Text(error is JsonObject details ? details["message"] : error) ?? (body.Length > 500 ? body[..500] : body);
 
-        if ((int)response.StatusCode == TooManyRequests && RetryDelay(response.Headers, error) is TimeSpan retryAfter)
-            return new RateLimitedException(vendor, retryAfter, reason);
+        int status = (int)response.StatusCode;
+        TimeSpan? delay = RetryDelay(response.Headers, error);
 
-        return new HttpRequestException($"{vendor} rejected the request ({(int)response.StatusCode}): {reason}");
+        return status switch
+        {
+            TooManyRequests when delay is TimeSpan retryAfter => new RateLimitedException(vendor, retryAfter, reason),
+            ServiceUnavailable or AnthropicOverloaded => new OverloadedException(vendor, status, delay, reason),
+            _ => new HttpRequestException($"{vendor} rejected the request ({status}): {reason}"),
+        };
     }
 
     private static TimeSpan? RetryDelay(HttpResponseHeaders headers, JsonNode? error)

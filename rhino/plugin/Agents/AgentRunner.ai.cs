@@ -105,7 +105,11 @@ internal sealed class AgentRunner : IDisposable
         }
         catch (RateLimitedException ex)
         {
-            Conversation.FailTurn(UsageLimitText.RateLimited(ex.Vendor, ex.RetryAfter));
+            Conversation.FailTurn(TryAgainText.RateLimited(ex.Vendor, ex.RetryAfter));
+        }
+        catch (OverloadedException ex)
+        {
+            Conversation.FailTurn(TryAgainText.Overloaded(ex.Vendor, ex.RetryAfter));
         }
         catch (Exception ex)
         {
