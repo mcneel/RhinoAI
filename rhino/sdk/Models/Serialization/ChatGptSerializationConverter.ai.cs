@@ -78,10 +78,13 @@ internal sealed class ChatGptSerializationConverter(string vendor = "OpenAI") : 
         if (payload["usage"] is JsonObject usage)
             turns.Add(new UsageTurn((int?)usage["input_tokens"] ?? 0, (int?)usage["output_tokens"] ?? 0));
 
-        turns.Add(new TurnEnd(reason));
+        turns.Add(new TurnEnd(reason, Failure(payload)));
 
         return turns;
     }
+
+    private static string? Failure(JsonObject payload)
+        => payload["error"] is JsonObject error ? (string?)error["message"] ?? (string?)error["code"] : null;
 
     // The closing event carries the whole response, so the deltas before it only matter for display.
     public JsonNode Merge(IEnumerable<JsonNode> events)
