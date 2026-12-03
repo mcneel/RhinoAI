@@ -10,6 +10,11 @@
   <Import Project="$(RhinoSrc4Dir)Directory.Build.props" Condition="'$(IsInRhino)' == 'true'" />
   <Import Project="$(RhinoSrc4Dir)version.cs.props" Condition="'$(IsInRhino)' == 'true'" />
 
+  <!-- CS2002: version.cs.props and the projects' own linked include both add version.cs. -->
+  <PropertyGroup Condition="'$(IsInRhino)' == 'true'">
+    <NoWarn>$(NoWarn);CS2002</NoWarn>
+  </PropertyGroup>
+
   <PropertyGroup>
     <RhinoAIPackageVersion>0.4.0</RhinoAIPackageVersion>
     <Version Condition="'$(IsInRhino)' == 'false'">$(RhinoAIPackageVersion)</Version>
