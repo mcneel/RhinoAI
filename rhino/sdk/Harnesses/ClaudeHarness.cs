@@ -154,12 +154,6 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         process.StartInfo.AddArgument("--permission-prompt-tool");
         process.StartInfo.AddArgument("stdio");
 
-        process.StartInfo.AddArgument("--allowedTools");
-        process.StartInfo.AddArgument(string.Join(" ", AllowedTools(agent)));
-
-        process.StartInfo.AddArgument("--disallowedTools");
-        process.StartInfo.AddArgument(string.Join(" ", DisallowedTools(agent)));
-
         // Model
         //   --model <model>                       Model for the current session. Provide an alias for the latest model (e.g. 'fable', 'opus', or 'sonnet') or a model's full name (e.g. 'claude-fable-5').
         if (!ModelDefinition.IsDefault(agent.Model?.Name) && !string.IsNullOrEmpty(agent.Model?.Name))
@@ -179,17 +173,6 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
             process.StartInfo.AddArgument(effort);
         }
 
-        // --strict-mcp-config                   Only use MCP servers from --mcp-config, ignoring all other MCP configurations
-        process.StartInfo.AddArgument("--strict-mcp-config");
-
-        // --mcp-config <configs...>             Load MCP servers from JSON files or strings (space-separated)
-        process.StartInfo.AddArgument("--mcp-config");
-        process.StartInfo.AddArgument(GetMcpJsons(agent));
-
-        // --prompt-suggestions [value]          Enable prompt suggestions
-        process.StartInfo.AddArgument("--prompt-suggestions");
-        process.StartInfo.AddArgument("false");
-
         process.StartInfo.AddArgument("--input-format");
         process.StartInfo.AddArgument("stream-json");
 
@@ -201,14 +184,32 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
         if (!agent.UsesLocalSettings)
         {
+            // --allowedTools / --disallowedTools
+            process.StartInfo.AddArgument("--allowedTools");
+            process.StartInfo.AddArgument(string.Join(" ", AllowedTools(agent)));
+
+            process.StartInfo.AddArgument("--disallowedTools");
+            process.StartInfo.AddArgument(string.Join(" ", DisallowedTools(agent)));
+
+            // --prompt-suggestions [value]          Enable prompt suggestions
+            process.StartInfo.AddArgument("--prompt-suggestions");
+            process.StartInfo.AddArgument("false");
+
             process.StartInfo.AddArgument("--tools");
             process.StartInfo.AddArgument("");
             process.StartInfo.AddArgument("--setting-sources");
             process.StartInfo.AddArgument("");
-        }
 
-        process.StartInfo.AddArgument("--append-system-prompt");
-        process.StartInfo.AddArgument(CliSystemPrompt(start));
+            // --strict-mcp-config                   Only use MCP servers from --mcp-config, ignoring all other MCP configurations
+            process.StartInfo.AddArgument("--strict-mcp-config");
+
+            // --mcp-config <configs...>             Load MCP servers from JSON files or strings (space-separated)
+            process.StartInfo.AddArgument("--mcp-config");
+            process.StartInfo.AddArgument(GetMcpJsons(agent));
+
+            process.StartInfo.AddArgument("--append-system-prompt");
+            process.StartInfo.AddArgument(CliSystemPrompt(start));
+        }
 
         process.StartInfo.AddArgument("--disable-slash-commands");
 

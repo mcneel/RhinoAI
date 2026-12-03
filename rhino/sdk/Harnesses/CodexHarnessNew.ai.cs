@@ -209,22 +209,21 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
 
         private JsonObject ThreadParams(string instructions)
         {
-            JsonObject config = new() { ["mcp_servers"] = McpServers() };
-            JsonObject parameters = new()
-            {
-                ["cwd"] = Owner.Config.CurrentWorkingDirectory,
-                ["approvalPolicy"] = "on-request",
-                ["developerInstructions"] = instructions,
-                ["config"] = config,
-            };
+            JsonObject parameters = new() { ["cwd"] = Owner.Config.CurrentWorkingDirectory };
 
             if (!ModelDefinition.IsDefault(Model.Name) && !string.IsNullOrEmpty(Model.Name))
                 parameters["model"] = Model.Name;
 
             if (!Agent.UsesLocalSettings)
             {
+                parameters["approvalPolicy"] = "on-request";
+                parameters["developerInstructions"] = instructions;
                 parameters["sandbox"] = "read-only";
-                config["web_search"] = "disabled";
+                parameters["config"] = new JsonObject
+                {
+                    ["mcp_servers"] = McpServers(),
+                    ["web_search"] = "disabled",
+                };
             }
 
             return parameters;
