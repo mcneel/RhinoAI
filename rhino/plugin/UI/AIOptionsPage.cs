@@ -44,6 +44,8 @@ internal sealed class AIOptionsPage : OptionsDialogPage
         _ => LightCachedImage ??= LoadIcon(IconResourceName),
     };
 
+    public override void OnHelp() => RhinoHelp.Show("commands/ai.htm");
+
     public override bool OnApply()
     {
         if (View is null)
