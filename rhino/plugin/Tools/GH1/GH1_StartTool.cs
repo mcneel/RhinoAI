@@ -17,8 +17,15 @@ internal static class GH1_StartTool
             RhinoApp.RunScript(doc.RuntimeSerialNumber, "_Grasshopper", true);
             if (Grasshopper.Instances.ActiveDocument is null)
             {
-                Grasshopper.Kernel.GH_Document ghDoc = Grasshopper.Instances.DocumentServer.AddNewDocument();
-                Grasshopper.Instances.ActiveCanvas.Document = ghDoc;
+                if (Grasshopper.Instances.ActiveCanvas is not null)
+                {
+                    Grasshopper.Kernel.GH_Document ghDoc = Grasshopper.Instances.DocumentServer.AddNewDocument();
+                    Grasshopper.Instances.ActiveCanvas.Document = ghDoc;
+                }
+                else
+                {
+                    // AI : Fix this on Windows
+                }
             }
         }
         catch (Exception ex)

@@ -70,8 +70,10 @@ internal sealed class RowTextView : Drawable
         Graphics graphics = e.Graphics;
         graphics.AntiAlias = true;
         float alpha = row.IsDimmed ? 0.5f : 1f;
-        Color primary = new(TextColor, alpha);
-        Color secondary = new(TextColor, 0.6f * alpha);
+        // WPF resolves CellTextColor before the cell joins Rhino's themed panel, so unselected rows get the OS default.
+        Color ink = IsSelected ? TextColor : Palette.Text;
+        Color primary = new(ink, alpha);
+        Color secondary = new(ink, 0.6f * alpha);
 
         float left = EdgeInset;
         if (row.Icon is RowIcon icon)
@@ -126,8 +128,10 @@ internal sealed class RowTextView : Drawable
         if (bounds.Width <= 0f || value.Length == 0)
             return;
 
+        // WPF drops a line taller than the frame, and Font.LineHeight undershoots its real height there.
         using SolidBrush brush = new(color);
-        graphics.DrawText(font, brush, bounds, value, FormattedTextWrapMode.None, FormattedTextAlignment.Left, FormattedTextTrimming.CharacterEllipsis);
+        RectangleF frame = new(bounds.X, bounds.Y, bounds.Width, 2f * bounds.Height);
+        graphics.DrawText(font, brush, frame, value, FormattedTextWrapMode.None, FormattedTextAlignment.Left, FormattedTextTrimming.CharacterEllipsis);
     }
 
     private static void DrawIcon(Graphics graphics, RowIcon icon, RectangleF bounds, Color ink)

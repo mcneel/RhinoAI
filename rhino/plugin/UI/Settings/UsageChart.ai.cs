@@ -93,7 +93,7 @@ internal sealed class UsageChart : Drawable
         if (Data is not UsageChartData chart)
             return;
 
-        Color text = SystemColors.ControlText;
+        Color text = Palette.Text;
         Color secondary = new(text, 0.6f);
         float top = DrawLegend(graphics, chart, text, secondary);
 
@@ -256,7 +256,7 @@ internal sealed class UsageChart : Drawable
         RectangleF box = new(x, y, width, height);
         using (IGraphicsPath path = GraphicsPath.GetRoundRect(box, 6f))
         {
-            graphics.FillPath(SystemColors.ControlBackground, path);
+            graphics.FillPath(Palette.Background, path);
             using Pen border = new(new Color(text, 0.18f), 1f);
             graphics.DrawPath(border, path);
         }

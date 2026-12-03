@@ -5,7 +5,8 @@ namespace Rhino.AI.UI.Settings;
 
 internal sealed class SegmentedPicker<T> : Drawable where T : struct, Enum
 {
-    private const float TrackHeight = 24f;
+    private const float MinTrackHeight = 24f;
+    private const float VerticalPadding = 3f;
     // The border stroke straddles the track's edge, so the track keeps clear of the control's bounds.
     private const float Margin = 1f;
     private const float Inset = 2f;
@@ -16,7 +17,9 @@ internal sealed class SegmentedPicker<T> : Drawable where T : struct, Enum
     private const float DimmedAlpha = 0.45f;
 
     private static Font LabelFont { get; } = SystemFonts.Default();
-    private static Font GlyphFont { get; } = SystemFonts.Bold(IconSize - 3f);
+    private static float LabelHeight { get; } = LabelFont.MeasureString("Ag").Height;
+    // Windows' default font is taller than macOS', so a fixed track height clips the labels there.
+    private static float TrackHeight { get; } = Math.Max(MinTrackHeight, (float)Math.Ceiling(LabelHeight + 2f * (Inset + VerticalPadding)));
 
     private T current;
     private T fallback;
@@ -109,7 +112,7 @@ internal sealed class SegmentedPicker<T> : Drawable where T : struct, Enum
         graphics.AntiAlias = true;
 
         float alpha = IsDimmed || !Enabled ? DimmedAlpha : 1f;
-        Color text = SystemColors.ControlText;
+        Color text = Palette.Text;
         bool isDark = text.R * 0.299f + text.G * 0.587f + text.B * 0.114f > 0.5f;
         RectangleF track = Track();
 
@@ -170,7 +173,7 @@ internal sealed class SegmentedPicker<T> : Drawable where T : struct, Enum
             DrawIcon(graphics, segment.Icon, new RectangleF(left, middle - IconSize / 2f, IconSize, IconSize), ink);
 
         using SolidBrush brush = new(ink);
-        graphics.DrawText(LabelFont, brush, left + iconWidth, middle - LabelFont.LineHeight / 2f, segment.Label);
+        graphics.DrawText(LabelFont, brush, left + iconWidth, middle - labelSize.Height / 2f, segment.Label);
     }
 
     private static void DrawIcon(Graphics graphics, SegmentIcon icon, RectangleF box, Color ink)
@@ -187,8 +190,18 @@ internal sealed class SegmentedPicker<T> : Drawable where T : struct, Enum
 
             case SegmentIcon.Question:
                 graphics.DrawEllipse(pen, circle);
-                SizeF glyph = GlyphFont.MeasureString("?");
-                graphics.DrawText(GlyphFont, ink, box.X + (box.Width - glyph.Width) / 2f, box.Y + (box.Height - GlyphFont.LineHeight) / 2f, "?");
+                using (IGraphicsPath hook = GraphicsPath.Create())
+                using (Pen thin = new(ink, 1.25f) { LineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round })
+                {
+                    PointF arcCorner = At(box, 0.35f, 0.22f);
+                    hook.AddArc(arcCorner.X, arcCorner.Y, box.Width * 0.3f, box.Height * 0.3f, 180f, 225f);
+                    hook.AddLine(At(box, 0.606f, 0.476f), At(box, 0.5f, 0.6f));
+                    graphics.DrawPath(thin, hook);
+                }
+
+                float dot = box.Width * 0.16f;
+                PointF dotCenter = At(box, 0.5f, 0.77f);
+                graphics.FillEllipse(ink, dotCenter.X - dot / 2f, dotCenter.Y - dot / 2f, dot, dot);
                 break;
 
             case SegmentIcon.Block:

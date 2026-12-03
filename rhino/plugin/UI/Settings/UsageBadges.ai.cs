@@ -107,7 +107,7 @@ internal sealed class UsageBadges : Drawable
 
     private void DrawBadge(Graphics graphics, PlugInBadge badge, RectangleF box, bool isSelected, bool isHovered)
     {
-        Color text = SystemColors.ControlText;
+        Color text = Palette.Text;
         using (IGraphicsPath path = GraphicsPath.GetRoundRect(box, Radius))
         {
             graphics.FillPath(new Color(text, isSelected ? 0.2f : isHovered ? 0.1f : 0.05f), path);

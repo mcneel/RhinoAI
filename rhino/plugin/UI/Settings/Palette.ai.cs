@@ -10,9 +10,14 @@ internal static class Palette
 
     public static Color Warning { get; } = Color.FromArgb(0xC2, 0x7A, 0x00);
 
-    public static Color Secondary => new(SystemColors.ControlText, 0.6f);
+    // Eto's SystemColors read app-level WPF resources, but Rhino only themes each panel's, so on Windows they stay the OS light-theme colours.
+    public static Color Text => Rhino.UI.ThemeSettings.Content.Text.Enabled;
 
-    public static Color Rule => new(SystemColors.ControlText, 0.12f);
+    public static Color Background => Rhino.UI.ThemeSettings.Content.Background;
+
+    public static Color Secondary => new(Text, 0.6f);
+
+    public static Color Rule => new(Text, 0.12f);
 
     public static Color SeriesOther { get; } = Color.FromArgb(0x8E, 0x8E, 0x93);
 

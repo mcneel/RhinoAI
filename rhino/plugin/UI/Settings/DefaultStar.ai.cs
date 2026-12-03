@@ -93,7 +93,7 @@ internal sealed class DefaultStar : Drawable
         if (!isAvailable)
             return;
 
-        using Pen outline = new(new Color(SystemColors.ControlText, isHovered ? 0.7f : 0.28f), 1.1f) { LineJoin = PenLineJoin.Round };
+        using Pen outline = new(new Color(Palette.Text, isHovered ? 0.7f : 0.28f), 1.1f) { LineJoin = PenLineJoin.Round };
         graphics.DrawPath(outline, path);
     }
 }
