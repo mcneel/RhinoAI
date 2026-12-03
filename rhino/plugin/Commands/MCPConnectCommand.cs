@@ -10,8 +10,6 @@ public class MCPConnectCommand : RhinoCommand
 {
     public override string EnglishName => LOC.COMMANDNAME("MCPConnect");
 
-    protected override string CommandContextHelpUrl => DocsLinks.Homepage;
-
     protected override Rhino.Commands.Result RunCommand(RhinoDoc doc, Rhino.Commands.RunMode mode)
     {
         ConnectDialog dialog = new();

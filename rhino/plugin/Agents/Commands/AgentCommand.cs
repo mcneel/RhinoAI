@@ -1,12 +1,13 @@
 using Rhino.Commands;
 using Rhino.Input.Custom;
+using Rhino.UI;
 
 namespace Rhino.AI;
 
 [Rhino.Commands.CommandStyle(Rhino.Commands.Style.Hidden)]
 public abstract class AgentCommand : Command
 {
-    protected override string CommandContextHelpUrl => DocsLinks.Homepage;
+    protected override void OnHelp() => RhinoHelp.Show("commands/ai.htm");
 
     private protected abstract string Vendor { get; }
 

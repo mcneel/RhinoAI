@@ -9,8 +9,6 @@ public class MCPStatusCommand : Command
 {
     public override string EnglishName => LOC.COMMANDNAME("MCPStatus");
 
-    protected override string CommandContextHelpUrl => DocsLinks.Homepage;
-
     protected override Result RunCommand(RhinoDoc doc, RunMode mode)
     {
         if (RhinoAIHost.TryGetPortFor(doc, out int port))
