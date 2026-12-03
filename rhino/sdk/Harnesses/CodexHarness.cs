@@ -116,7 +116,7 @@ internal sealed class CodexHarnessLegacy(PlugIns.PlugInToken token) : Harness(to
         process.StartInfo.StandardOutputEncoding = utf8;
         process.StartInfo.StandardErrorEncoding = utf8;
 
-        if (!agent.Config.UseLocalSettings)
+        if (!agent.UsesLocalSettings)
         {
             Directory.CreateDirectory(CodexDesktopModel.IsolatedCodexHome);
             process.StartInfo.Environment["CODEX_HOME"] = CodexDesktopModel.IsolatedCodexHome;
@@ -168,7 +168,7 @@ internal sealed class CodexHarnessLegacy(PlugIns.PlugInToken token) : Harness(to
         // Output as JSON
         process.StartInfo.AddArgument("--json");
 
-        if (!agent.Config.UseLocalSettings)
+        if (!agent.UsesLocalSettings)
         {
             process.StartInfo.AddArgument("--ignore-user-config");
             process.StartInfo.AddArgument("--ignore-rules");

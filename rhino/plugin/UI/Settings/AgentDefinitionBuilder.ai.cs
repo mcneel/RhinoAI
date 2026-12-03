@@ -21,6 +21,7 @@ internal static class AgentDefinitionBuilder
                 Platforms = platforms,
                 WinSearchPaths = NonBlank(cli.WindowsPaths),
                 MacSearchPaths = NonBlank(cli.MacPaths),
+                UseLocalSettings = cli.UseLocalSettings,
             },
             ApiConnectionDraft api => new HttpAgentDefinition(vendor, name)
             {

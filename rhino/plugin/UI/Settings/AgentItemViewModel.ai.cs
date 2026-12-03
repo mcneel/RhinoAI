@@ -36,7 +36,7 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         effort = Efforts.FirstOrDefault(known => string.Equals(known, settings.Effort, StringComparison.OrdinalIgnoreCase)) ?? AgentDefinition.DefaultEffort;
         Connection = settings.Connection switch
         {
-            CliConnection cli => new CliConnectionViewModel(context.Os, cli.WindowsPaths, cli.MacPaths),
+            CliConnection cli => new CliConnectionViewModel(context.Os, cli.WindowsPaths, cli.MacPaths, cli.UseLocalSettings),
             ApiConnection api => new ApiConnectionViewModel(api.Host, api.Protocol, api.KeyName, api.KeySource, context, () => name),
             LocalConnection local => new LocalConnectionViewModel(local.Host, local.Protocol, local.ModelsRoute),
             _ => throw new ArgumentOutOfRangeException(nameof(settings), settings.Connection, null),

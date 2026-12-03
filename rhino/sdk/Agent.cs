@@ -46,6 +46,8 @@ public sealed class Agent
     /// <remarks>Do not cache this definition</remarks>
     public IAgentDefinition? Definition => AIInstances.Agents.FromId(DefinitionId);
 
+    internal bool UsesLocalSettings => Definition is CliAgentDefinition { UseLocalSettings: true };
+
     /// <summary>
     /// Configuration
     /// </summary>
@@ -379,11 +381,6 @@ public sealed record AgentConfig
 {
 
     /// <summary>
-    /// Uses the local settings of the Agents Harness
-    /// </summary>
-    public bool UseLocalSettings { get; set; } = false;
-
-    /// <summary>
     /// The Session Id to resume with
     /// </summary>
     public Guid SessionId { get; set; } = Guid.Empty;
@@ -393,7 +390,6 @@ public sealed record AgentConfig
     /// </summary>
     public static void Push(AgentConfig from, AgentConfig to)
     {
-        to.UseLocalSettings = from.UseLocalSettings;
         to.SessionId = from.SessionId;
     }
 

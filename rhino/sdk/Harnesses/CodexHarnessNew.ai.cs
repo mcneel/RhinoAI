@@ -127,8 +127,6 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
         private string? ThreadId { get; set; }
         private long LastRequestId;
 
-        private bool IsIsolated => !Agent.Config.UseLocalSettings;
-
         public Session(CodexHarness owner, Agent agent, CodexDesktopModel model)
         {
             Owner = owner;
@@ -139,7 +137,7 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
             Process = NewAppServer(
                 model.ExePath ?? throw new FileNotFoundException("Codex CLI not found."),
                 owner.Config.CurrentWorkingDirectory,
-                IsIsolated ? CodexDesktopModel.IsolatedCodexHome : null);
+                agent.UsesLocalSettings ? null : CodexDesktopModel.IsolatedCodexHome);
 
             Process.ErrorDataReceived += (_, e) => RememberError(e.Data);
         }
@@ -223,7 +221,7 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
             if (!ModelDefinition.IsDefault(Model.Name) && !string.IsNullOrEmpty(Model.Name))
                 parameters["model"] = Model.Name;
 
-            if (IsIsolated)
+            if (!Agent.UsesLocalSettings)
             {
                 parameters["sandbox"] = "read-only";
                 config["web_search"] = "disabled";

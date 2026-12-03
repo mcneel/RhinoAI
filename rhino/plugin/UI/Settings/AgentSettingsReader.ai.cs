@@ -47,7 +47,7 @@ internal static class AgentSettingsReader
 
     private static AgentSettings? From(IAgentDefinition definition, bool isBuiltin) => definition switch
     {
-        CliAgentDefinition cli => Settings(cli, new CliConnection([.. cli.WinSearchPaths], [.. cli.MacSearchPaths]), isBuiltin),
+        CliAgentDefinition cli => Settings(cli, new CliConnection([.. cli.WinSearchPaths], [.. cli.MacSearchPaths], cli.UseLocalSettings), isBuiltin),
         HttpAgentDefinition { ModelsRoute: string route } local =>
             Settings(local, new LocalConnection(local.Host ?? string.Empty, local.Protocol, route), isBuiltin),
         HttpAgentDefinition api =>

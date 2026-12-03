@@ -323,6 +323,15 @@ internal sealed class AgentDetailView : Panel
                 cli.Add(dialog.FileName);
         };
 
+        CheckBox ownSettings = new()
+        {
+            Text = LOC.STR("Use your own settings"),
+            ToolTip = LOC.STR("Run the app with your own settings, sign-in, and built-in tools instead of the isolated setup Rhino uses by default."),
+        };
+        ownSettings.CheckedBinding
+            .Convert(isChecked => isChecked ?? false, isOn => (bool?)isOn)
+            .BindDataContext((CliConnectionViewModel m) => m.UseLocalSettings);
+
         return new TableLayout
         {
             Spacing = new Size(0, 6),
@@ -331,6 +340,7 @@ internal sealed class AgentDetailView : Panel
                 new TableRow(Note(LOC.STR("Rhino uses the first path that exists."))),
                 new TableRow(rows),
                 new TableRow(new StackLayout { Orientation = Orientation.Horizontal, Spacing = 6, Items = { add, browse } }),
+                new TableRow(new Panel { Padding = new Padding(0, 6, 0, 0), Content = ownSettings }),
             },
         };
     }

@@ -194,7 +194,7 @@ internal sealed class AgentRunner : IDisposable
             UsageSteps.Cross(window, used, limit.ResetsAt);
     }
 
-    private string? CodexHome => Agent.Config.UseLocalSettings ? null : CodexDesktopModel.IsolatedCodexHome;
+    private string? CodexHome => Agent.UsesLocalSettings ? null : CodexDesktopModel.IsolatedCodexHome;
 
     private ICliSignIn? SignInFor(IModel? model) => model switch
     {

@@ -10,7 +10,7 @@ internal sealed record ClearKey : KeyChange;
 
 internal abstract record ConnectionDraft;
 
-internal sealed record CliConnectionDraft(IReadOnlyList<SearchPath> WindowsPaths, IReadOnlyList<SearchPath> MacPaths) : ConnectionDraft;
+internal sealed record CliConnectionDraft(IReadOnlyList<SearchPath> WindowsPaths, IReadOnlyList<SearchPath> MacPaths, bool UseLocalSettings) : ConnectionDraft;
 internal sealed record ApiConnectionDraft(string Host, ProtocolKind Protocol, string? KeyName, KeyChange Key) : ConnectionDraft;
 internal sealed record LocalConnectionDraft(string Host, ProtocolKind Protocol, string ModelsRoute) : ConnectionDraft;
 

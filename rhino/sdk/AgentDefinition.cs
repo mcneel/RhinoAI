@@ -198,6 +198,8 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
     public List<SearchPath> WinSearchPaths { get; init; } = [];
     public List<SearchPath> MacSearchPaths { get; init; } = [];
 
+    public bool UseLocalSettings { get; set; }
+
     internal void AddMissingPaths(CliAgentDefinition defaults)
     {
         AddMissing(WinSearchPaths, defaults.WinSearchPaths);
@@ -268,6 +270,7 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
             CurrentModelId = modelName,
             WinSearchPaths = this.WinSearchPaths,
             MacSearchPaths = this.MacSearchPaths,
+            UseLocalSettings = this.UseLocalSettings,
             Platforms = this.Platforms,
             AvailableEfforts = this.AvailableEfforts,
             CurrentEffort = this.CurrentEffort,

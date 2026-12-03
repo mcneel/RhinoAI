@@ -8,18 +8,27 @@ namespace Rhino.AI.UI.Settings;
 
 internal sealed class CliConnectionViewModel : AgentConnectionViewModel
 {
-    public CliConnectionViewModel(HostOs os, IReadOnlyList<SearchPath> windowsPaths, IReadOnlyList<SearchPath> macPaths)
+    private bool useLocalSettings;
+
+    public CliConnectionViewModel(HostOs os, IReadOnlyList<SearchPath> windowsPaths, IReadOnlyList<SearchPath> macPaths, bool useLocalSettings)
     {
         Os = os;
         OtherPaths = os == HostOs.Windows ? macPaths : windowsPaths;
         SavedPaths = os == HostOs.Windows ? windowsPaths : macPaths;
         Paths = new ObservableCollection<SearchPathItemViewModel>(SavedPaths.Where(path => path.Enabled).Select(path => Watch(new SearchPathItemViewModel(path.Path))));
         Paths.CollectionChanged += (_, _) => RaiseCheck();
+        this.useLocalSettings = useLocalSettings;
     }
 
     public HostOs Os { get; }
 
     public ObservableCollection<SearchPathItemViewModel> Paths { get; }
+
+    public bool UseLocalSettings
+    {
+        get => useLocalSettings;
+        set => SetProperty(ref useLocalSettings, value);
+    }
 
     private IReadOnlyList<SearchPath> OtherPaths { get; }
 
@@ -43,13 +52,13 @@ internal sealed class CliConnectionViewModel : AgentConnectionViewModel
     public override ConnectionDraft ToDraft()
     {
         IReadOnlyList<SearchPath> here = CurrentPaths();
-        return Os == HostOs.Windows ? new CliConnectionDraft(here, OtherPaths) : new CliConnectionDraft(OtherPaths, here);
+        return Os == HostOs.Windows ? new CliConnectionDraft(here, OtherPaths, UseLocalSettings) : new CliConnectionDraft(OtherPaths, here, UseLocalSettings);
     }
 
     public override AgentConnection ToSettings()
     {
         IReadOnlyList<SearchPath> here = CurrentPaths();
-        return Os == HostOs.Windows ? new CliConnection(here, OtherPaths) : new CliConnection(OtherPaths, here);
+        return Os == HostOs.Windows ? new CliConnection(here, OtherPaths, UseLocalSettings) : new CliConnection(OtherPaths, here, UseLocalSettings);
     }
 
     // A saved path that was removed or retyped stays as a disabled entry, so a newer Definitions.json never adds it back.

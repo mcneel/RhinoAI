@@ -199,7 +199,7 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
         process.StartInfo.AddArgument("--verbose");
 
-        if (!agent.Config.UseLocalSettings)
+        if (!agent.UsesLocalSettings)
         {
             process.StartInfo.AddArgument("--tools");
             process.StartInfo.AddArgument("");

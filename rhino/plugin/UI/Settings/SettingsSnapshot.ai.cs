@@ -18,7 +18,7 @@ internal sealed record ModelEntry(string Id, string Name, string MaxOutputTokens
 
 internal abstract record AgentConnection;
 
-internal sealed record CliConnection(IReadOnlyList<SearchPath> WindowsPaths, IReadOnlyList<SearchPath> MacPaths) : AgentConnection;
+internal sealed record CliConnection(IReadOnlyList<SearchPath> WindowsPaths, IReadOnlyList<SearchPath> MacPaths, bool UseLocalSettings) : AgentConnection;
 internal sealed record ApiConnection(string Host, ProtocolKind Protocol, string? KeyName, KeySource KeySource) : AgentConnection;
 internal sealed record LocalConnection(string Host, ProtocolKind Protocol, string ModelsRoute) : AgentConnection;
 
