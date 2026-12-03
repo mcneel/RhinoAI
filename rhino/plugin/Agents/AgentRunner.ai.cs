@@ -103,6 +103,10 @@ internal sealed class AgentRunner : IDisposable
         {
             Conversation.FailTurn(NotReadyText(ex.Reason));
         }
+        catch (RateLimitedException ex)
+        {
+            Conversation.FailTurn(UsageLimitText.RateLimited(ex.Vendor, ex.RetryAfter));
+        }
         catch (Exception ex)
         {
             Conversation.FailTurn(ex.Message);
