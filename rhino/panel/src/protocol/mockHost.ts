@@ -7,6 +7,7 @@ import type {
   Attachment,
   ContextItem,
   ConversationSnapshot,
+  EffortOption,
   HistoryEntry,
   HostEvent,
   McpInfo,
@@ -79,9 +80,32 @@ let mcps: McpInfo[] = [
   { name: 'Grasshopper', kind: 'memory', tools: 11, enabled: false, canToggle: true },
 ];
 
-const AGENTS: readonly AgentInfo[] = [
-  { name: 'claude', label: 'Claude Code', model: 'claude-opus-5', modelLabel: 'Opus 5', availability: 'ready', usesLocalSettings: false, builtin: true },
-  { name: 'codex', label: 'Codex', model: 'gpt-5-codex', modelLabel: 'GPT-5 Codex', availability: 'ready', usesLocalSettings: false, builtin: true },
+const efforts = (...ids: string[]): EffortOption[] =>
+  ids.map((id) => ({ id, label: id === 'xhigh' ? 'Extra high' : id.charAt(0).toUpperCase() + id.slice(1) }));
+
+let agents: AgentInfo[] = [
+  {
+    name: 'claude',
+    label: 'Claude Code',
+    model: 'claude-opus-5',
+    modelLabel: 'Opus 5',
+    availability: 'ready',
+    usesLocalSettings: false,
+    builtin: true,
+    efforts: efforts('default', 'low', 'medium', 'high', 'xhigh', 'max'),
+    effort: 'default',
+  },
+  {
+    name: 'codex',
+    label: 'Codex',
+    model: 'gpt-5-codex',
+    modelLabel: 'GPT-5 Codex',
+    availability: 'ready',
+    usesLocalSettings: false,
+    builtin: true,
+    efforts: efforts('default', 'minimal', 'low', 'medium', 'high'),
+    effort: 'default',
+  },
   {
     name: 'local-llama',
     label: 'Local (llama.cpp)',
@@ -91,6 +115,8 @@ const AGENTS: readonly AgentInfo[] = [
     detail: 'binary not found on PATH',
     usesLocalSettings: false,
     builtin: false,
+    efforts: efforts('default'),
+    effort: 'default',
   },
 ];
 
@@ -855,6 +881,7 @@ export class MockHost implements Bridge {
   private script: Script | null = null;
   private activeTurn: string | null = null;
   private booted = false;
+  private activeAgent = 'claude';
   private planUsed = 0;
   private planStep = 0;
   private readonly planResetsAt = Date.now() + 4.5 * 3_600_000;
@@ -897,7 +924,7 @@ export class MockHost implements Bridge {
           type: 'conversation',
           snapshot: {
             sessionId: nextId('sess'),
-            agent: AGENTS[0]?.name ?? 'claude',
+            agent: agents[0]?.name ?? 'claude',
             docTitle: 'tower-study.3dm',
             startedAt: new Date().toISOString(),
             mode: 'live',
@@ -923,8 +950,9 @@ export class MockHost implements Bridge {
         return;
 
       case 'agent.select': {
-        this.emit({ type: 'agents', agents: [...AGENTS], active: command.name });
-        const picked = AGENTS.find((agent) => agent.name === command.name);
+        this.activeAgent = command.name;
+        this.emit({ type: 'agents', agents: [...agents], active: command.name });
+        const picked = agents.find((agent) => agent.name === command.name);
         if (picked) this.notice('info', `Switched to ${picked.label} (${picked.modelLabel}).`);
         return;
       }
@@ -985,6 +1013,15 @@ export class MockHost implements Bridge {
 
       case 'agent.usage':
         window.setTimeout(() => this.emit({ type: 'usage', agent: 'Claude Code', limits: this.planLimits() }), 900);
+        return;
+
+      case 'agent.effort':
+        agents = agents.map((agent) =>
+          agent.name === this.activeAgent && agent.efforts.some((option) => option.id === command.effort)
+            ? { ...agent, effort: command.effort }
+            : agent,
+        );
+        this.emit({ type: 'agents', agents: [...agents], active: this.activeAgent });
         return;
 
       case 'url.open':
@@ -1152,7 +1189,7 @@ export class MockHost implements Bridge {
       type: 'theme',
       scheme: window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark',
     });
-    this.emit({ type: 'agents', agents: [...AGENTS], active: 'claude' });
+    this.emit({ type: 'agents', agents: [...agents], active: this.activeAgent });
     this.emit({ type: 'context', items: [...CONTEXT] });
     this.emit({ type: 'history', entries: [...HISTORY] });
     this.emit({ type: 'conversation', snapshot: seeded() });

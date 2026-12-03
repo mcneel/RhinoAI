@@ -128,9 +128,14 @@ export const EN = {
   'usage.resets': 'Resets {0}',
   'usage.close': 'Close',
 
+  'effort.menuHead': 'Effort',
+  'effort.noAgent': 'No agent selected',
+  'effort.none': '{0} has no effort levels to choose from',
+
   'cmd.newHint': 'Start a fresh conversation',
   'cmd.historyHint': 'Browse past conversations',
   'cmd.agentHint': 'Switch agent or model',
+  'cmd.effortHint': 'Set how much effort the agent puts into each reply',
   'cmd.loginHint': 'Sign in to the selected CLI agent',
   'cmd.usageHint': 'Show plan usage for the selected CLI agent',
   'cmd.stopHint': 'Cancel the running turn',

@@ -360,6 +360,33 @@ try {
   await wait(150);
   check('the usage panel closes from its close button', (await page.evaluate(() => document.querySelectorAll('.usage-menu').length)) === 0);
 
+  const effortRows = () => page.evaluate(() =>
+    [...document.querySelectorAll('.effort-menu .menu-item')].map((row) => ({
+      label: row.querySelector('b')?.textContent ?? '',
+      checked: row.getAttribute('aria-checked') === 'true',
+    })));
+  await type('/effort');
+  await wait(200);
+  await page.keyboard.press('Enter');
+  await wait(150);
+  const effortsBefore = await effortRows();
+  check('/effort lists the active agent\'s levels with the current one checked',
+    effortsBefore.length === 6 && effortsBefore.filter((row) => row.checked).map((row) => row.label).join() === 'Default',
+    JSON.stringify(effortsBefore));
+  await page.evaluate(() =>
+    [...document.querySelectorAll('.effort-menu .menu-item')].find((row) => row.querySelector('b')?.textContent === 'High')?.click());
+  await wait(150);
+  check('picking an effort closes the menu', (await page.evaluate(() => document.querySelectorAll('.effort-menu').length)) === 0);
+  await type('/effort');
+  await wait(200);
+  await page.keyboard.press('Enter');
+  await wait(150);
+  const effortsAfter = await effortRows();
+  check('the picked effort is the one checked next time',
+    effortsAfter.filter((row) => row.checked).map((row) => row.label).join() === 'High', JSON.stringify(effortsAfter));
+  await page.click('.menu-catcher');
+  await wait(150);
+
   // ------------------------------------------------------------------- layout
   for (const [label, preset] of [['narrow', 'Narrow'], ['docked', 'Docked'], ['wide', 'Wide'], ['full', 'Full']]) {
     await page.evaluate((p) => {

@@ -18,6 +18,11 @@ export const NO_USAGE: TokenUsage = { inputTokens: 0, outputTokens: 0 };
 
 export type AgentAvailability = 'ready' | 'disabled' | 'missing' | 'signin';
 
+export interface EffortOption {
+  id: string;
+  label: string;
+}
+
 export interface AgentInfo {
   name: string;
   label: string;
@@ -28,6 +33,9 @@ export interface AgentInfo {
   detail?: string;
   usesLocalSettings: boolean;
   builtin: boolean;
+  efforts: EffortOption[];
+  /** One of `efforts`' ids. */
+  effort: string;
 }
 
 export type McpKind = 'stdio' | 'http' | 'memory';
@@ -276,6 +284,7 @@ export type PanelCommand =
   | { type: 'agent.select'; name: string }
   | { type: 'agent.login' }
   | { type: 'agent.usage' }
+  | { type: 'agent.effort'; effort: string }
   | { type: 'question.answer'; items: QuestionAnswer[] }
   | { type: 'question.dismiss'; ids: string[] }
   | { type: 'permission.answer'; id: string; answer: PermissionAnswer }

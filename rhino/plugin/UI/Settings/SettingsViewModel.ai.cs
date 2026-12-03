@@ -32,7 +32,9 @@ internal sealed class SettingsViewModel : SimpleViewModel
         Permissions.Commit();
         Connections.Commit();
         RhinoAIPlugin.SavePreferences();
-        Saved?.Invoke(null, EventArgs.Empty);
+        NotifySaved();
         return true;
     }
+
+    public static void NotifySaved() => Saved?.Invoke(null, EventArgs.Empty);
 }

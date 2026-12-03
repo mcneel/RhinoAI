@@ -3,7 +3,7 @@
 import { computed, signal, type ReadSignal } from '../core/signal.js';
 import type { Attachment, ContextItem } from '../protocol/events.js';
 
-export type Overlay = 'none' | 'history' | 'agents' | 'context' | 'mcps' | 'usage';
+export type Overlay = 'none' | 'history' | 'agents' | 'context' | 'mcps' | 'usage' | 'effort';
 
 // History fills the panel, so it is a page being read rather than a menu to dismiss.
 const IS_MENU: Record<Overlay, boolean> = {
@@ -13,6 +13,7 @@ const IS_MENU: Record<Overlay, boolean> = {
   context: true,
   mcps: true,
   usage: false,
+  effort: true,
 };
 
 export class UiState {

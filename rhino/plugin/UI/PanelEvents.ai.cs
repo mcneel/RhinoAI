@@ -95,7 +95,11 @@ internal sealed record PanelAgent(
     string Availability,
     string? Detail,
     bool UsesLocalSettings,
+    IReadOnlyList<PanelEffort> Efforts,
+    string Effort,
     bool Builtin = true);
+
+internal sealed record PanelEffort(string Id, string Label);
 
 internal sealed record PanelUsage(int InputTokens, int OutputTokens);
 

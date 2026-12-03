@@ -1269,6 +1269,8 @@ a:hover { text-decoration: underline; }
 .mcp-menu .menu-item > svg { flex: none; color: var(--text-dim); }
 .mcp-menu .menu-item:disabled .switch { opacity: .45; }
 
+.effort-menu { max-height: min(54vh, 340px); }
+
 .usage-menu { max-height: min(54vh, 340px); padding: 0 0 5.4px; }
 .usage-head {
   position: sticky;

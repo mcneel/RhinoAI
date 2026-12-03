@@ -7,6 +7,7 @@ import { t } from '../i18n/t.js';
 import type { StringKey } from '../i18n/strings.js';
 import type { Attachment, ContextItem } from '../protocol/events.js';
 import type { PanelContext } from './context.js';
+import { effortMenu } from './effortMenu.js';
 import { icon, type IconName } from './icons.js';
 import { mcpMenu } from './mcpMenu.js';
 import { usageMenu } from './usageMenu.js';
@@ -23,6 +24,7 @@ const COMMANDS: readonly Command[] = [
   { key: 'new', label: '/new', hint: 'cmd.newHint', icon: 'plus', run: (c) => c.send({ type: 'conversation.new' }) },
   { key: 'history', label: '/history', hint: 'cmd.historyHint', icon: 'history', run: (c) => c.ui.openOverlay('history') },
   { key: 'agent', label: '/agent', hint: 'cmd.agentHint', icon: 'agent', run: (c) => c.ui.openOverlay('agents') },
+  { key: 'effort', label: '/effort', hint: 'cmd.effortHint', icon: 'sparkle', run: (c) => c.ui.openOverlay('effort') },
   { key: 'login', label: '/login', hint: 'cmd.loginHint', icon: 'agent', run: (c) => c.send({ type: 'agent.login' }) },
   {
     key: 'usage',
@@ -285,6 +287,10 @@ export function composer(ctx: PanelContext): Child {
     when(
       () => ui.overlay() === 'usage',
       () => usageMenu(ctx),
+    ),
+    when(
+      () => ui.overlay() === 'effort',
+      () => effortMenu(ctx),
     ),
     when(
       () => ui.pickedContext().length > 0,

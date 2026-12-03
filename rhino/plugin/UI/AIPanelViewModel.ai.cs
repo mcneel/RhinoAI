@@ -186,6 +186,7 @@ internal partial class AIPanelViewModel : IDisposable
             SelectAgentCommand select => SelectAgent(select.Name),
             LoginCommand => Login(),
             UsageCommand => ShowUsage(),
+            SetEffortCommand effort => SetEffort(effort.Effort),
             AnswerQuestionCommand answer => Answer(answer.Items),
             DismissQuestionCommand dismiss => Dismiss(dismiss.Ids),
             AnswerPermissionCommand permission => AnswerPermission(permission.Id, permission.Answer),
@@ -385,6 +386,22 @@ internal partial class AIPanelViewModel : IDisposable
         UsageEvent usage = PlanUsageEvents.From(agent.Name, await agent.ReadUsageAsync().ConfigureAwait(false));
         RhinoApp.InvokeOnUiThread(new Action(() => Bridge.Post(usage)));
     }
+
+    // Harnesses read the effort when each turn starts, so the change lands on the next prompt without a restart.
+    private bool SetEffort(string effort)
+    {
+        if (AgentHost.ActiveDefinition(Document) is not AgentDefinition active
+            || KnownEffort(active, effort) is not string chosen)
+            return false;
+
+        active.CurrentEffort = chosen;
+        RhinoAIPlugin.SavePreferences();
+        SettingsViewModel.NotifySaved();
+        return true;
+    }
+
+    private static string? KnownEffort(IAgentDefinition definition, string effort) =>
+        definition.AvailableEfforts.FirstOrDefault(known => string.Equals(known, effort, StringComparison.OrdinalIgnoreCase));
 
     private bool Answer(IReadOnlyList<QuestionAnswer> items)
     {
@@ -593,7 +610,9 @@ internal partial class AIPanelViewModel : IDisposable
                 definition.AvailableModels.FirstOrDefault(m => m.ModelId == model) is ModelDefinition known ? ModelLabels.Localize(known.DisplayName) : model,
                 availability,
                 null,
-                definition is CliAgentDefinition { UseLocalSettings: true }));
+                definition is CliAgentDefinition { UseLocalSettings: true },
+                [.. definition.AvailableEfforts.Select(id => new PanelEffort(id, EffortLabels.Localize(id)))],
+                KnownEffort(definition, definition.CurrentEffort) ?? AgentDefinition.DefaultEffort));
         }
 
         IAgentDefinition? active = AgentHost.ActiveDefinition(Document);

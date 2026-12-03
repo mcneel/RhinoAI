@@ -50,6 +50,8 @@ test('ready agents come first, disabled ones last, host order kept within each g
     availability,
     usesLocalSettings: false,
     builtin: true,
+    efforts: [],
+    effort: 'default',
   });
 
   store.apply({
