@@ -75,6 +75,51 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
     internal static StopReason ResumeFailure(string error)
         => error.StartsWith("no rollout found", StringComparison.Ordinal) ? StopReason.InvalidSession : StopReason.Error;
 
+    internal static JsonObject CommandDecision(PermissionReply grant, JsonObject request) => grant switch
+    {
+        PermissionReply.Once => Decision("accept"),
+        PermissionReply.Always when request["proposedExecpolicyAmendment"] is JsonArray amendment
+            => Decision(new JsonObject { ["acceptWithExecpolicyAmendment"] = new JsonObject { ["execpolicy_amendment"] = amendment.DeepClone() } }),
+        PermissionReply.Always => Decision("acceptForSession"),
+        _ => Decision("decline"),
+    };
+
+    internal static JsonObject FileChangeDecision(PermissionReply grant) => grant switch
+    {
+        PermissionReply.Once => Decision("accept"),
+        PermissionReply.Always => Decision("acceptForSession"),
+        _ => Decision("decline"),
+    };
+
+    internal static JsonObject ElicitationReply(PermissionReply grant, JsonNode? meta, bool usesLocalSettings) => grant switch
+    {
+        PermissionReply.Once => Accept(null),
+        PermissionReply.Always => Accept(usesLocalSettings ? LongestPersist(meta) : null),
+        _ => new JsonObject { ["action"] = "decline" },
+    };
+
+    private static JsonObject Decision(string decision) => new() { ["decision"] = decision };
+
+    private static JsonObject Decision(JsonObject decision) => new() { ["decision"] = decision };
+
+    private static JsonObject Accept(string? persist)
+    {
+        JsonObject accept = new() { ["action"] = "accept", ["content"] = new JsonObject() };
+        if (persist is not null) accept["_meta"] = new JsonObject { ["persist"] = persist };
+        return accept;
+    }
+
+    // Codex offers only the scopes it can honour, and none at all for a server whose tools are set to "prompt".
+    private static string? LongestPersist(JsonNode? meta)
+    {
+        if (meta?["persist"] is not JsonArray offered) return null;
+
+        string?[] scopes = [.. offered.Select(scope => scope is JsonValue value && value.TryGetValue(out string? text) ? text : null)];
+        if (scopes.Contains("always")) return "always";
+        if (scopes.Contains("session")) return "session";
+        return null;
+    }
+
     private readonly record struct RpcReply(JsonNode? Result, string? Error);
 
     private sealed class Session : IDisposable
@@ -82,6 +127,22 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
 
         // Codex's default "auto" never asks about readOnlyHint tools, so Rhino's Ask and argument rules would not run for them.
         private const string AskRhinoEveryCall = "prompt";
+
+        private const string BuiltInSource = "Codex";
+
+        private static ToolParameter[] CommandParameters { get; } =
+        [
+            new("command", "The shell command Codex wants to run", ToolArgType.String, false),
+            new("cwd", "The folder the command runs in", ToolArgType.FilePath, false),
+            new("reason", "Why Codex is asking", ToolArgType.String, false),
+        ];
+
+        private static ToolParameter[] FileChangeParameters { get; } =
+        [
+            new("changes", "The files Codex wants to change, with a diff for each", ToolArgType.Array, true),
+            new("reason", "Why Codex is asking", ToolArgType.String, false),
+            new("grantRoot", "A folder Codex wants write access to for the rest of the session", ToolArgType.FilePath, false),
+        ];
 
         private CodexHarness Owner { get; }
         private Agent Agent { get; }
@@ -95,6 +156,7 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
         private SemaphoreSlim WriteGate { get; } = new(1, 1);
         private TaskCompletionSource<ITurn> TurnEnded { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private Dictionary<string, Mcp> Servers { get; } = new(StringComparer.OrdinalIgnoreCase);
+        private ConcurrentDictionary<string, JsonNode> FileChanges { get; } = new();
         private List<global::Rhino.AI.Mcps.MemoryMcpManager.McpLease> Leases { get; } = [];
         private CodexStreamParser Parser { get; }
 
@@ -331,6 +393,8 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
 
         private void OnNotification(string method, JsonObject parameters)
         {
+            TrackFileChange(method, parameters);
+
             foreach (ITurn turn in Parser.Parse(method, parameters))
             {
                 if (turn is TurnEnd end)
@@ -348,7 +412,8 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
                 JsonNode? result = method switch
                 {
                     "mcpServer/elicitation/request" => await ElicitationAsync(parameters).ConfigureAwait(false),
-                    "item/commandExecution/requestApproval" or "item/fileChange/requestApproval" => new JsonObject { ["decision"] = "decline" },
+                    "item/commandExecution/requestApproval" => CommandDecision(await BuiltInGrantAsync("commandExecution", CommandParameters, InputOf(parameters, CommandParameters)).ConfigureAwait(false), parameters),
+                    "item/fileChange/requestApproval" => FileChangeDecision(await FileChangeGrantAsync(parameters).ConfigureAwait(false)),
                     _ => null,
                 };
 
@@ -374,36 +439,86 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
             JsonNode? meta = parameters["_meta"];
             bool isToolApproval = meta?["codex_approval_kind"]?.GetValue<string>() == "mcp_tool_call";
 
-            bool allowed = isToolApproval && await IsToolAllowedAsync(
-                parameters["serverName"]?.GetValue<string>(),
-                meta?["tool_name"]?.GetValue<string>(),
-                meta?["tool_params"]).ConfigureAwait(false);
+            PermissionReply grant = isToolApproval
+                ? await ToolGrantAsync(parameters["serverName"]?.GetValue<string>(), meta?["tool_name"]?.GetValue<string>(), meta?["tool_params"]).ConfigureAwait(false)
+                : PermissionReply.Denied;
 
-            return allowed
-                ? new JsonObject { ["action"] = "accept", ["content"] = new JsonObject() }
-                : new JsonObject { ["action"] = "decline" };
+            return ElicitationReply(grant, meta, Agent.UsesLocalSettings);
         }
 
-        private async Task<bool> IsToolAllowedAsync(string? serverName, string? toolName, JsonNode? toolParams)
+        private async Task<PermissionReply> ToolGrantAsync(string? serverName, string? toolName, JsonNode? toolParams)
         {
-            if (serverName is null || toolName is null) return false;
+            if (serverName is null || toolName is null) return PermissionReply.Denied;
 
             Mcp? mcp = Servers.GetValueOrDefault(serverName);
             string mcpName = mcp?.Name ?? serverName;
 
-            List<IToolArg> args = [.. ToolArgs.FromJson(mcp?.Tools.GetValueOrDefault(toolName), toolParams)];
-            Permissability permission = PermissionSet.ResolvePermissionChain(Agent.Definition, mcpName, toolName, args);
+            if (!Agent.UsesLocalSettings)
+            {
+                List<IToolArg> args = [.. ToolArgs.FromJson(mcp?.Tools.GetValueOrDefault(toolName), toolParams)];
+                Permissability permission = PermissionSet.ResolvePermissionChain(Agent.Definition, mcpName, toolName, args);
+                if (permission == Permissability.Deny) return PermissionReply.Denied;
+                if (permission != Permissability.Ask) return PermissionReply.Once;
+            }
 
-            if (permission == Permissability.Deny) return false;
-            if (permission != Permissability.Ask) return true;
             // With nobody to ask, Rhino's own MCPs keep their allow, but a server from the user's own settings is refused.
-            if (Owner.AskUser is null) return mcp is not null;
+            if (Owner.AskUser is null) return mcp is not null ? PermissionReply.Once : PermissionReply.Denied;
 
             ToolParameter[] declared = await DeclaredParametersAsync(serverName, toolName).ConfigureAwait(false) ?? [];
             PermissionRequest request = new(Agent, mcpName, toolName, Array.ConvertAll(declared, arg => arg.Name), ToolArgs.FromJson(declared, toolParams));
             Owner.RaiseBeforeAskUserPermission(request);
             await Owner.AskUser.Invoke(request, RunToken).ConfigureAwait(false);
-            return request.HasPermission;
+            return request.Grant;
+        }
+
+        private void TrackFileChange(string method, JsonObject parameters)
+        {
+            switch (method)
+            {
+                case "item/started" when parameters["item"] is JsonObject item && item["type"]?.GetValue<string>() == "fileChange":
+                    if (item["id"]?.GetValue<string>() is string startedId && item["changes"] is JsonNode started)
+                        FileChanges[startedId] = started.DeepClone();
+                    break;
+
+                case "item/fileChange/patchUpdated":
+                    if (parameters["itemId"]?.GetValue<string>() is string updatedId && parameters["changes"] is JsonNode updated)
+                        FileChanges[updatedId] = updated.DeepClone();
+                    break;
+
+                case "item/completed" when parameters["item"] is JsonObject completed && completed["id"]?.GetValue<string>() is string completedId:
+                    FileChanges.TryRemove(completedId, out _);
+                    break;
+            }
+        }
+
+        private Task<PermissionReply> FileChangeGrantAsync(JsonObject parameters)
+        {
+            // The approval names only its item, and without that item's diff the user would be approving a write they cannot see.
+            if (parameters["itemId"]?.GetValue<string>() is not string itemId || !FileChanges.TryGetValue(itemId, out JsonNode? changes))
+                return Task.FromResult(PermissionReply.Denied);
+
+            JsonObject input = InputOf(parameters, FileChangeParameters);
+            input["changes"] = changes.DeepClone();
+            return BuiltInGrantAsync("fileChange", FileChangeParameters, input);
+        }
+
+        private async Task<PermissionReply> BuiltInGrantAsync(string toolName, ToolParameter[] declared, JsonObject input)
+        {
+            if (!Agent.UsesLocalSettings || Owner.AskUser is null) return PermissionReply.Denied;
+
+            IReadOnlyList<IToolArg> args = ToolArgs.FromJson(declared, input);
+            PermissionRequest request = new(Agent, BuiltInSource, toolName, Array.ConvertAll(declared, arg => arg.Name), args);
+            Owner.RaiseBeforeAskUserPermission(request);
+            await Owner.AskUser.Invoke(request, RunToken).ConfigureAwait(false);
+            return request.Grant;
+        }
+
+        private static JsonObject InputOf(JsonObject parameters, ToolParameter[] declared)
+        {
+            JsonObject input = new();
+            foreach (ToolParameter parameter in declared)
+                input[parameter.Name] = parameters[parameter.Name]?.DeepClone();
+            return input;
         }
 
         // Codex already runs the server, so its tool list saves Rhino starting a second copy just to read the schema.

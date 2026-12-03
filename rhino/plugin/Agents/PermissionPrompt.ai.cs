@@ -6,6 +6,8 @@ using Eto.Forms;
 
 using Rhino.UI;
 
+using Rhino.AI.UI;
+
 namespace Rhino.AI;
 
 internal static class PermissionPrompt
@@ -16,12 +18,22 @@ internal static class PermissionPrompt
             return;
 
         PendingPermission pending = new(permission.McpName, permission.ToolName, permission.DeclaredArgs, DescribeArgs(permission.Args));
-        using CancellationTokenRegistration registration = token.Register(() => pending.Decide(false));
+        using CancellationTokenRegistration registration = token.Register(() => pending.Decide(PermissionAnswer.Deny));
 
         Conversation? shownIn = await OnUiThreadAsync(() => Show(permission.Agent, pending)).ConfigureAwait(false);
         try
         {
-            permission.HasPermission = await pending.Decision.ConfigureAwait(false);
+            PermissionAnswer answer = await pending.Decision.ConfigureAwait(false);
+            // A local-settings agent hands "always" to its own CLI's settings instead, which are the ones its user edits.
+            if (answer == PermissionAnswer.Always && !permission.Agent.UsesLocalSettings)
+                await OnUiThreadAsync(() => AllowAlwaysInRhino(pending)).ConfigureAwait(false);
+
+            permission.Grant = answer switch
+            {
+                PermissionAnswer.Allow => PermissionReply.Once,
+                PermissionAnswer.Always => PermissionReply.Always,
+                _ => PermissionReply.Denied,
+            };
         }
         finally
         {
@@ -29,14 +41,15 @@ internal static class PermissionPrompt
         }
     }
 
-    public static void AllowAlways(PendingPermission pending)
+    private static Permission AllowAlwaysInRhino(PendingPermission pending)
     {
         Dictionary<string, ToolArgPermission> anyArgs = new(pending.DeclaredArgs.Count);
         foreach (string arg in pending.DeclaredArgs)
             anyArgs[arg] = new ToolArgPermission(arg, ArgRule.Anything);
 
-        AIInstances.Preferences.Permissions.Replace(new Permission(pending.McpName, pending.ToolName, Permissability.Always, anyArgs));
-        pending.Decide(true);
+        Permission always = new(pending.McpName, pending.ToolName, Permissability.Always, anyArgs);
+        AIInstances.Preferences.Permissions.Replace(always);
+        return always;
     }
 
     private static Conversation? Show(Agent agent, PendingPermission pending)
@@ -50,7 +63,7 @@ internal static class PermissionPrompt
             return conversation;
         }
 
-        pending.Decide(AskWithDialog(pending));
+        pending.Decide(AskWithDialog(pending) ? PermissionAnswer.Allow : PermissionAnswer.Deny);
         return null;
     }
 

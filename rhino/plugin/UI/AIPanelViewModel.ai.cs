@@ -425,19 +425,7 @@ internal partial class AIPanelViewModel : IDisposable
         if (Feed is null || !Feed.TryResolvePermission(id, out PendingPermission permission) || permission.IsDecided)
             return false;
 
-        switch (answer)
-        {
-            case PermissionAnswer.Deny:
-                permission.Decide(false);
-                break;
-            case PermissionAnswer.Allow:
-                permission.Decide(true);
-                break;
-            case PermissionAnswer.Always:
-                PermissionPrompt.AllowAlways(permission);
-                break;
-        }
-
+        permission.Decide(answer);
         return true;
     }
 

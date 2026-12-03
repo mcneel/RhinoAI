@@ -56,7 +56,7 @@ public class AgentTests
         
         agent.Harness.AddMcp(mcp);
 
-        agent.Harness.AskUser += async (e, __) => { ((PermissionRequest)e).HasPermission = false; };
+        agent.Harness.AskUser += async (e, __) => { ((PermissionRequest)e).Grant = PermissionReply.Denied; };
 
         IAgentResult result = await agent.SendAsync("Hello! What is the weather today in Florida?", token);
     }
@@ -131,7 +131,7 @@ public class AgentTests
         harness.AskUser += async (e, _) =>
         {
             Assert.That(e.HasPermission, Is.False);
-            if (e is PermissionRequest pr) pr.HasPermission = true;
+            if (e is PermissionRequest pr) pr.Grant = PermissionReply.Once;
             Assert.That(e.HasPermission);
         };
 
@@ -199,7 +199,7 @@ public class AgentTests
         harness.AskUser += async (e, _) =>
         {
             Assert.That(e.HasPermission, Is.False);
-            if (e is PermissionRequest pr) pr.HasPermission = true;
+            if (e is PermissionRequest pr) pr.Grant = PermissionReply.Once;
             Assert.That(e.HasPermission);
         };
 
@@ -226,7 +226,7 @@ public class AgentTests
         agent.Harness.AskUser = (e, _) =>
         {
             asked = (PermissionRequest)e;
-            asked.HasPermission = true;
+            asked.Grant = PermissionReply.Once;
             return Task.CompletedTask;
         };
 

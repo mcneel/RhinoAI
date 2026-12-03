@@ -77,52 +77,85 @@ internal sealed class ClaudeControlChannel(Harness harness, Agent agent, StreamW
     {
         try
         {
-            if (await IsAllowedAsync(ask).ConfigureAwait(false))
-                return new JsonObject { ["behavior"] = "allow", ["updatedInput"] = ask.Input?.DeepClone() ?? new JsonObject() };
+            return Reply(await GrantAsync(ask).ConfigureAwait(false), ask, agent.UsesLocalSettings);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             return Deny(ex.Message);
         }
+    }
 
+    internal static JsonObject Reply(PermissionReply grant, ClaudePermissionAsk ask, bool usesLocalSettings) => grant switch
+    {
+        PermissionReply.Once => Allow(ask),
+        PermissionReply.Always when usesLocalSettings && ask.Suggestions is { Count: > 0 } suggestions => Remember(Allow(ask), suggestions),
+        PermissionReply.Always => Allow(ask),
+        _ => Refuse(ask),
+    };
+
+    private static JsonObject Allow(ClaudePermissionAsk ask)
+        => new() { ["behavior"] = "allow", ["updatedInput"] = ask.Input?.DeepClone() ?? new JsonObject() };
+
+    private static JsonObject Refuse(ClaudePermissionAsk ask)
+    {
         ToolReturn refused = ToolReturn.Refused(ask.ToolName ?? "this tool");
         return Deny($"{refused.Message}\n\n{refused.Guidance}");
     }
 
     private static JsonObject Deny(string message) => new() { ["behavior"] = "deny", ["message"] = message };
 
-    private Task<bool> IsAllowedAsync(ClaudePermissionAsk ask)
+    // Rhino's working folder is the open model's folder, so a localSettings rule would leave a .claude folder beside the user's .3dm.
+    private static JsonObject Remember(JsonObject allow, JsonArray suggestions)
     {
-        if (ask.ToolName is null) return Task.FromResult(false);
-        if (ask.ServerName is null) return IsAllowedAsync(BuiltInSource, ask.ToolName, null, ask.Input, isRhinos: false);
+        JsonArray rules = new();
+        foreach (JsonNode? suggestion in suggestions)
+        {
+            if (suggestion?.DeepClone() is not JsonObject rule) continue;
+            if (rule["destination"] is JsonValue destination && destination.TryGetValue(out string? where) && where is "localSettings" or "projectSettings")
+                rule["destination"] = "userSettings";
+            rules.Add(rule);
+        }
+
+        allow["updatedPermissions"] = rules;
+        return allow;
+    }
+
+    private Task<PermissionReply> GrantAsync(ClaudePermissionAsk ask)
+    {
+        if (ask.ToolName is null) return Task.FromResult(PermissionReply.Denied);
+        if (ask.ServerName is null) return GrantAsync(BuiltInSource, ask.ToolName, null, ask.Input, isRhinos: false);
 
         Mcp? mcp = harness.Mcps.GetValueOrDefault(ask.ServerName);
         string mcpName = mcp?.Name ?? ask.ServerName;
 
         string prefix = ClaudeHarness.WirePrefix(mcpName);
-        if (!ask.ToolName.StartsWith(prefix, StringComparison.Ordinal)) return Task.FromResult(false);
+        if (!ask.ToolName.StartsWith(prefix, StringComparison.Ordinal)) return Task.FromResult(PermissionReply.Denied);
         string toolName = ask.ToolName[prefix.Length..];
 
-        return IsAllowedAsync(mcpName, toolName, mcp?.Tools.GetValueOrDefault(toolName), ask.Input, isRhinos: mcp is not null);
+        return GrantAsync(mcpName, toolName, mcp?.Tools.GetValueOrDefault(toolName), ask.Input, isRhinos: mcp is not null);
     }
 
-    private async Task<bool> IsAllowedAsync(string source, string toolName, ITool? tool, JsonNode? input, bool isRhinos)
+    private async Task<PermissionReply> GrantAsync(string source, string toolName, ITool? tool, JsonNode? input, bool isRhinos)
     {
         IReadOnlyList<IToolArg> args = ToolArgs.FromJson(tool, input);
-        Permissability permission = PermissionSet.ResolvePermissionChain(agent.Definition, source, toolName, [.. args]);
 
-        if (permission == Permissability.Deny) return false;
-        if (permission != Permissability.Ask) return true;
+        if (!agent.UsesLocalSettings)
+        {
+            Permissability permission = PermissionSet.ResolvePermissionChain(agent.Definition, source, toolName, [.. args]);
+            if (permission == Permissability.Deny) return PermissionReply.Denied;
+            if (permission != Permissability.Ask) return PermissionReply.Once;
+        }
+
         // With nobody to ask, Rhino's own MCPs keep their allow, but anything from the user's own setup is refused.
-        if (harness.AskUser is null) return isRhinos;
+        if (harness.AskUser is null) return isRhinos ? PermissionReply.Once : PermissionReply.Denied;
 
         string[] declaredOrSupplied = tool is null ? [.. args.Select(arg => arg.Name)] : Array.ConvertAll(tool.Args, arg => arg.Name);
         PermissionRequest request = new(agent, source, toolName, declaredOrSupplied, args);
         harness.RaiseBeforeAskUserPermission(request);
         await harness.AskUser.Invoke(request, token).ConfigureAwait(false);
-        return request.HasPermission;
+        return request.Grant;
     }
 
 }
 
-internal sealed record ClaudePermissionAsk(string RequestId, string? ServerName, string? ToolName, JsonNode? Input);
+internal sealed record ClaudePermissionAsk(string RequestId, string? ServerName, string? ToolName, JsonNode? Input, JsonArray? Suggestions);

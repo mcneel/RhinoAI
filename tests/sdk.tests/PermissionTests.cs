@@ -23,7 +23,7 @@ public class PermissionTests
         });
         agent.Harness.AddMcp(mcp);
 
-        agent.Harness.AskUser += async (e, __) => { ((PermissionRequest)e).HasPermission = true; permissionRequested = true; };
+        agent.Harness.AskUser += async (e, __) => { ((PermissionRequest)e).Grant = PermissionReply.Once; permissionRequested = true; };
 
         IAgentResult result = await agent.SendAsync("Please run the Smoople tool", token);
 

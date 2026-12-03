@@ -117,7 +117,8 @@ internal sealed class ClaudeStreamParser(Harness harness, Guid launchedSessionId
                 requestId,
                 request["mcp_server"]?["name"]?.GetValue<string>(),
                 request["tool_name"]?.GetValue<string>(),
-                request["input"]));
+                request["input"],
+                request["permission_suggestions"] as JsonArray));
         }
 
         return [];

@@ -1,11 +1,13 @@
 using System.Threading.Tasks;
 
+using Rhino.AI.UI;
+
 namespace Rhino.AI;
 
 // Blocking, unlike PendingQuestion: the harness awaits Decision, so whoever shows this must eventually call Decide.
 internal sealed class PendingPermission
 {
-    private TaskCompletionSource<bool> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private TaskCompletionSource<PermissionAnswer> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public PendingPermission(string mcpName, string toolName, IReadOnlyList<string> declaredArgs, string argsJson)
     {
@@ -20,9 +22,9 @@ internal sealed class PendingPermission
     public IReadOnlyList<string> DeclaredArgs { get; }
     public string ArgsJson { get; }
 
-    public Task<bool> Decision => Answer.Task;
+    public Task<PermissionAnswer> Decision => Answer.Task;
 
     public bool IsDecided => Answer.Task.IsCompleted;
 
-    public void Decide(bool allow) => Answer.TrySetResult(allow);
+    public void Decide(PermissionAnswer answer) => Answer.TrySetResult(answer);
 }

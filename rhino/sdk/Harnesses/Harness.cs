@@ -207,13 +207,18 @@ public interface IPermissionRequest
     /// <summary>The name of the tool</summary>
     public string ToolName { get; }
 
-    /// <summary>Current permission status of the request</summary>
+    /// <summary>If the request received permission</summary>
     public bool HasPermission { get; }
+
+    /// <summary>Current permission status of the request</summary>
+    public PermissionReply Grant { get; }
 
     /// <summary>The args of the permission</summary>
     public IReadOnlyList<IToolArg> Args { get; }
 
 }
+
+public enum PermissionReply { Denied = 0, Once, Always }
 
 /// <summary>
 /// A request for permission
@@ -236,8 +241,10 @@ internal sealed class PermissionRequest(Agent agent, string mcpName, string tool
     /// <summary>Every argument the tool declares, supplied in this call or not</summary>
     public IReadOnlyList<string> DeclaredArgs { get; } = declaredArgs;
 
+    public PermissionReply Grant { get; set; } = PermissionReply.Denied;
+
     /// <summary>Current permission status of the request</summary>
-    public bool HasPermission { get; set; } = false;
+    public bool HasPermission => Grant != PermissionReply.Denied;
 
     /// <summary>The args of the permission</summary>
     public IReadOnlyList<IToolArg> Args { get; } = args;
