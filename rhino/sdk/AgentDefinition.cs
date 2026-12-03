@@ -63,6 +63,8 @@ public interface IAgentDefinition
 
     public Agent? GetAgent(PlugIns.PlugInToken token);
 
+    public Agent? GetAgent(PlugIns.PlugInToken token, Harness harness);
+
     internal Agent? WithModel(PlugIns.PlugInToken token, string modelName);
 
 }
@@ -183,6 +185,8 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
     public abstract Agent? WithModel(PlugIns.PlugInToken token, string modelName);
 
     public abstract Agent? GetAgent(PlugIns.PlugInToken token);
+    
+    public abstract Agent? GetAgent(PlugIns.PlugInToken token, Harness harness);
 
 }
 
@@ -295,6 +299,23 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
         };
 
         if (harness is null) return null;
+
+        return GetAgent(token, harness);
+    }
+
+    public override Agent? GetAgent(PlugIns.PlugInToken token, Harness harness)
+    {
+        if (CurrentModel is null) return null;
+
+        bool isVendorHarness = Vendor.ToLowerInvariant() switch
+        {
+            "anthropic" => harness is ClaudeHarness,
+            "openai" => harness is CodexHarness,
+            _ => false
+        };
+
+        if (!isVendorHarness)
+            throw new ArgumentException($"{Vendor} CLI agents need their own CLI harness, not {harness.GetType().Name}.", nameof(harness));
 
         return new Agent(this, token, harness);
     }
@@ -447,11 +468,14 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
         };
 
     public override Agent? GetAgent(PlugIns.PlugInToken token)
+        => GetAgent(token, new Harness(token));
+
+    public override Agent? GetAgent(PlugIns.PlugInToken token, Harness harness)
     {
         IModel? model = GetModel(CurrentModelId ?? DefaultModelId ?? "") ?? CurrentModel;
         if (model is null) return null;
 
-        return new Agent(this, token, new Harness(token));
+        return new Agent(this, token, harness);
     }
 
 }

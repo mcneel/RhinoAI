@@ -1,7 +1,6 @@
 ﻿using Rhino.AI;
 using Rhino.AI.Tools;
 using Rhino.AI.Models;
-using System.Diagnostics;
 
 namespace sdk.tests;
 
@@ -274,18 +273,13 @@ public class AgentTests
     [CancelAfter(60_000)]
     public async Task DesktopClaudeErrors(string args, CancellationToken token)
     {
-        Process claudeProcess = GetClaudeProcess();
-        foreach(string arg in args.Split(';'))
-        {
-            claudeProcess.StartInfo.ArgumentList.Add(arg);
-        }
-        AIProcess process = new(claudeProcess, _ => { });
+        using ChildProcess process = new(ClaudeExePath(), ["-p", .. args.Split(';')], Path.GetTempPath());
 
-        claudeProcess.Start();
-        claudeProcess.BeginErrorReadLine();
-        claudeProcess.StandardInput.Close();
+        process.Start();
+        process.StandardInput.Close();
+        _ = process.StandardOutput.ReadToEndAsync();
 
-        await claudeProcess.WaitForExitAsync(token);
+        await process.WaitForExitAsync(token);
 
         Assert.That(process.ErrorTail, Is.Not.Null);
     }
@@ -313,28 +307,11 @@ public class AgentTests
         }
     }
 
-    private static Process GetClaudeProcess()
+    private static string ClaudeExePath()
     {
         ClaudeDesktopModel desktopModel = AIInstances.Agents.FromParameters("Anthropic", AgentType.Cli)?.GetModel("opus") as ClaudeDesktopModel
             ?? throw new FileNotFoundException("Claude CLI not found.");
-        string exePath = desktopModel.ExePath ?? throw new FileNotFoundException("Claude CLI not found.");
-
-        Process process = new()
-        {
-            EnableRaisingEvents = true,
-            StartInfo = new()
-            {
-                RedirectStandardError = true,
-                RedirectStandardInput = true,
-
-                FileName = exePath,
-                WorkingDirectory = Path.GetTempPath(),
-                CreateNoWindow = true,
-            }
-        };
-        process.StartInfo.ArgumentList.Add("-p");
-
-        return process;
+        return desktopModel.ExePath ?? throw new FileNotFoundException("Claude CLI not found.");
     }
 
     private static void AssertUsedWeatherTool(IAgentResult result)

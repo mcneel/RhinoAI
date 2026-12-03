@@ -276,58 +276,93 @@ public sealed class Agent
     /// Returns a claude desktop agent that uses the desktop harness
     /// </summary>
     /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetClaudeDesktopAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.FromParameters("Anthropic", AgentType.Cli)?.GetAgent(token);
+    internal static Agent? GetClaudeDesktopAgent(PlugIns.PlugInToken token, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters("Anthropic", AgentType.Cli)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters("Anthropic", AgentType.Cli)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a CodexDesktop agent that uses a <see cref="CodexHarness"/>
     /// </summary>
     /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetCodexDesktopAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.FromParameters("OpenAI", AgentType.Cli)?.GetAgent(token);
+    internal static Agent? GetCodexDesktopAgent(PlugIns.PlugInToken token, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters("OpenAI", AgentType.Cli)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters("OpenAI", AgentType.Cli)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a Claude agent that uses a <see cref="AI.Harness"/>
     /// </summary>
     /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetClaudeAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.FromParameters("Anthropic", AgentType.Api)?.GetAgent(token);
+    internal static Agent? GetClaudeAgent(PlugIns.PlugInToken token, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters("Anthropic", AgentType.Api)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters("Anthropic", AgentType.Api)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a ChatGPT agent that uses a <see cref="AI.Harness"/>
     /// </summary>
     /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetChatGptAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.FromParameters("OpenAI", AgentType.Api)?.GetAgent(token);
+    internal static Agent? GetChatGptAgent(PlugIns.PlugInToken token, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters("OpenAI", AgentType.Api)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters("OpenAI", AgentType.Api)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a Gemini agent that uses a <see cref="AI.Harness"/>
     /// </summary>
     /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetGeminiAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.FromParameters("Google", AgentType.Api)?.GetAgent(token);
+    internal static Agent? GetGeminiAgent(PlugIns.PlugInToken token, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters("Google", AgentType.Api)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters("Google", AgentType.Api)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a DeepSeek agent that uses a <see cref="AI.Harness"/>
     /// </summary>
     /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetDeepSeekAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.FromParameters("DeepSeek", AgentType.Api)?.GetAgent(token);
+    internal static Agent? GetDeepSeekAgent(PlugIns.PlugInToken token, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters("DeepSeek", AgentType.Api)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters("DeepSeek", AgentType.Api)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a LMStudio agent that uses a <see cref="AI.Harness"/>
     /// </summary>
     /// <param name="token">The permissions token</param>
     /// <param name="vendor">The AI Model vendor</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetLocalAgent(PlugIns.PlugInToken token, string vendor)
-        => AIInstances.Agents.FromParameters(vendor, AgentType.Local)?.GetAgent(token);
+    internal static Agent? GetLocalAgent(PlugIns.PlugInToken token, string vendor, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters(vendor, AgentType.Local)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters(vendor, AgentType.Local)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a LMStudio agent that uses a <see cref="AI.Harness"/>
@@ -340,13 +375,6 @@ public sealed class Agent
         return new(definition, token, new Harness(token));
     }
 
-    // Should the conversation get copied over?
-    internal Agent? WithHarness(Harness harness)
-    {
-        if (Definition is null) return null;
-        return new(Definition, Token, harness);
-    }
-
     /// <summary>
     /// Returns the users prefered agent, harness, and overall config
     /// </summary>
@@ -355,6 +383,16 @@ public sealed class Agent
     /// <returns>An Agent</returns>
     public static Agent? FromDefinition(IAgentDefinition definition, PlugIns.PlugInToken token)
         => definition.GetAgent(token);
+
+    /// <summary>
+    /// Returns the users prefered agent, harness, and overall config
+    /// </summary>
+    /// <param name="definition"></param>
+    /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
+    /// <returns>An Agent</returns>
+    public static Agent? FromDefinition(IAgentDefinition definition, PlugIns.PlugInToken token, Harness harness)
+        => definition.GetAgent(token, harness);
 
     /// <summary>
     /// Returns the users prefered agent, harness, and overall config.

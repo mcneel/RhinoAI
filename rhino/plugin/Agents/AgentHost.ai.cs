@@ -41,13 +41,25 @@ internal static class AgentHost
     public static void SetActive(RhinoDoc doc, Guid id) =>
         ActiveIds[doc.RuntimeSerialNumber] = id;
 
-    private static Agent? WithOwnHarness(Agent agent)
+    private static Agent? CreateAgent(IAgentDefinition definition)
     {
-        if (agent.Model is not Rhino.AI.Models.DesktopModel)
-            return agent.WithHarness(new RhinoHarness(PlugInRegistry.Register()!) { AskUser = PermissionPrompt.AskAsync });
+        PlugInToken token = PlugInRegistry.Register()!;
+
+        if (definition.CurrentModel is not Rhino.AI.Models.DesktopModel)
+        {
+            RhinoHarness rhinoHarness = new(token) { AskUser = PermissionPrompt.AskAsync };
+            if (definition.GetAgent(token, rhinoHarness) is { } rhinoAgent)
+                return rhinoAgent;
+
+            rhinoHarness.Dispose();
+            return null;
+        }
+
+        if (definition.GetAgent(token) is not { } agent)
+            return null;
 
         agent.Harness.AskUser = PermissionPrompt.AskAsync;
-        string name = agent.Definition?.DisplayName ?? "err";
+        string name = definition.DisplayName;
         agent.Harness.StandardErrorReceived += (_, line) => HostUtils.LogDebugEvent($"[rhino-ai] {name} stderr: {line}\n");
         return agent;
     }
@@ -79,10 +91,10 @@ internal static class AgentHost
             return true;
         }
 
-        if (definition.GetAgent(PlugInRegistry.Register()!) is not { } agent || WithOwnHarness(agent) is not { } harnessed)
+        if (CreateAgent(definition) is not { } agent)
             return false;
 
-        runner = AgentRunner.Start(definition, harnessed, DocTitle(doc), UsageSteps);
+        runner = AgentRunner.Start(definition, agent, DocTitle(doc), UsageSteps);
         Runners[key] = runner;
         return true;
     }
@@ -93,14 +105,14 @@ internal static class AgentHost
         if (Find(dto.AgentName) is not { } definition || !IsUsable(definition))
             return false;
 
-        if (definition.GetAgent(PlugInRegistry.Register()!) is not { } agent || WithOwnHarness(agent) is not { } harnessed)
+        if (CreateAgent(definition) is not { } agent)
             return false;
 
         (uint, Guid) key = (doc.RuntimeSerialNumber, definition.Id);
         if (Runners.Remove(key, out AgentRunner? prior))
             SafeDispose(prior);
 
-        runner = AgentRunner.Resume(definition, harnessed, dto, UsageSteps);
+        runner = AgentRunner.Resume(definition, agent, dto, UsageSteps);
         Runners[key] = runner;
         SetActive(doc, definition.Id);
         return true;

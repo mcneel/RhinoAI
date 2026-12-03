@@ -14,7 +14,10 @@ internal sealed class TestDefinition() : AgentDefinition("Test", "Test Def")
     private IModel? Model { get; set; }
 
     public override Agent? GetAgent(PlugInToken token)
-        => new(this, token, new Harness(token));
+        => GetAgent(token, new Harness(token));
+
+    public override Agent? GetAgent(PlugInToken token, Harness harness)
+        => new(this, token, harness);
 
     public override IModel? GetModel(string modelName) => Model;
 

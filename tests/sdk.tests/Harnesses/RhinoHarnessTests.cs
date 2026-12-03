@@ -17,8 +17,7 @@ public class RhinoHarnessTests
     public async Task Classification(string prompt, string pass)
     {
         RhinoHarness harness = new (Token);
-        Agent? agent = Agent.GetDeepSeekAgent(Token);
-        agent = agent?.WithHarness(harness);
+        Agent? agent = Agent.GetDeepSeekAgent(Token, harness);
         Assert.That(agent, Is.Not.Null);
 
         IEnumerable<ITurn> turns = await harness.ClassifyRequest(agent, [new MessageTurn(prompt, RoleType.User)], default);
@@ -31,7 +30,6 @@ public class RhinoHarnessTests
     {
         RhinoHarness harness = new (Token);
         Agent? agent = Agent.GetDeepSeekAgent(Token);
-        agent = agent?.WithHarness(harness);
         Assert.That(agent, Is.Not.Null);
 
         IEnumerable<ITurn> turns = await harness.ClassifyRequest(agent, [new MessageTurn(prompt, RoleType.User)], default);
