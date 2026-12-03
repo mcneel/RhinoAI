@@ -80,8 +80,8 @@ let mcps: McpInfo[] = [
 ];
 
 const AGENTS: readonly AgentInfo[] = [
-  { name: 'claude', label: 'Claude Code', model: 'claude-opus-5', modelLabel: 'Opus 5', availability: 'ready', builtin: true },
-  { name: 'codex', label: 'Codex', model: 'gpt-5-codex', modelLabel: 'GPT-5 Codex', availability: 'ready', builtin: true },
+  { name: 'claude', label: 'Claude Code', model: 'claude-opus-5', modelLabel: 'Opus 5', availability: 'ready', usesLocalSettings: false, builtin: true },
+  { name: 'codex', label: 'Codex', model: 'gpt-5-codex', modelLabel: 'GPT-5 Codex', availability: 'ready', usesLocalSettings: false, builtin: true },
   {
     name: 'local-llama',
     label: 'Local (llama.cpp)',
@@ -89,6 +89,7 @@ const AGENTS: readonly AgentInfo[] = [
     modelLabel: 'Qwen3 Coder 30B',
     availability: 'missing',
     detail: 'binary not found on PATH',
+    usesLocalSettings: false,
     builtin: false,
   },
 ];

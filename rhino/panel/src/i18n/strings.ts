@@ -110,6 +110,7 @@ export const EN = {
   'composer.send': 'Send  (Enter)',
   'composer.overAttachmentLimit': '{0} is {1}, over the {2} attachment limit.',
   'composer.mcps': 'MCPs attached to this agent',
+  'composer.mcpsOwnSettings': "MCPs come from this agent's own settings",
 
   'mcp.menuHead': 'MCPs',
   'mcp.loading': 'Loading…',

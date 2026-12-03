@@ -94,6 +94,7 @@ internal sealed record PanelAgent(
     string ModelLabel,
     string Availability,
     string? Detail,
+    bool UsesLocalSettings,
     bool Builtin = true);
 
 internal sealed record PanelUsage(int InputTokens, int OutputTokens);

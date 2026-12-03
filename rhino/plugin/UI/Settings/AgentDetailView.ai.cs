@@ -326,7 +326,7 @@ internal sealed class AgentDetailView : Panel
         CheckBox ownSettings = new()
         {
             Text = LOC.STR("Use your own settings"),
-            ToolTip = LOC.STR("Run the app with your own settings, sign-in, and built-in tools instead of the isolated setup Rhino uses by default."),
+            ToolTip = LOC.STR("Run the app as you have set it up, with your own settings, sign-in, tools, and MCP servers. Rhino adds none of its own tools or instructions."),
         };
         ownSettings.CheckedBinding
             .Convert(isChecked => isChecked ?? false, isOn => (bool?)isOn)

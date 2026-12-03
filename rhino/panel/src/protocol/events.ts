@@ -26,6 +26,7 @@ export interface AgentInfo {
   availability: AgentAvailability;
   /** Why it is not ready, in words the user can act on. */
   detail?: string;
+  usesLocalSettings: boolean;
   builtin: boolean;
 }
 

@@ -116,6 +116,7 @@ internal static class PanelStrings
         ["composer.send"] = Localization.LocalizeString("Send  (Enter)", 153),
         ["composer.overAttachmentLimit"] = Localization.LocalizeString("{0} is {1}, over the {2} attachment limit.", 154),
         ["composer.mcps"] = LOC.STR("MCPs attached to this agent"),
+        ["composer.mcpsOwnSettings"] = LOC.STR("MCPs come from this agent's own settings"),
 
         ["mcp.menuHead"] = LOC.STR("MCPs"),
         ["mcp.loading"] = LOC.STR("Loading…"),

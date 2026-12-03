@@ -48,6 +48,7 @@ test('ready agents come first, disabled ones last, host order kept within each g
     model: '',
     modelLabel: '',
     availability,
+    usesLocalSettings: false,
     builtin: true,
   });
 

@@ -49,8 +49,8 @@ public sealed class PanelContractTests
         sent.Add(new ZoomEvent("set", 1.0));
         sent.Add(Theme());
         sent.Add(new AgentsEvent(
-            [new PanelAgent(ClaudeId, "Claude", "opus", "Opus (latest)", "ready", null),
-             new PanelAgent(CodexId, "Codex", "default", "Default", "missing", null)],
+            [new PanelAgent(ClaudeId, "Claude", "opus", "Opus (latest)", "ready", null, false),
+             new PanelAgent(CodexId, "Codex", "default", "Default", "missing", null, false)],
             ClaudeId));
 
         Turn turn = convo.BeginTurn("What is on the Facade layer?");

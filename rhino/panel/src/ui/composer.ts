@@ -51,6 +51,7 @@ const CONTEXT_ICON: Record<ContextItem['kind'], IconName> = {
 
 export function composer(ctx: PanelContext): Child {
   const { store, ui } = ctx;
+  const usesLocalSettings = computed(() => store.activeAgent()?.usesLocalSettings === true);
   const dropping = signal(false);
   const highlighted = signal(0);
 
@@ -352,8 +353,9 @@ export function composer(ctx: PanelContext): Child {
           {
             class: () => `icon-btn${ui.overlay() === 'mcps' ? ' on' : ''}`,
             type: 'button',
-            title: () => t('composer.mcps'),
-            'aria-label': () => t('composer.mcps'),
+            disabled: () => usesLocalSettings(),
+            title: () => t(usesLocalSettings() ? 'composer.mcpsOwnSettings' : 'composer.mcps'),
+            'aria-label': () => t(usesLocalSettings() ? 'composer.mcpsOwnSettings' : 'composer.mcps'),
             'aria-expanded': () => String(ui.overlay() === 'mcps'),
             onClick: () => {
               // Asked fresh every open: the first prompt attaches more, and a lazy MCP only knows its tools once started.

@@ -604,7 +604,8 @@ internal partial class AIPanelViewModel : IDisposable
                 model,
                 definition.AvailableModels.FirstOrDefault(m => m.ModelId == model) is ModelDefinition known ? ModelLabels.Localize(known.DisplayName) : model,
                 availability,
-                null));
+                null,
+                definition is CliAgentDefinition { UseLocalSettings: true }));
         }
 
         IAgentDefinition? active = AgentHost.ActiveDefinition(Document);
