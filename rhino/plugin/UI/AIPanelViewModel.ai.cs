@@ -196,7 +196,7 @@ internal partial class AIPanelViewModel : IDisposable
             SaveImageCommand save => SaveImage(save.Id),
             SetZoomCommand zoom => SetZoom(zoom.Level),
             OpenSettingsCommand => OpenSettings(),
-            OpenUrlCommand open => OpenUrl(open.Url),
+            OpenUrlCommand open => OpenLink(open.Url),
             ClipboardCommand copy => CopyToClipboard(copy.Text),
             OpenMenuCommand menu => ShowMenu(menu),
             ListMcpsCommand => SendMcps(),
@@ -470,13 +470,12 @@ internal partial class AIPanelViewModel : IDisposable
         return true;
     }
 
-    private static bool OpenImage(string id)
+    private bool OpenImage(string id)
     {
         if (ServedImages.Resolve(id) is not { } path)
             return false;
 
-        Application.Instance.Open(AsLink(path));
-        return true;
+        return OpenLink(path);
     }
 
     private bool SaveImage(string id)
@@ -524,25 +523,25 @@ internal partial class AIPanelViewModel : IDisposable
         SendHistory();
     }
 
-    private static bool OpenUrl(string url)
+    private bool OpenLink(string link)
     {
-        Application.Instance.Open(AsLink(url));
-        return true;
-    }
+        if (PanelLinks.Parse(link) is not { } uri)
+        {
+            Bridge.Post(new NoticeEvent("error", string.Format(LOC.STR("Could not open \"{0}\". Only web, email and file links can be opened."), link)));
+            return false;
+        }
 
-    // A bare local path is not a URL and only the Windows shell will take one, so both platforms are handed a file URI.
-    private static string AsLink(string url)
-    {
-        if (!Path.IsPathRooted(url))
-            return url;
-
+        // Eto on Mac reports an address NSURL rejects as a bare Exception, so nothing narrower catches it.
         try
         {
-            return new Uri(url).AbsoluteUri;
+            Application.Instance.Open(uri.AbsoluteUri);
+            return true;
         }
-        catch (UriFormatException)
+        catch (Exception ex)
         {
-            return url;
+            HostUtils.ExceptionReport("rhino-ai: opening a panel link", ex);
+            Bridge.Post(new NoticeEvent("error", string.Format(LOC.STR("Could not open \"{0}\"."), link)));
+            return false;
         }
     }
 
