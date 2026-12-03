@@ -65,6 +65,7 @@
     <Compile Include="../../rhino/plugin/Tools/AskUserValidation.ai.cs" LinkBase="PluginSources" />
     <Compile Include="../../rhino/plugin/Tools/AskUserQuestion.ai.cs" LinkBase="PluginSources" />
     <Compile Include="../../rhino/plugin/Tools/Coercions.cs" LinkBase="PluginSources" />
+    <Compile Include="../../rhino/sdk/NetFrameworkPolyfills.ai.cs" LinkBase="PluginSources" />
   </ItemGroup>
 
 </Project>
