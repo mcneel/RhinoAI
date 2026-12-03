@@ -149,7 +149,7 @@ internal sealed class CodexHarnessLegacy(PlugIns.PlugInToken token) : Harness(to
         }
 
         // Effort
-        if (!string.IsNullOrEmpty(agent.Config.ModelEffort))
+        if (agent.Definition?.ExplicitEffort is not null)
         {
             // TODO : Put into the toml?
         }

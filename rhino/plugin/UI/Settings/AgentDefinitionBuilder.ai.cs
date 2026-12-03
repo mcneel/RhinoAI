@@ -56,6 +56,9 @@ internal static class AgentDefinitionBuilder
             ? current
             : null;
 
+        definition.AvailableEfforts = draft.Efforts;
+        definition.CurrentEffort = draft.Effort;
+
         if (previous is not null)
         {
             definition.Permissions.DefaultPermission = previous.Permissions.DefaultPermission;

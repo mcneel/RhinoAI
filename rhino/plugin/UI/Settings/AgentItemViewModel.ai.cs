@@ -14,6 +14,7 @@ internal sealed class AgentItemViewModel : SimpleViewModel
     private bool enabled;
     private string prompt;
     private ModelItemViewModel? defaultModel;
+    private string effort;
     private bool isDefault;
     private IReadOnlyList<string> problems = [];
     private ModelsNote? modelsNote;
@@ -31,6 +32,8 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         prompt = settings.Prompt;
         Models = new ObservableCollection<ModelItemViewModel>(settings.Models.Select(model => Watch(new ModelItemViewModel(model.Id, model.Name, model.MaxOutputTokens))));
         defaultModel = settings.DefaultModelId is string wanted ? Models.FirstOrDefault(model => AgentNames.IsSame(model.Id, wanted)) : null;
+        Efforts = settings.Efforts;
+        effort = Efforts.FirstOrDefault(known => string.Equals(known, settings.Effort, StringComparison.OrdinalIgnoreCase)) ?? AgentDefinition.DefaultEffort;
         Connection = settings.Connection switch
         {
             CliConnection cli => new CliConnectionViewModel(context.Os, cli.WindowsPaths, cli.MacPaths),
@@ -150,6 +153,20 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         }
     }
 
+    public IReadOnlyList<string> Efforts { get; }
+
+    public bool HasEfforts => Efforts.Count > 1;
+
+    public string Effort
+    {
+        get => effort;
+        set
+        {
+            if (SetProperty(ref effort, value))
+                Edited?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     public string NoModelsHelp => Connection switch
     {
         CliConnectionViewModel => LOC.STR("Add the models this app can use."),
@@ -263,6 +280,8 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         enabled,
         EffectiveModel?.Id.Trim(),
         Models.Select(model => new ModelEntry(model.Id, model.Name, model.MaxOutputTokens)).ToList(),
+        Efforts,
+        effort,
         prompt,
         Connection.ToDraft(),
         Platforms);
@@ -274,6 +293,8 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         enabled,
         EffectiveModel?.Id.Trim(),
         Models.Select(model => new ModelEntry(model.Id, model.Name, model.MaxOutputTokens)).ToList(),
+        Efforts,
+        effort,
         prompt,
         Connection.ToSettings(),
         false,

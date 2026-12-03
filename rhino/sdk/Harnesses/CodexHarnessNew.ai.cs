@@ -240,8 +240,7 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
 
             JsonObject parameters = new() { ["threadId"] = threadId, ["input"] = input };
 
-            string effort = Agent.Config.ModelEffort;
-            if (!string.IsNullOrEmpty(effort) && !string.Equals(effort, "default", StringComparison.OrdinalIgnoreCase))
+            if (Agent.Definition?.ExplicitEffort is string effort)
                 parameters["effort"] = effort;
 
             return parameters;

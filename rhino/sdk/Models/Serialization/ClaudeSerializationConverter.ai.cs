@@ -55,6 +55,9 @@ internal sealed class ClaudeSerializationConverter(string vendor = "Anthropic") 
             ["stream"] = settings.IsStreaming,
         };
 
+        if (settings.Effort is string effort)
+            body["output_config"] = new JsonObject { ["effort"] = effort };
+
         if (system.Length > 0)
             body["system"] = system.ToString();
 

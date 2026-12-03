@@ -16,6 +16,8 @@ internal sealed class AgentDetailView : Panel
     private const int FocusRingRoom = 4;
     private const string SavedKeyMask = "000000000000";
     private const int DropDownWidth = 160;
+    private const int EffortWidth = 110;
+    private const int PickerGap = 6;
     private const int OutputLimitWidth = 80;
     private const int PromptHeight = 110;
     private const float NameGrowth = 3f;
@@ -115,9 +117,31 @@ internal sealed class AgentDetailView : Panel
                 Fill();
         };
 
-        SectionBox box = new(LOC.STR("Models"), null, Centred(choices), ModelsEditor());
+        Control pickers = Agent.HasEfforts
+            ? new StackLayout { Orientation = Orientation.Horizontal, Spacing = PickerGap, Items = { choices, EffortChoices() } }
+            : choices;
+
+        SectionBox box = new(LOC.STR("Models"), null, Centred(pickers), ModelsEditor());
         box.IsExpandedBinding.Bind(Page, (AgentsPageViewModel m) => m.IsModelExpanded);
         return box;
+    }
+
+    private DropDown EffortChoices()
+    {
+        DropDown efforts = new()
+        {
+            Width = EffortWidth,
+            ToolTip = LOC.STR("How much effort the model puts into each reply. Default leaves it to the model."),
+            DataStore = Agent.Efforts,
+            ItemTextBinding = Binding.Delegate((string effort) => EffortLabels.Localize(effort)),
+        };
+        efforts.SelectedValue = Agent.Effort;
+        efforts.SelectedValueChanged += (_, _) =>
+        {
+            if (efforts.SelectedValue is string chosen)
+                Agent.Effort = chosen;
+        };
+        return efforts;
     }
 
     private Control ModelsEditor()

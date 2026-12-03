@@ -103,6 +103,9 @@ internal sealed class ChatCompletionsSerializationConverter(string vendor) : ITu
         body["max_tokens"] = settings.MaxOutputTokens;
         body["messages"] = messages;
 
+        if (settings.Effort is string effort)
+            body["reasoning_effort"] = effort;
+
         if (settings.IsStreaming)
         {
             body["stream"] = true;

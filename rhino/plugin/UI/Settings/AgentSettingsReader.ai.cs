@@ -62,6 +62,8 @@ internal static class AgentSettingsReader
         Enabled: definition.Enabled,
         DefaultModelId: string.IsNullOrWhiteSpace(definition.DefaultModelId) ? null : definition.DefaultModelId,
         Models: definition.AvailableModels.Select(m => new ModelEntry(m.ModelId, m.DisplayName, OutputTokenLimit.Format(m.MaxOutputTokens))).ToList(),
+        Efforts: definition.AvailableEfforts,
+        Effort: definition.CurrentEffort,
         Prompt: definition.DefaultPrompt,
         Connection: connection,
         Builtin: isBuiltin,

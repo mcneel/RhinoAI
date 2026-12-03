@@ -29,6 +29,8 @@ internal sealed record AgentSettings(
     bool Enabled,
     string? DefaultModelId,
     IReadOnlyList<ModelEntry> Models,
+    IReadOnlyList<string> Efforts,
+    string Effort,
     string Prompt,
     AgentConnection Connection,
     bool Builtin,

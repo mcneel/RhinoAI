@@ -389,11 +389,6 @@ public sealed record AgentConfig
     public Guid SessionId { get; set; } = Guid.Empty;
 
     /// <summary>
-    /// Effort the Model 
-    /// </summary>
-    public string ModelEffort { get; set; } = string.Empty;
-
-    /// <summary>
     /// Pushes Config from one agent to another
     /// </summary>
     public static void Push(AgentConfig from, AgentConfig to)

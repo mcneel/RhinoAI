@@ -32,12 +32,16 @@ internal sealed class ChatGptSerializationConverter(string vendor = "OpenAI") : 
                 input.Add(item);
         }
 
+        JsonObject reasoning = new() { ["summary"] = "auto" };
+        if (settings.Effort is string effort)
+            reasoning["effort"] = effort;
+
         JsonObject body = new()
         {
             ["model"] = settings.Model,
             ["max_output_tokens"] = settings.MaxOutputTokens,
             ["input"] = input,
-            ["reasoning"] = new JsonObject { ["summary"] = "auto" },
+            ["reasoning"] = reasoning,
             // The transcript lives here, not on OpenAI's servers, so reasoning has to come back encrypted to be replayable.
             ["store"] = false,
             ["include"] = new JsonArray("reasoning.encrypted_content"),

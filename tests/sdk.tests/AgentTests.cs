@@ -297,10 +297,20 @@ public class AgentTests
         Agent? agent = Agent.GetDeepSeekAgent(Token);
         Assert.That(agent, Is.Not.Null);
 
-        agent.Config.ModelEffort = "max";
+        AgentDefinition? definition = agent.Definition as AgentDefinition;
+        Assert.That(definition, Is.Not.Null);
 
-        IAgentResult result = await agent.SendAsync("What effort level are you using?", token);
-        // TODO : Assert a message contains "max" and not "low" etc.
+        string previous = definition.CurrentEffort;
+        definition.CurrentEffort = "max";
+        try
+        {
+            IAgentResult result = await agent.SendAsync("What effort level are you using?", token);
+            // TODO : Assert a message contains "max" and not "low" etc.
+        }
+        finally
+        {
+            definition.CurrentEffort = previous;
+        }
     }
 
     private static Process GetClaudeProcess()

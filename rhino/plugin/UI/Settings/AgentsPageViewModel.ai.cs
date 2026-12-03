@@ -114,7 +114,7 @@ internal sealed class AgentsPageViewModel : SimpleViewModel
             AgentKind.Cli => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Command-line agents come from templates."),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
-        Insert(new AgentSettings(NewId(), name, CustomVendor, true, null, [], string.Empty, connection, false, [HostOs.Windows, HostOs.Mac]), null);
+        Insert(new AgentSettings(NewId(), name, CustomVendor, true, null, [], [], AgentDefinition.DefaultEffort, string.Empty, connection, false, [HostOs.Windows, HostOs.Mac]), null);
     }
 
     public void Duplicate(AgentItemViewModel agent)

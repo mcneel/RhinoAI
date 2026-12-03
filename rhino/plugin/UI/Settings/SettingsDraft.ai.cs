@@ -21,6 +21,8 @@ internal sealed record AgentDraft(
     bool Enabled,
     string? DefaultModelId,
     IReadOnlyList<ModelEntry> Models,
+    IReadOnlyList<string> Efforts,
+    string Effort,
     string Prompt,
     ConnectionDraft Connection,
     IReadOnlyList<HostOs> Platforms);

@@ -68,6 +68,7 @@ public sealed class Agents
             if (saved is not AgentDefinition { Deleted: false } kept) continue;
 
             kept.AddMissingModels(definition.AllModels);
+            kept.AvailableEfforts = definition.AvailableEfforts;
 
             if (kept is CliAgentDefinition cli && definition is CliAgentDefinition shippedCli)
             {

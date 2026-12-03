@@ -20,6 +20,8 @@ internal abstract class ApiModel(string name, string vendor, Uri host, Protocol 
 
     public string Vendor { get; } = vendor;
 
+    public string? Effort { get; set; } = null;
+
     public int MaxOutputTokens { get; set; } = 8192;
 
     private Uri Host { get; } = host;
@@ -45,7 +47,7 @@ internal abstract class ApiModel(string name, string vendor, Uri host, Protocol 
 
     public virtual async IAsyncEnumerable<ITurn> StreamAsync(Harness harness, IEnumerable<ITurn> turns, [EnumeratorCancellation] CancellationToken token)
     {
-        RequestSettings settings = new(Name, MaxOutputTokens, IsStreaming: true);
+        RequestSettings settings = new(Name, MaxOutputTokens, IsStreaming: true, Effort);
         JsonObject body = Converter.ToRequest(settings, harness, turns);
 
         using HttpRequestMessage request = GetRequest(settings, body);

@@ -49,6 +49,12 @@ public interface IAgentDefinition
 
     public IReadOnlyCollection<ModelDefinition> AvailableModels { get; }
 
+    public IReadOnlyList<string> AvailableEfforts { get; }
+
+    public string CurrentEffort { get; }
+
+    internal string? ExplicitEffort { get; }
+
     internal IEnumerable<Agent> RegisteredAgents { get; }
 
     internal void RegisterAgent(Agent agent);
@@ -95,6 +101,28 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
     public IReadOnlyCollection<ModelDefinition> AvailableModels => PrivateAvailableModels.Where(model => !model.Deleted).ToList();
 
     internal IReadOnlyCollection<ModelDefinition> AllModels => PrivateAvailableModels;
+
+    public const string DefaultEffort = "default";
+
+    [JsonInclude]
+    public IReadOnlyList<string> AvailableEfforts { get; internal set; } = [];
+
+    private string PrivateCurrentEffort { get; set; } = DefaultEffort;
+
+    public string CurrentEffort
+    {
+        get => PrivateCurrentEffort;
+        set
+        {
+            PrivateCurrentEffort = value;
+            CachedModel = null;
+        }
+    }
+
+    public string? ExplicitEffort =>
+        string.IsNullOrEmpty(CurrentEffort) || string.Equals(CurrentEffort, DefaultEffort, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : CurrentEffort;
 
     public bool Add(ModelDefinition definition) => PrivateAvailableModels.Add(definition);
 
@@ -241,6 +269,8 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
             WinSearchPaths = this.WinSearchPaths,
             MacSearchPaths = this.MacSearchPaths,
             Platforms = this.Platforms,
+            AvailableEfforts = this.AvailableEfforts,
+            CurrentEffort = this.CurrentEffort,
         };
 
         return definition.GetAgent(token);
@@ -320,6 +350,8 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
             ApiKeyEnvVar = this.ApiKeyEnvVar,
             PrivateApiKey = this.PrivateApiKey,
             Platforms = this.Platforms,
+            AvailableEfforts = this.AvailableEfforts,
+            CurrentEffort = this.CurrentEffort,
             CurrentModelId = modelName
         };
 
@@ -351,12 +383,15 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
 
         if (model is ApiModel apiModel)
         {
-            // Ensure the API Key is injected
+            // Ensure various properties are injected
+            
             if (ApiKey is not null)
                 apiModel.ApiKey = ApiKey;
 
             if (def.MaxOutputTokens is int maxOutputTokens)
                 apiModel.MaxOutputTokens = maxOutputTokens;
+
+            apiModel.Effort = ExplicitEffort;
         }
 
         return model;

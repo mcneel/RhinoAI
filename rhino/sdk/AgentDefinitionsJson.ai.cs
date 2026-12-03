@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Text.Json;
 
@@ -65,6 +66,7 @@ internal static class AgentDefinitionsJson
         definition.Enabled = dto.Enabled;
         definition.DefaultPrompt = dto.DefaultPrompt ?? "";
         definition.SvgIcon = dto.SvgIcon ?? "";
+        definition.AvailableEfforts = [.. (dto.Efforts ?? []).Where(effort => !string.IsNullOrWhiteSpace(effort))];
         string? firstModelId = null;
         foreach (ModelDto model in dto.Models ?? [])
         {
@@ -156,6 +158,7 @@ internal static class AgentDefinitionsJson
         string? Protocol,
         string? EnvVar,
         string? ModelsRoute,
+        List<string>? Efforts,
         List<ModelDto>? Models);
 
     private sealed record SearchPathsDto(List<SearchPathDto>? Win, List<SearchPathDto>? Mac);

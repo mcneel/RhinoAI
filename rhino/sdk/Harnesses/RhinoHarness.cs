@@ -58,7 +58,6 @@ public sealed class RhinoHarness : Harness, IDisposable
             yield return new MessageTurn("Desktop models cannot be used with custom harnesses", RoleType.System);
             yield break;
         }
-        ;
 
         List<ITurn> turns = [.. start];
 
@@ -123,15 +122,14 @@ public sealed class RhinoHarness : Harness, IDisposable
         return turns;
     }
 
-    private static int? AddTokens(int? total, int? count) => (total ?? 0) + (count ?? 0);
-
     private async Task AddMcps(List<ITurn> turns, CancellationToken token)
     {
         List<string> toolNameList = [];
         foreach (Mcp mcp in Mcps.Values)
         {
             if (!mcp.Enabled) continue;
-            await mcp.InitAsync(token);
+            if (!await mcp.InitAsync(token)) continue;
+
             foreach (ITool tool in mcp.Tools.Values)
             {
                 toolNameList.Add($"{mcp.Name}__{tool.Name}");

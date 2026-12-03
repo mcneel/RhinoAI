@@ -173,8 +173,7 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         // process.StartInfo.AddArgument("opus");
 
         // --effort <level> Effort level for the current session (low, medium, high, xhigh, max)
-        string effort = agent.Config.ModelEffort;
-        if (!string.IsNullOrEmpty(effort) && !string.Equals(effort, "default", StringComparison.OrdinalIgnoreCase))
+        if (agent.Definition?.ExplicitEffort is string effort)
         {
             process.StartInfo.AddArgument("--effort");
             process.StartInfo.AddArgument(effort);

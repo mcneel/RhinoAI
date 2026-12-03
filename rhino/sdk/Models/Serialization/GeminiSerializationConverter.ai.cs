@@ -14,6 +14,9 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
 
     public JsonObject ToRequest(RequestSettings settings, Harness harness, IEnumerable<ITurn> turns)
     {
+        if (settings.Effort is string effort)
+            throw new NotSupportedException($"{Vendor}'s generateContent protocol takes no effort, but '{effort}' was requested.");
+
         StringBuilder system = new();
         JsonArray contents = [];
         JsonArray? parts = null;
