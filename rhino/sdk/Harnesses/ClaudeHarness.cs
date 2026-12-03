@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Threading.Tasks;
 using System.Text.Json.Nodes;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Runtime.CompilerServices;
 
 using Rhino.AI.Models;
@@ -247,8 +248,11 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         }
     }
 
+    private static Regex NonWireCharacter { get; } = new("[^A-Za-z0-9_-]");
+
+    // Claude swaps every character outside [A-Za-z0-9_-] for '_', one for one, e.g. "claude.ai Google Drive" is mcp__claude_ai_Google_Drive__.
     internal static string WirePrefix(string mcpName)
-        => $"mcp__{mcpName.Replace(' ', '_')}__";
+        => $"mcp__{NonWireCharacter.Replace(mcpName, "_")}__";
 
     private static string UserLine(MessageTurn message) => new JsonObject
     {

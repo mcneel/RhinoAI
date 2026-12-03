@@ -14,6 +14,8 @@ namespace Rhino.AI;
 internal sealed class ClaudeControlChannel(Harness harness, Agent agent, StreamWriter input, CancellationToken token)
 {
 
+    private const string BuiltInSource = "Claude Code";
+
     private SemaphoreSlim WriteGate { get; } = new(1, 1);
 
     private bool IsClosed { get; set; }
@@ -89,24 +91,33 @@ internal sealed class ClaudeControlChannel(Harness harness, Agent agent, StreamW
 
     private static JsonObject Deny(string message) => new() { ["behavior"] = "deny", ["message"] = message };
 
-    private async Task<bool> IsAllowedAsync(ClaudePermissionAsk ask)
+    private Task<bool> IsAllowedAsync(ClaudePermissionAsk ask)
     {
-        if (ask.ServerName is null || ask.ToolName is null) return false;
-        if (!harness.Mcps.TryGetValue(ask.ServerName, out Mcp? mcp) || mcp is null) return false;
+        if (ask.ToolName is null) return Task.FromResult(false);
+        if (ask.ServerName is null) return IsAllowedAsync(BuiltInSource, ask.ToolName, null, ask.Input, isRhinos: false);
 
-        string prefix = ClaudeHarness.WirePrefix(mcp.Name);
-        if (!ask.ToolName.StartsWith(prefix, StringComparison.Ordinal)) return false;
+        Mcp? mcp = harness.Mcps.GetValueOrDefault(ask.ServerName);
+        string mcpName = mcp?.Name ?? ask.ServerName;
+
+        string prefix = ClaudeHarness.WirePrefix(mcpName);
+        if (!ask.ToolName.StartsWith(prefix, StringComparison.Ordinal)) return Task.FromResult(false);
         string toolName = ask.ToolName[prefix.Length..];
 
-        ITool? tool = mcp.Tools.GetValueOrDefault(toolName);
-        IReadOnlyList<IToolArg> args = ToolArgs.FromJson(tool, ask.Input);
-        Permissability permission = PermissionSet.ResolvePermissionChain(agent.Definition, mcp.Name, toolName, [.. args]);
+        return IsAllowedAsync(mcpName, toolName, mcp?.Tools.GetValueOrDefault(toolName), ask.Input, isRhinos: mcp is not null);
+    }
+
+    private async Task<bool> IsAllowedAsync(string source, string toolName, ITool? tool, JsonNode? input, bool isRhinos)
+    {
+        IReadOnlyList<IToolArg> args = ToolArgs.FromJson(tool, input);
+        Permissability permission = PermissionSet.ResolvePermissionChain(agent.Definition, source, toolName, [.. args]);
 
         if (permission == Permissability.Deny) return false;
-        if (permission != Permissability.Ask || harness.AskUser is null) return true;
+        if (permission != Permissability.Ask) return true;
+        // With nobody to ask, Rhino's own MCPs keep their allow, but anything from the user's own setup is refused.
+        if (harness.AskUser is null) return isRhinos;
 
         string[] declaredOrSupplied = tool is null ? [.. args.Select(arg => arg.Name)] : Array.ConvertAll(tool.Args, arg => arg.Name);
-        PermissionRequest request = new(agent, mcp.Name, toolName, declaredOrSupplied, args);
+        PermissionRequest request = new(agent, source, toolName, declaredOrSupplied, args);
         harness.RaiseBeforeAskUserPermission(request);
         await harness.AskUser.Invoke(request, token).ConfigureAwait(false);
         return request.HasPermission;

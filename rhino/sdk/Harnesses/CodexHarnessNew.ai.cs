@@ -414,16 +414,20 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
         private async Task<bool> IsToolAllowedAsync(string? serverName, string? toolName, JsonNode? toolParams)
         {
             if (serverName is null || toolName is null) return false;
-            if (!Servers.TryGetValue(serverName, out Mcp? mcp)) return false;
 
-            List<IToolArg> args = [.. ToolArgs.FromJson(mcp.Tools.GetValueOrDefault(toolName), toolParams)];
-            Permissability permission = PermissionSet.ResolvePermissionChain(Agent.Definition, mcp.Name, toolName, args);
+            Mcp? mcp = Servers.GetValueOrDefault(serverName);
+            string mcpName = mcp?.Name ?? serverName;
+
+            List<IToolArg> args = [.. ToolArgs.FromJson(mcp?.Tools.GetValueOrDefault(toolName), toolParams)];
+            Permissability permission = PermissionSet.ResolvePermissionChain(Agent.Definition, mcpName, toolName, args);
 
             if (permission == Permissability.Deny) return false;
-            if (permission != Permissability.Ask || Owner.AskUser is null) return true;
+            if (permission != Permissability.Ask) return true;
+            // With nobody to ask, Rhino's own MCPs keep their allow, but a server from the user's own settings is refused.
+            if (Owner.AskUser is null) return mcp is not null;
 
             ToolParameter[] declared = await DeclaredParametersAsync(serverName, toolName).ConfigureAwait(false) ?? [];
-            PermissionRequest request = new(Agent, mcp.Name, toolName, Array.ConvertAll(declared, arg => arg.Name), ToolArgs.FromJson(declared, toolParams));
+            PermissionRequest request = new(Agent, mcpName, toolName, Array.ConvertAll(declared, arg => arg.Name), ToolArgs.FromJson(declared, toolParams));
             Owner.RaiseBeforeAskUserPermission(request);
             await Owner.AskUser.Invoke(request, RunToken).ConfigureAwait(false);
             return request.HasPermission;
