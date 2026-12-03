@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Threading;
-using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 
@@ -24,20 +23,17 @@ internal static class ClaudeUsage
 
     public static async Task<IReadOnlyList<RateLimitTurn>> ReadAsync(Harness harness, string exePath, string workingDirectory, CancellationToken token)
     {
-        using Process claude = ClaudeHarness.NewProcess(exePath, workingDirectory);
-        foreach (string argument in Arguments)
-            claude.StartInfo.AddArgument(argument);
+        using ChildProcess claude = new(exePath, Arguments, workingDirectory);
 
-        if (!SignInProcess.TryStart(claude)) return [];
+        if (!claude.TryStart()) return [];
         claude.StandardInput.Close();
 
         Task<string> output = claude.StandardOutput.ReadToEndAsync();
-        _ = claude.StandardError.ReadToEndAsync();
 
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(Limit);
 
-        if (!await SignInProcess.ExitedAsync(claude, deadline.Token).ConfigureAwait(false)) return [];
+        if (!await claude.TryWaitForExitAsync(deadline.Token).ConfigureAwait(false)) return [];
 
         return await SignInProcess.ReadBeforeDeadlineAsync(output, deadline.Token).ConfigureAwait(false) is string stdout
             ? Read(harness, stdout)

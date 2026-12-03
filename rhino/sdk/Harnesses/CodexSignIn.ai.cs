@@ -29,14 +29,12 @@ internal sealed class CodexSignIn(string exePath, string workingDirectory, strin
 
     public async Task<CliAuthState> StatusAsync(CancellationToken token, TimeSpan? limit = null)
     {
-        using Process codex = CodexHarness.NewAppServer(ExePath, WorkingDirectory, CodexHome);
-        if (!SignInProcess.TryStart(codex)) return CliAuthState.Unknown;
-
-        Task<string> errors = codex.StandardError.ReadToEndAsync();
+        using ChildProcess codex = CodexHarness.NewAppServer(ExePath, WorkingDirectory, CodexHome);
+        if (!codex.TryStart()) return CliAuthState.Unknown;
 
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(limit ?? StatusLimit);
-        using CancellationTokenRegistration stop = deadline.Token.Register(() => SignInProcess.Kill(codex));
+        using CancellationTokenRegistration stop = deadline.Token.Register(codex.Kill);
 
         try
         {
@@ -51,21 +49,19 @@ internal sealed class CodexSignIn(string exePath, string workingDirectory, strin
         }
         finally
         {
-            SignInProcess.Kill(codex);
+            codex.Kill();
         }
     }
 
     public async Task<CliSignInResult> SignInAsync(CancellationToken token, TimeSpan? limit = null)
     {
-        using Process codex = CodexHarness.NewAppServer(ExePath, WorkingDirectory, CodexHome);
-        if (!SignInProcess.TryStart(codex)) return new CliSignInResult.CouldNotStart();
-
-        Task<string> errors = codex.StandardError.ReadToEndAsync();
+        using ChildProcess codex = CodexHarness.NewAppServer(ExePath, WorkingDirectory, CodexHome);
+        if (!codex.TryStart()) return new CliSignInResult.CouldNotStart();
 
         TimeSpan signInLimit = limit ?? SignInLimit;
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(signInLimit);
-        using CancellationTokenRegistration stop = deadline.Token.Register(() => SignInProcess.Kill(codex));
+        using CancellationTokenRegistration stop = deadline.Token.Register(codex.Kill);
 
         CliSignInResult? result;
         try
@@ -78,7 +74,7 @@ internal sealed class CodexSignIn(string exePath, string workingDirectory, strin
         }
         finally
         {
-            SignInProcess.Kill(codex);
+            codex.Kill();
         }
 
         if (result is not null) return result;
@@ -91,8 +87,8 @@ internal sealed class CodexSignIn(string exePath, string workingDirectory, strin
         }
 
         using CancellationTokenSource grace = new(TimeSpan.FromSeconds(2));
-        string? stderr = await SignInProcess.ReadBeforeDeadlineAsync(errors, grace.Token).ConfigureAwait(false);
-        return new CliSignInResult.Failed(stderr is null ? null : SignInProcess.ReadReason(stderr, prefix: null));
+        await codex.TryWaitForExitAsync(grace.Token).ConfigureAwait(false);
+        return new CliSignInResult.Failed(codex.ErrorTail is string stderr ? SignInProcess.ReadReason(stderr, prefix: null) : null);
     }
 
     internal static CliAuthState ReadAccount(JsonNode? result)
@@ -106,7 +102,7 @@ internal sealed class CodexSignIn(string exePath, string workingDirectory, strin
         return CliAuthState.Unknown;
     }
 
-    private async Task<CliSignInResult?> SignInOverRpcAsync(Process codex)
+    private async Task<CliSignInResult?> SignInOverRpcAsync(ChildProcess codex)
     {
         if (!await CodexRpc.InitializeAsync(codex).ConfigureAwait(false)) return null;
 

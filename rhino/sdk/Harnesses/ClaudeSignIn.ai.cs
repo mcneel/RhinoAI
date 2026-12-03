@@ -1,6 +1,5 @@
 using System;
 using System.Threading;
-using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Text.Json.Nodes;
@@ -23,21 +22,17 @@ internal sealed class ClaudeSignIn(string exePath, string workingDirectory) : IC
 
     public async Task<CliAuthState> StatusAsync(CancellationToken token, TimeSpan? limit = null)
     {
-        using Process claude = ClaudeHarness.NewProcess(ExePath, WorkingDirectory);
-        claude.StartInfo.AddArgument("auth");
-        claude.StartInfo.AddArgument("status");
-        claude.StartInfo.AddArgument("--json");
+        using ChildProcess claude = new(ExePath, ["auth", "status", "--json"], WorkingDirectory);
 
-        if (!SignInProcess.TryStart(claude)) return CliAuthState.Unknown;
+        if (!claude.TryStart()) return CliAuthState.Unknown;
         claude.StandardInput.Close();
 
         Task<string> output = claude.StandardOutput.ReadToEndAsync();
-        Task<string> errors = claude.StandardError.ReadToEndAsync();
 
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(limit ?? StatusLimit);
 
-        if (!await SignInProcess.ExitedAsync(claude, deadline.Token).ConfigureAwait(false)) return CliAuthState.Unknown;
+        if (!await claude.TryWaitForExitAsync(deadline.Token).ConfigureAwait(false)) return CliAuthState.Unknown;
 
         return await SignInProcess.ReadBeforeDeadlineAsync(output, deadline.Token).ConfigureAwait(false) is string json
             ? ReadStatus(json)
@@ -46,24 +41,20 @@ internal sealed class ClaudeSignIn(string exePath, string workingDirectory) : IC
 
     public async Task<CliSignInResult> SignInAsync(CancellationToken token, TimeSpan? limit = null)
     {
-        using Process claude = ClaudeHarness.NewProcess(ExePath, WorkingDirectory);
-        claude.StartInfo.AddArgument("auth");
-        claude.StartInfo.AddArgument("login");
-        claude.StartInfo.AddArgument("--claudeai");
+        using ChildProcess claude = new(ExePath, ["auth", "login", "--claudeai"], WorkingDirectory);
 
-        if (!SignInProcess.TryStart(claude)) return new CliSignInResult.CouldNotStart();
+        if (!claude.TryStart()) return new CliSignInResult.CouldNotStart();
 
         // Piped EOF leaves the CLI waiting for the browser it opened, where an open pipe would also leave "Paste code here" waiting for a code nobody can type.
         claude.StandardInput.Close();
 
         Task<string> output = claude.StandardOutput.ReadToEndAsync();
-        Task<string> errors = claude.StandardError.ReadToEndAsync();
 
         TimeSpan signInLimit = limit ?? SignInLimit;
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(signInLimit);
 
-        if (!await SignInProcess.ExitedAsync(claude, deadline.Token).ConfigureAwait(false))
+        if (!await claude.TryWaitForExitAsync(deadline.Token).ConfigureAwait(false))
         {
             return token.IsCancellationRequested
                 ? new CliSignInResult.Cancelled()
@@ -72,8 +63,7 @@ internal sealed class ClaudeSignIn(string exePath, string workingDirectory) : IC
 
         if (claude.ExitCode == 0) return new CliSignInResult.SignedIn();
 
-        string? stderr = await SignInProcess.ReadBeforeDeadlineAsync(errors, deadline.Token).ConfigureAwait(false);
-        return new CliSignInResult.Failed(stderr is null ? null : ReadFailure(stderr));
+        return new CliSignInResult.Failed(claude.ErrorTail is string stderr ? ReadFailure(stderr) : null);
     }
 
     internal static CliAuthState ReadStatus(string stdout)

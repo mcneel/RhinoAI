@@ -1,49 +1,11 @@
 using System;
-using System.IO;
 using System.Threading;
-using System.Diagnostics;
-using System.ComponentModel;
 using System.Threading.Tasks;
 
 namespace Rhino.AI;
 
 internal static class SignInProcess
 {
-    public static bool TryStart(Process process)
-    {
-        try
-        {
-            return process.Start();
-        }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
-        {
-            return false;
-        }
-    }
-
-    public static async Task<bool> ExitedAsync(Process process, CancellationToken token)
-    {
-        try
-        {
-            await process.WaitForExitAsync(token).ConfigureAwait(false);
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            Kill(process);
-            return false;
-        }
-    }
-
-    public static void Kill(Process process)
-    {
-        try
-        {
-            process.Kill(entireProcessTree: true);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
-    }
-
     public static async Task<string?> ReadBeforeDeadlineAsync(Task<string> read, CancellationToken token)
     {
         Task first = await Task.WhenAny(read, Task.Delay(Timeout.Infinite, token)).ConfigureAwait(false);

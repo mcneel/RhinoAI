@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Text.Json.Nodes;
 using System.Collections.Generic;
@@ -17,14 +16,12 @@ internal static class CodexUsage
 
     public static async Task<IReadOnlyList<RateLimitTurn>> ReadAsync(string exePath, string workingDirectory, string? codexHome, CancellationToken token)
     {
-        using Process codex = CodexHarness.NewAppServer(exePath, workingDirectory, codexHome);
-        if (!SignInProcess.TryStart(codex)) return [];
-
-        _ = codex.StandardError.ReadToEndAsync();
+        using ChildProcess codex = CodexHarness.NewAppServer(exePath, workingDirectory, codexHome);
+        if (!codex.TryStart()) return [];
 
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(Limit);
-        using CancellationTokenRegistration stop = deadline.Token.Register(() => SignInProcess.Kill(codex));
+        using CancellationTokenRegistration stop = deadline.Token.Register(codex.Kill);
 
         try
         {
@@ -39,7 +36,7 @@ internal static class CodexUsage
         }
         finally
         {
-            SignInProcess.Kill(codex);
+            codex.Kill();
         }
     }
 

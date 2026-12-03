@@ -1,10 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
-using System.Diagnostics;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Text.Json.Nodes;
@@ -53,45 +51,24 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
         ["version"] = typeof(CodexHarness).Assembly.GetName().Version?.ToString() ?? "0.0.0",
     };
 
-    internal static Process NewAppServer(string exePath, string workingDirectory, string? codexHome)
+    internal static ChildProcess NewAppServer(string exePath, string workingDirectory, string? codexHome, Action<string>? reportErrorLine = null)
     {
-        Process process = new()
-        {
-            EnableRaisingEvents = true,
-            StartInfo = new()
-            {
-                FileName = exePath,
-                WorkingDirectory = workingDirectory,
-                UseShellExecute = false,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-            }
-        };
-
-        UTF8Encoding utf8 = new(encoderShouldEmitUTF8Identifier: false);
-#if !NET48
-        process.StartInfo.StandardInputEncoding = utf8;
-#endif
-        process.StartInfo.StandardOutputEncoding = utf8;
-        process.StartInfo.StandardErrorEncoding = utf8;
-
-        process.StartInfo.AddArgument("app-server");
+        List<string> arguments = ["app-server"];
+        Dictionary<string, string> environment = new();
 
         if (codexHome is not null)
         {
             Directory.CreateDirectory(codexHome);
-            process.StartInfo.Environment["CODEX_HOME"] = codexHome;
+            environment["CODEX_HOME"] = codexHome;
 
             foreach (string feature in DisabledFeatures)
             {
-                process.StartInfo.AddArgument("--disable");
-                process.StartInfo.AddArgument(feature);
+                arguments.Add("--disable");
+                arguments.Add(feature);
             }
         }
 
-        return process;
+        return new(exePath, arguments, workingDirectory, environment, reportErrorLine);
     }
 
     // Codex gives every resume failure the same code (-32600), so only the message says the thread is gone.
@@ -103,14 +80,13 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
     private sealed class Session : IDisposable
     {
 
-        private const int ErrorTailLines = 20;
         // Codex's default "auto" never asks about readOnlyHint tools, so Rhino's Ask and argument rules would not run for them.
         private const string AskRhinoEveryCall = "prompt";
 
         private CodexHarness Owner { get; }
         private Agent Agent { get; }
         private CodexDesktopModel Model { get; }
-        private Process Process { get; }
+        private ChildProcess Process { get; }
 
         private Channel<ITurn> Output { get; } = Channel.CreateUnbounded<ITurn>();
         public ChannelReader<ITurn> Turns => Output.Reader;
@@ -118,7 +94,6 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
         private ConcurrentDictionary<long, TaskCompletionSource<RpcReply>> Pending { get; } = new();
         private SemaphoreSlim WriteGate { get; } = new(1, 1);
         private TaskCompletionSource<ITurn> TurnEnded { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private ConcurrentQueue<string> ErrorTail { get; } = new();
         private Dictionary<string, Mcp> Servers { get; } = new(StringComparer.OrdinalIgnoreCase);
         private List<global::Rhino.AI.Mcps.MemoryMcpManager.McpLease> Leases { get; } = [];
         private CodexStreamParser Parser { get; }
@@ -137,9 +112,8 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
             Process = NewAppServer(
                 model.ExePath ?? throw new FileNotFoundException("Codex CLI not found."),
                 owner.Config.CurrentWorkingDirectory,
-                agent.UsesLocalSettings ? null : CodexDesktopModel.IsolatedCodexHome);
-
-            Process.ErrorDataReceived += (_, e) => RememberError(e.Data);
+                agent.UsesLocalSettings ? null : CodexDesktopModel.IsolatedCodexHome,
+                owner.RaiseStandardErrorReceived);
         }
 
         public async Task RunAsync(string prompt, IReadOnlyList<string> imagePaths, string instructions, CancellationToken token)
@@ -148,7 +122,6 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
             try
             {
                 Process.Start();
-                Process.BeginErrorReadLine();
                 _ = ReadLoopAsync();
 
                 await CallAsync("initialize", new JsonObject { ["clientInfo"] = ClientInfo() }, token).ConfigureAwait(false);
@@ -501,25 +474,11 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
 
         private void Write(ITurn turn) => Output.Writer.TryWrite(turn);
 
-        private void RememberError(string? line)
-        {
-            if (string.IsNullOrWhiteSpace(line)) return;
-            Owner.RaiseStandardErrorReceived(line!);
-            ErrorTail.Enqueue(line!);
-            while (ErrorTail.Count > ErrorTailLines && ErrorTail.TryDequeue(out _)) { }
-        }
-
         private string WithErrorTail(string message)
-            => ErrorTail.IsEmpty ? message : $"{message}\n{string.Join("\n", ErrorTail)}";
+            => Process.ErrorTail is string tail ? $"{message}\n{tail}" : message;
 
         public void Dispose()
         {
-            try
-            {
-                if (!Process.HasExited) Process.Kill(entireProcessTree: true);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or AggregateException or Win32Exception) { }
-
             Process.Dispose();
             WriteGate.Dispose();
 

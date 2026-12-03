@@ -1,9 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading;
-using System.Diagnostics;
 using System.Globalization;
 using System.Threading.Tasks;
 using System.Text.Json.Nodes;
@@ -28,7 +26,7 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         List<ITurn> turns = new(start);
 
         Guid sessionId = agent.Config.SessionId == Guid.Empty ? Guid.NewGuid() : agent.Config.SessionId;
-        using AIProcess process = CreateClaude(agent, exePath, sessionId, turns, token);
+        using ChildProcess process = CreateClaude(agent, exePath, sessionId, turns, token);
         if (TryStart(process) is ITurn failTurn)
         {
             yield return failTurn;
@@ -96,36 +94,7 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         return turns;
     }
 
-    internal static Process NewProcess(string exePath, string workingDirectory)
-    {
-        Process process = new()
-        {
-            EnableRaisingEvents = true,
-            StartInfo = new()
-            {
-                UseShellExecute = false,
-                RedirectStandardError = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-
-                FileName = exePath,
-                WorkingDirectory = workingDirectory,
-                CreateNoWindow = true,
-                // ArgumentList
-            }
-        };
-
-        UTF8Encoding utf8 = new(encoderShouldEmitUTF8Identifier: false);
-#if !NET48
-        process.StartInfo.StandardInputEncoding = utf8;
-#endif
-        process.StartInfo.StandardOutputEncoding = utf8;
-        process.StartInfo.StandardErrorEncoding = utf8;
-
-        return process;
-    }
-
-    private static ITurn? TryStart(AIProcess process)
+    private static ITurn? TryStart(ChildProcess process)
     {
         try
         {
@@ -138,29 +107,32 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         }
     }
 
-    private AIProcess CreateClaude(Agent agent, string exePath, Guid sessionId, IEnumerable<ITurn> start, CancellationToken token)
+    private ChildProcess CreateClaude(Agent agent, string exePath, Guid sessionId, IEnumerable<ITurn> start, CancellationToken token)
     {
-        Process process = NewProcess(exePath, Config.CurrentWorkingDirectory);
+        Dictionary<string, string> environment = new()
+        {
+            ["MCP_TIMEOUT"] = ((long)McpTimeouts.Startup.TotalMilliseconds).ToString(CultureInfo.InvariantCulture),
 
-        process.StartInfo.Environment["MCP_TIMEOUT"] = ((long)McpTimeouts.Startup.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
+            // Tool search hides Rhino's tool schemas until the model searches for them.
+            ["ENABLE_TOOL_SEARCH"] = "false",
+        };
 
-        // Tool search hides Rhino's tool schemas until the model searches for them.
-        process.StartInfo.Environment["ENABLE_TOOL_SEARCH"] = "false";
+        List<string> arguments = [];
 
-        process.StartInfo.AddArgument("-p");
+        arguments.Add("-p");
 
-        process.StartInfo.AddArgument(agent.Config.SessionId == Guid.Empty ? "--session-id" : "--resume");
-        process.StartInfo.AddArgument(sessionId.ToString());
+        arguments.Add(agent.Config.SessionId == Guid.Empty ? "--session-id" : "--resume");
+        arguments.Add(sessionId.ToString());
 
-        process.StartInfo.AddArgument("--permission-prompt-tool");
-        process.StartInfo.AddArgument("stdio");
+        arguments.Add("--permission-prompt-tool");
+        arguments.Add("stdio");
 
         // Model
         //   --model <model>                       Model for the current session. Provide an alias for the latest model (e.g. 'fable', 'opus', or 'sonnet') or a model's full name (e.g. 'claude-fable-5').
         if (!ModelDefinition.IsDefault(agent.Model?.Name) && !string.IsNullOrEmpty(agent.Model?.Name))
         {
-            process.StartInfo.AddArgument("--model");
-            process.StartInfo.AddArgument(agent.Model.Name);
+            arguments.Add("--model");
+            arguments.Add(agent.Model.Name);
         }
 
         // --fallback-model <model>              Enable automatic fallback to specified model(s) when the default model is overloaded or not available.
@@ -170,51 +142,51 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         // --effort <level> Effort level for the current session (low, medium, high, xhigh, max)
         if (agent.Definition?.ExplicitEffort is string effort)
         {
-            process.StartInfo.AddArgument("--effort");
-            process.StartInfo.AddArgument(effort);
+            arguments.Add("--effort");
+            arguments.Add(effort);
         }
 
-        process.StartInfo.AddArgument("--input-format");
-        process.StartInfo.AddArgument("stream-json");
+        arguments.Add("--input-format");
+        arguments.Add("stream-json");
 
         // Output as JSON
-        process.StartInfo.AddArgument("--output-format");
-        process.StartInfo.AddArgument("stream-json");
+        arguments.Add("--output-format");
+        arguments.Add("stream-json");
 
-        process.StartInfo.AddArgument("--verbose");
+        arguments.Add("--verbose");
 
         if (!agent.UsesLocalSettings)
         {
             // --allowedTools / --disallowedTools
-            process.StartInfo.AddArgument("--allowedTools");
-            process.StartInfo.AddArgument(string.Join(" ", AllowedTools(agent)));
+            arguments.Add("--allowedTools");
+            arguments.Add(string.Join(" ", AllowedTools(agent)));
 
-            process.StartInfo.AddArgument("--disallowedTools");
-            process.StartInfo.AddArgument(string.Join(" ", DisallowedTools(agent)));
+            arguments.Add("--disallowedTools");
+            arguments.Add(string.Join(" ", DisallowedTools(agent)));
 
             // --prompt-suggestions [value]          Enable prompt suggestions
-            process.StartInfo.AddArgument("--prompt-suggestions");
-            process.StartInfo.AddArgument("false");
+            arguments.Add("--prompt-suggestions");
+            arguments.Add("false");
 
-            process.StartInfo.AddArgument("--tools");
-            process.StartInfo.AddArgument("");
-            process.StartInfo.AddArgument("--setting-sources");
-            process.StartInfo.AddArgument("");
+            arguments.Add("--tools");
+            arguments.Add("");
+            arguments.Add("--setting-sources");
+            arguments.Add("");
 
             // --strict-mcp-config                   Only use MCP servers from --mcp-config, ignoring all other MCP configurations
-            process.StartInfo.AddArgument("--strict-mcp-config");
+            arguments.Add("--strict-mcp-config");
 
             // --mcp-config <configs...>             Load MCP servers from JSON files or strings (space-separated)
-            process.StartInfo.AddArgument("--mcp-config");
-            process.StartInfo.AddArgument(GetMcpJsons(agent));
+            arguments.Add("--mcp-config");
+            arguments.Add(GetMcpJsons(agent));
 
-            process.StartInfo.AddArgument("--append-system-prompt");
-            process.StartInfo.AddArgument(CliSystemPrompt(start));
+            arguments.Add("--append-system-prompt");
+            arguments.Add(CliSystemPrompt(start));
         }
 
-        process.StartInfo.AddArgument("--disable-slash-commands");
+        arguments.Add("--disable-slash-commands");
 
-        return new(process, RaiseStandardErrorReceived);
+        return new(exePath, arguments, Config.CurrentWorkingDirectory, environment, RaiseStandardErrorReceived);
     }
 
     // A leased in-memory MCP already runs Rhino's permission chain per call, so letting the CLI ask too would prompt twice.
@@ -271,7 +243,7 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         _ => throw new NotSupportedException($"The Claude harness cannot send {content.GetType().Name}."),
     };
 
-    private async IAsyncEnumerable<ITurn> StreamLoopAsync(AIProcess process, Agent agent, Guid launchedSessionId, ClaudeControlChannel channel, [EnumeratorCancellation] CancellationToken token)
+    private async IAsyncEnumerable<ITurn> StreamLoopAsync(ChildProcess process, Agent agent, Guid launchedSessionId, ClaudeControlChannel channel, [EnumeratorCancellation] CancellationToken token)
     {
         ClaudeStreamParser parser = new(this, launchedSessionId, reported => agent.Config.SessionId = reported, channel.Answer);
         try

@@ -1,13 +1,11 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Diagnostics;
 
 namespace Rhino.AI;
 
@@ -17,8 +15,7 @@ namespace Rhino.AI;
 public class StdioMcp(string name, string command, IEnumerable<string> args, IDictionary<string, string> env) : Mcp(name)
 {
 
-    private const int RememberedErrorLines = 20;
-    private const int GracefulExitMilliseconds = 2000;
+    private static TimeSpan GracefulExit { get; } = TimeSpan.FromSeconds(2);
 
     public StdioMcp(string name, string command) : this(name, command, [], new Dictionary<string, string>())
     {
@@ -30,39 +27,19 @@ public class StdioMcp(string name, string command, IEnumerable<string> args, IDi
 
     public IReadOnlyDictionary<string, string> Env { get; } = new Dictionary<string, string>(env);
 
-    private Process? Process { get; set; }
+    private ChildProcess? Process { get; set; }
     private bool Disposed { get; set; }
     private int LastId { get; set; }
 
     private StreamReader? Output => Process?.StandardOutput;
-    private StreamReader? Error => Process?.StandardError;
     private StreamWriter? Input => Process?.StandardInput;
-
-    private Queue<string> RecentErrors { get; } = new(RememberedErrorLines);
-    private Task ErrorDrain { get; set; } = Task.CompletedTask;
 
     private bool Initialized { get; set; } = false;
     public override async Task<bool> InitAsync(CancellationToken token)
     {
         if (Initialized) return true;
-        Process = new()
-        {
-            StartInfo = new(Command)
-            {
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-            },
-        };
-        foreach (string arg in Args)
-            Process.StartInfo.AddArgument(arg);
-        foreach (KeyValuePair<string, string> variable in Env)
-            Process.StartInfo.Environment[variable.Key] = variable.Value;
-
-        if (!Process.Start()) return false;
-
-        ErrorDrain = DrainErrorAsync();
+        Process = new(Command, Args, environment: Env);
+        Process.Start();
 
         foreach (McpClient.ListedTool tool in await McpClient.ConnectAsync(RequestAsync, NotifyAsync, token).ConfigureAwait(false))
             PrivateTools[tool.Name] = new StdioTool(this, tool.Name, tool.Description, tool.ReadOnly, tool.Destructive, tool.Args, tool.InputSchema);
@@ -127,27 +104,8 @@ public class StdioMcp(string name, string command, IEnumerable<string> args, IDi
 
     public override bool RegisterTool(ITool tool) => false;
 
-    private async Task DrainErrorAsync()
-    {
-        if (Error is not StreamReader error)
-            return;
-
-        while (await error.ReadLineAsync().ConfigureAwait(false) is string line)
-        {
-            lock (RecentErrors)
-            {
-                RecentErrors.Enqueue(line);
-                if (RecentErrors.Count > RememberedErrorLines)
-                    RecentErrors.Dequeue();
-            }
-        }
-    }
-
     private string Stderr()
-    {
-        lock (RecentErrors)
-            return RecentErrors.Count == 0 ? "" : $" stderr: {string.Join(" | ", RecentErrors)}";
-    }
+        => Process?.ErrorTail is string tail ? $" stderr: {tail.Replace("\n", " | ")}" : "";
 
     ~StdioMcp()
     {
@@ -162,22 +120,10 @@ public class StdioMcp(string name, string command, IEnumerable<string> args, IDi
 
         Disposed = true;
 
-        if (Process is not Process process)
+        if (Process is not ChildProcess process)
             return;
 
-        try
-        {
-            if (!process.HasExited)
-            {
-                process.StandardInput.Close();
-                if (!process.WaitForExit(GracefulExitMilliseconds))
-                    process.Kill(true);
-            }
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or AggregateException or Win32Exception)
-        {
-        }
-
+        process.Stop(GracefulExit);
         process.Dispose();
         Process = null;
         PrivateTools.Clear();
