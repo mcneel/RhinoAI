@@ -7,7 +7,10 @@ import { t } from '../i18n/t.js';
 import type { StringKey } from '../i18n/strings.js';
 import type { Attachment, ContextItem } from '../protocol/events.js';
 import type { PanelContext } from './context.js';
+import { effortMenu } from './effortMenu.js';
 import { icon, type IconName } from './icons.js';
+import { mcpMenu } from './mcpMenu.js';
+import { usageMenu } from './usageMenu.js';
 
 interface Command {
   key: string;
@@ -21,7 +24,19 @@ const COMMANDS: readonly Command[] = [
   { key: 'new', label: '/new', hint: 'cmd.newHint', icon: 'plus', run: (c) => c.send({ type: 'conversation.new' }) },
   { key: 'history', label: '/history', hint: 'cmd.historyHint', icon: 'history', run: (c) => c.ui.openOverlay('history') },
   { key: 'agent', label: '/agent', hint: 'cmd.agentHint', icon: 'agent', run: (c) => c.ui.openOverlay('agents') },
+  { key: 'effort', label: '/effort', hint: 'cmd.effortHint', icon: 'sparkle', run: (c) => c.ui.openOverlay('effort') },
   { key: 'login', label: '/login', hint: 'cmd.loginHint', icon: 'agent', run: (c) => c.send({ type: 'agent.login' }) },
+  {
+    key: 'usage',
+    label: '/usage',
+    hint: 'cmd.usageHint',
+    icon: 'bolt',
+    run: (c) => {
+      c.store.usage.set(null);
+      c.send({ type: 'agent.usage' });
+      c.ui.overlay.set('usage');
+    },
+  },
   { key: 'stop', label: '/stop', hint: 'cmd.stopHint', icon: 'stop', run: (c) => c.send({ type: 'cancel' }) },
   { key: 'settings', label: '/settings', hint: 'cmd.settingsHint', icon: 'settings', run: (c) => c.send({ type: 'settings.open' }) },
 ];
@@ -38,6 +53,7 @@ const CONTEXT_ICON: Record<ContextItem['kind'], IconName> = {
 
 export function composer(ctx: PanelContext): Child {
   const { store, ui } = ctx;
+  const usesLocalSettings = computed(() => store.activeAgent()?.usesLocalSettings === true);
   const dropping = signal(false);
   const highlighted = signal(0);
 
@@ -67,7 +83,7 @@ export function composer(ctx: PanelContext): Child {
 
   const commandMatches = computed<readonly Command[]>(() => {
     const query = slashQuery();
-    if (query === null) return [];
+    if (query === null || ui.commandMenuDismissed()) return [];
     return COMMANDS.filter((command) => command.key.startsWith(query));
   });
 
@@ -96,7 +112,8 @@ export function composer(ctx: PanelContext): Child {
     highlighted.set(0);
   });
 
-  const syncMention = (): void => {
+  const syncMenus = (): void => {
+    ui.commandMenuDismissed.set(false);
     const caret = input.selectionStart ?? 0;
     const before = ui.draft().slice(0, caret);
     const match = /(?:^|\s)@([\w -]*)$/.exec(before);
@@ -264,6 +281,18 @@ export function composer(ctx: PanelContext): Child {
     },
     menu,
     when(
+      () => ui.overlay() === 'mcps',
+      () => mcpMenu(ctx),
+    ),
+    when(
+      () => ui.overlay() === 'usage',
+      () => usageMenu(ctx),
+    ),
+    when(
+      () => ui.overlay() === 'effort',
+      () => effortMenu(ctx),
+    ),
+    when(
       () => ui.pickedContext().length > 0,
       () =>
         el(
@@ -310,12 +339,12 @@ export function composer(ctx: PanelContext): Child {
         value: () => ui.draft(),
         onInput: (event: Event) => {
           ui.draft.set((event.target as HTMLTextAreaElement).value);
-          syncMention();
+          syncMenus();
           grow();
         },
         onKeyDown,
         onPaste,
-        onClick: syncMention,
+        onClick: syncMenus,
         // Never focus() on mount: the panel mounts at startup and on reload, and it would take the keyboard off the command line.
         ref: (node: HTMLTextAreaElement) => {
           input = node;
@@ -325,6 +354,23 @@ export function composer(ctx: PanelContext): Child {
       el(
         'div',
         { class: 'composer-actions' },
+        el(
+          'button',
+          {
+            class: () => `icon-btn${ui.overlay() === 'mcps' ? ' on' : ''}`,
+            type: 'button',
+            disabled: () => usesLocalSettings(),
+            title: () => t(usesLocalSettings() ? 'composer.mcpsOwnSettings' : 'composer.mcps'),
+            'aria-label': () => t(usesLocalSettings() ? 'composer.mcpsOwnSettings' : 'composer.mcps'),
+            'aria-expanded': () => String(ui.overlay() === 'mcps'),
+            onClick: () => {
+              // Asked fresh every open: the first prompt attaches more, and a lazy MCP only knows its tools once started.
+              if (ui.overlay() !== 'mcps') ctx.send({ type: 'mcps.list' });
+              ui.openOverlay('mcps');
+            },
+          },
+          icon('plus', 15),
+        ),
         el(
           'button',
           { class: 'icon-btn', type: 'button', title: () => t('composer.attachFile'), onClick: () => ctx.send({ type: 'attachments.pick' }) },

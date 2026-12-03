@@ -7,15 +7,19 @@ import type {
   Attachment,
   ContextItem,
   ConversationSnapshot,
+  EffortOption,
   HistoryEntry,
   HostEvent,
+  McpInfo,
   PanelCommand,
   ToolCall,
   ToolPatch,
   TokenUsage,
+  UsageLimitInfo,
 } from './events.js';
 import { isAttachable, MAX_ATTACHMENT_BYTES, readAttachments } from './attachments.js';
 import { viewportCapture } from './viewport.js';
+import { resetTime } from '../state/format.js';
 
 const ABORTED = Symbol('aborted');
 
@@ -69,17 +73,38 @@ class Script {
 
 // ---------------------------------------------------------------- fixtures
 
-const AGENTS: readonly AgentInfo[] = [
-  { name: 'claude', label: 'Claude Code', model: 'claude-opus-5', modelLabel: 'Opus 5', availability: 'ready', builtin: true },
-  { name: 'codex', label: 'Codex', model: 'gpt-5-codex', modelLabel: 'GPT-5 Codex', availability: 'ready', builtin: true },
+let mcps: McpInfo[] = [
+  { name: 'DefaultTools', kind: 'memory', tools: 6, enabled: true, canToggle: true },
+  { name: 'Rhino', kind: 'stdio', tools: 42, enabled: true, canToggle: true },
+  { name: 'rhino', kind: 'http', tools: 0, enabled: true, canToggle: false },
+  { name: 'Grasshopper', kind: 'memory', tools: 11, enabled: false, canToggle: true },
+];
+
+const efforts = (...ids: string[]): EffortOption[] =>
+  ids.map((id) => ({ id, label: id === 'xhigh' ? 'Extra high' : id.charAt(0).toUpperCase() + id.slice(1) }));
+
+let agents: AgentInfo[] = [
   {
-    name: 'gemini',
-    label: 'Gemini CLI',
-    model: 'gemini-3-pro',
-    modelLabel: 'Gemini 3 Pro',
-    availability: 'signin',
-    detail: 'run `gemini auth` to sign in',
+    name: 'claude',
+    label: 'Claude Code',
+    model: 'claude-opus-5',
+    modelLabel: 'Opus 5',
+    availability: 'ready',
+    usesLocalSettings: false,
     builtin: true,
+    efforts: efforts('default', 'low', 'medium', 'high', 'xhigh', 'max'),
+    effort: 'default',
+  },
+  {
+    name: 'codex',
+    label: 'Codex',
+    model: 'gpt-5-codex',
+    modelLabel: 'GPT-5 Codex',
+    availability: 'ready',
+    usesLocalSettings: false,
+    builtin: true,
+    efforts: efforts('default', 'minimal', 'low', 'medium', 'high'),
+    effort: 'default',
   },
   {
     name: 'local-llama',
@@ -88,7 +113,10 @@ const AGENTS: readonly AgentInfo[] = [
     modelLabel: 'Qwen3 Coder 30B',
     availability: 'missing',
     detail: 'binary not found on PATH',
+    usesLocalSettings: false,
     builtin: false,
+    efforts: efforts('default'),
+    effort: 'default',
   },
 ];
 
@@ -109,7 +137,7 @@ const HISTORY: readonly HistoryEntry[] = [
     docTitle: 'tower-study.3dm',
     startedAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
     turns: 7,
-    usage: { inputTokens: 41_200, outputTokens: 8_940, costUsd: 0.62 },
+    usage: { inputTokens: 41_200, outputTokens: 8_940 },
     resumable: true,
   },
   {
@@ -119,7 +147,7 @@ const HISTORY: readonly HistoryEntry[] = [
     docTitle: 'tower-study.3dm',
     startedAt: new Date(Date.now() - 26 * 3600_000).toISOString(),
     turns: 3,
-    usage: { inputTokens: 9_100, outputTokens: 2_300, costUsd: 0.11 },
+    usage: { inputTokens: 9_100, outputTokens: 2_300 },
     resumable: true,
   },
   {
@@ -129,15 +157,14 @@ const HISTORY: readonly HistoryEntry[] = [
     docTitle: 'bracket.3dm',
     startedAt: new Date(Date.now() - 4 * 86_400_000).toISOString(),
     turns: 11,
-    usage: { inputTokens: 88_400, outputTokens: 14_200, costUsd: 1.34 },
+    usage: { inputTokens: 88_400, outputTokens: 14_200 },
     resumable: false,
   },
 ];
 
-const usage = (input: number, output: number, cost: number): TokenUsage => ({
+const usage = (input: number, output: number): TokenUsage => ({
   inputTokens: input,
   outputTokens: output,
-  costUsd: cost,
 });
 
 function seeded(): ConversationSnapshot {
@@ -147,7 +174,8 @@ function seeded(): ConversationSnapshot {
     agent: 'claude',
     docTitle: 'tower-study.3dm',
     startedAt: new Date(start).toISOString(),
-    readOnly: false,
+    mode: 'live',
+    resumable: true,
     turns: [
       {
         id: 'turn-seed-1',
@@ -156,7 +184,7 @@ function seeded(): ConversationSnapshot {
         context: [CONTEXT[3] as ContextItem],
         startedAt: new Date(start).toISOString(),
         status: 'ok',
-        usage: usage(12_480, 1_120, 0.09),
+        usage: usage(12_480, 1_120),
         undoable: false,
         plan: [],
         blocks: [
@@ -206,7 +234,7 @@ function seeded(): ConversationSnapshot {
         context: [],
         startedAt: new Date(start + 120_000).toISOString(),
         status: 'ok',
-        usage: usage(14_900, 2_040, 0.14),
+        usage: usage(14_900, 2_040),
         undoable: true,
         plan: [
           { id: 'p1', text: 'Measure planarity deviation per panel', state: 'done' },
@@ -307,7 +335,8 @@ function reviewSnapshot(entry: HistoryEntry): ConversationSnapshot {
     agent: 'claude',
     docTitle: entry.docTitle,
     startedAt: entry.startedAt,
-    readOnly: true,
+    mode: 'review',
+    resumable: entry.resumable,
     turns: [
       {
         id: `${entry.sessionId}-t1`,
@@ -455,7 +484,7 @@ const SCENARIOS: readonly Scenario[] = [
         ),
       );
 
-      host.emit({ type: 'turn.usage', turnId, usage: usage(14_120, 2_180, 0.13) });
+      host.emit({ type: 'turn.usage', turnId, usage: usage(14_120, 2_180) });
       host.emit({ type: 'turn.end', turnId, status: 'ok' });
     },
   },
@@ -543,7 +572,7 @@ const SCENARIOS: readonly Scenario[] = [
         ),
       );
 
-      host.emit({ type: 'turn.usage', turnId, usage: usage(11_300, 1_640, 0.1) });
+      host.emit({ type: 'turn.usage', turnId, usage: usage(11_300, 1_640) });
       host.emit({ type: 'turn.end', turnId, status: 'ok' });
     },
   },
@@ -618,7 +647,7 @@ const SCENARIOS: readonly Scenario[] = [
         ),
       );
 
-      host.emit({ type: 'turn.usage', turnId, usage: usage(9_800, 1_920, 0.09) });
+      host.emit({ type: 'turn.usage', turnId, usage: usage(9_800, 1_920) });
       host.emit({ type: 'turn.end', turnId, status: 'ok' });
     },
   },
@@ -699,7 +728,7 @@ const SCENARIOS: readonly Scenario[] = [
       const answers = await script.awaitAnswer();
       for (const id of questionIds) host.emit({ type: 'question.clear', id });
       if (answers.length === 0) {
-        host.emit({ type: 'turn.usage', turnId, usage: usage(11_200, 1_460, 0.1) });
+        host.emit({ type: 'turn.usage', turnId, usage: usage(11_200, 1_460) });
         host.emit({ type: 'turn.end', turnId, status: 'ok' });
         return;
       }
@@ -722,7 +751,7 @@ const SCENARIOS: readonly Scenario[] = [
         ),
       );
 
-      host.emit({ type: 'turn.usage', turnId, usage: usage(15_800, 2_240, 0.16) });
+      host.emit({ type: 'turn.usage', turnId, usage: usage(15_800, 2_240) });
       host.emit({ type: 'turn.end', turnId, status: 'ok' });
     },
   },
@@ -772,7 +801,38 @@ const SCENARIOS: readonly Scenario[] = [
         ),
       );
 
-      host.emit({ type: 'turn.usage', turnId, usage: usage(7_400, 980, 0.06) });
+      host.emit({ type: 'turn.usage', turnId, usage: usage(7_400, 980) });
+      host.emit({ type: 'turn.end', turnId, status: 'ok' });
+    },
+  },
+  {
+    match: /delete|erase|permission|allow/i,
+    async run(host, turnId, script) {
+      await host.text(turnId, script, lines('I will clear the construction layer. That tool needs your go-ahead first.', ''));
+
+      const args = { layer: 'Construction', objects: 214, purge: true };
+      const id = nextId('perm');
+      host.emit({ type: 'permission', permission: { id, tool: 'delete_objects', mcp: 'Rhino', args } });
+      let decision: string | undefined;
+      try {
+        [decision] = await script.awaitAnswer();
+      } finally {
+        host.emit({ type: 'permission.clear', id });
+      }
+
+      if (decision === 'allow' || decision === 'always') {
+        host.status('Deleting…');
+        await host.tool(turnId, script, 'delete_objects', 'deleted 214 objects on Construction', args, 480, {
+          mutated: true,
+          result: { deleted: 214, layer: 'Construction' },
+        });
+        host.status(null);
+        await host.text(turnId, script, lines('Done: 214 objects removed and the layer purged.'));
+      } else {
+        await host.text(turnId, script, lines('Understood, I left the construction layer alone.'));
+      }
+
+      host.emit({ type: 'turn.usage', turnId, usage: usage(3_100, 420) });
       host.emit({ type: 'turn.end', turnId, status: 'ok' });
     },
   },
@@ -797,17 +857,21 @@ const SCENARIOS: readonly Scenario[] = [
           '- something with **layers** or **organize**: a table result and a summary',
           '- something with **selected** or **problems**: a failing tool card and an inline question',
           '- something with **capture** or **view**: an image result rendered in place',
+          '- something with **delete** or **permission**: a tool call that waits for Allow or Deny',
           '',
           'Or press `/` for commands and `@` to attach document context.',
         ),
       );
-      host.emit({ type: 'turn.usage', turnId, usage: usage(4_200, 640, 0.03) });
+      host.emit({ type: 'turn.usage', turnId, usage: usage(4_200, 640) });
       host.emit({ type: 'turn.end', turnId, status: 'ok' });
     },
   },
 ];
 
 // ---------------------------------------------------------------- the host
+
+const PLAN_STEPS = [25, 50, 75, 95] as const;
+const PLAN_PER_TURN = 20;
 
 export class MockHost implements Bridge {
   readonly kind = 'mock' as const;
@@ -817,6 +881,11 @@ export class MockHost implements Bridge {
   private script: Script | null = null;
   private activeTurn: string | null = null;
   private booted = false;
+  private activeAgent = 'claude';
+  private planUsed = 0;
+  private planStep = 0;
+  private readonly planResetsAt = Date.now() + 4.5 * 3_600_000;
+  private readonly weeklyResetsAt = Date.now() + 80 * 3_600_000;
 
   subscribe(handler: (event: HostEvent) => void): () => void {
     this.handlers.add(handler);
@@ -855,10 +924,11 @@ export class MockHost implements Bridge {
           type: 'conversation',
           snapshot: {
             sessionId: nextId('sess'),
-            agent: AGENTS[0]?.name ?? 'claude',
+            agent: agents[0]?.name ?? 'claude',
             docTitle: 'tower-study.3dm',
             startedAt: new Date().toISOString(),
-            readOnly: false,
+            mode: 'live',
+            resumable: true,
             turns: [],
           },
         });
@@ -880,8 +950,9 @@ export class MockHost implements Bridge {
         return;
 
       case 'agent.select': {
-        this.emit({ type: 'agents', agents: [...AGENTS], active: command.name });
-        const picked = AGENTS.find((agent) => agent.name === command.name);
+        this.activeAgent = command.name;
+        this.emit({ type: 'agents', agents: [...agents], active: command.name });
+        const picked = agents.find((agent) => agent.name === command.name);
         if (picked) this.notice('info', `Switched to ${picked.label} (${picked.modelLabel}).`);
         return;
       }
@@ -893,6 +964,10 @@ export class MockHost implements Bridge {
       case 'question.dismiss':
         for (const id of command.ids) this.emit({ type: 'question.clear', id });
         this.script?.answer([]);
+        return;
+
+      case 'permission.answer':
+        this.script?.answer([command.answer]);
         return;
 
       case 'turn.undo':
@@ -923,8 +998,30 @@ export class MockHost implements Bridge {
         this.notice('info', 'AI settings would open as a Rhino options page.');
         return;
 
+      case 'mcps.list':
+        this.emit({ type: 'mcps', mcps: [...mcps] });
+        return;
+
+      case 'mcp.toggle':
+        mcps = mcps.map((mcp) => (mcp.name === command.name && mcp.canToggle ? { ...mcp, enabled: command.enabled } : mcp));
+        this.emit({ type: 'mcps', mcps: [...mcps] });
+        return;
+
       case 'agent.login':
         this.notice('info', 'The Rhino host would open your browser to sign in to the selected CLI agent.');
+        return;
+
+      case 'agent.usage':
+        window.setTimeout(() => this.emit({ type: 'usage', agent: 'Claude Code', limits: this.planLimits() }), 900);
+        return;
+
+      case 'agent.effort':
+        agents = agents.map((agent) =>
+          agent.name === this.activeAgent && agent.efforts.some((option) => option.id === command.effort)
+            ? { ...agent, effort: command.effort }
+            : agent,
+        );
+        this.emit({ type: 'agents', agents: [...agents], active: this.activeAgent });
         return;
 
       case 'url.open':
@@ -941,6 +1038,8 @@ export class MockHost implements Bridge {
   }
 
   emit(event: HostEvent): void {
+    // The plug-in records a crossed step before the turn ends, so the line lands inside the turn.
+    if (event.type === 'turn.end' && event.status === 'ok') this.spendPlan(event.turnId);
     for (const handler of this.handlers) handler(event);
   }
 
@@ -1039,6 +1138,31 @@ export class MockHost implements Bridge {
     });
   }
 
+  // Mirrors UsageSteps in the plug-in: only the highest step a turn crosses is announced, and only once.
+  private spendPlan(turnId: string): void {
+    this.planUsed = Math.min(100, this.planUsed + PLAN_PER_TURN);
+    const step = PLAN_STEPS.filter((candidate) => candidate <= this.planUsed).at(-1);
+    if (step === undefined || step <= this.planStep) return;
+    this.planStep = step;
+    const resets = resetTime(new Date(this.planResetsAt).toISOString());
+    this.emit({
+      type: 'turn.notice',
+      turnId,
+      blockId: nextId('usage'),
+      level: 'info',
+      text: `${this.planUsed}% of your 5-hour limit used. Resets ${resets}.`,
+    });
+  }
+
+  private planLimits(): UsageLimitInfo[] {
+    const at = (time: number): string => new Date(time).toISOString();
+    return [
+      { label: '5-hour limit', usedPercent: this.planUsed, reached: this.planUsed >= 100, resetsAt: at(this.planResetsAt) },
+      { label: 'Weekly limit', usedPercent: 31 + Math.round(this.planUsed / 10), reached: false, resetsAt: at(this.weeklyResetsAt) },
+      { label: 'Weekly Fable limit', usedPercent: 0, reached: false, resetsAt: at(this.weeklyResetsAt) },
+    ];
+  }
+
   // Mirrors the plug-in: a turn cut short reports its in-flight calls as unknown, never as done.
   private settleInFlight(turnId: string): void {
     for (const callId of this.inFlight)
@@ -1065,7 +1189,7 @@ export class MockHost implements Bridge {
       type: 'theme',
       scheme: window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark',
     });
-    this.emit({ type: 'agents', agents: [...AGENTS], active: 'claude' });
+    this.emit({ type: 'agents', agents: [...agents], active: this.activeAgent });
     this.emit({ type: 'context', items: [...CONTEXT] });
     this.emit({ type: 'history', entries: [...HISTORY] });
     this.emit({ type: 'conversation', snapshot: seeded() });

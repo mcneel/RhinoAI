@@ -23,7 +23,7 @@ public class PermissionTests
         });
         agent.Harness.AddMcp(mcp);
 
-        agent.Harness.AskUser += async (e, __) => { ((PermissionRequest)e).HasPermission = true; permissionRequested = true; };
+        agent.Harness.AskUser += async (e, __) => { ((PermissionRequest)e).Grant = PermissionReply.Once; permissionRequested = true; };
 
         IAgentResult result = await agent.SendAsync("Please run the Smoople tool", token);
 
@@ -97,6 +97,19 @@ public class PermissionTests
         Assert.That(set.HasPermission("MCP", "tool", []), Is.EqualTo(Permissability.Always));
         Assert.That(set.HasPermission("MCP", "other", []), Is.EqualTo(Permissability.Ask));
         Assert.That(set.All.Count(p => p.ToolName == "tool"), Is.EqualTo(1));
+    }
+
+    [TestCase("rhino", "run_python")]
+    [TestCase("RHINO", "Run_Python")]
+    public void ReplaceIgnoresNameCase(string server, string tool)
+    {
+        PermissionSet set = new();
+        set.AddPermission(new Permission("Rhino", "run_python", Permissability.Ask, []));
+
+        set.Replace(new Permission(server, tool, Permissability.Always, []));
+
+        Assert.That(set.All, Has.Count.EqualTo(1));
+        Assert.That(set.HasPermission("Rhino", "run_python", []), Is.EqualTo(Permissability.Always));
     }
 
     [TestCase(Permissability.Always)]
@@ -246,6 +259,86 @@ public class PermissionTests
         Assert.That(set.AddPermission(new Permission(mcp, tool, Permissability.Always, [])));
         Assert.That(set.AllowedTools(), Is.Not.Empty);
         Assert.That(set.ProhibitedTools(), Is.Empty);
+    }
+
+    [Test]
+    public void ToolsDeniedForAnyArguments()
+    {
+        PermissionSet set = new();
+        set.AddPermission(new Permission("MCP", "plain", Permissability.Deny, []));
+        set.AddPermission(new Permission("MCP", "wildcard", Permissability.Deny, new() { ["path"] = new ToolArgPermission("path", ArgRule.Anything) }));
+        set.AddPermission(new Permission("MCP", "conditional", Permissability.Deny, new() { ["path"] = new ToolArgPermission("path", "*.3dm") }));
+        set.AddPermission(new Permission("MCP", "allowed", Permissability.Always, []));
+        set.AddPermission(new Permission("Other", "elsewhere", Permissability.Deny, []));
+        set.AddPermission(new Permission("*", "everywhere", Permissability.Deny, []));
+
+        Assert.That(set.ToolsDeniedForAnyArguments("mcp"), Is.EquivalentTo(new[] { "plain", "wildcard", "everywhere" }));
+    }
+
+    [TestCase(Permissability.Always, Permissability.Unset, Permissability.Always)]
+    [TestCase(Permissability.Unset, Permissability.Always, Permissability.Always)]
+    [TestCase(Permissability.Always, Permissability.Always, Permissability.Always)]
+    [TestCase(Permissability.Ask, Permissability.Unset, Permissability.Ask)]
+    [TestCase(Permissability.Unset, Permissability.Ask, Permissability.Ask)]
+    [TestCase(Permissability.Ask, Permissability.Always, Permissability.Ask)]
+    [TestCase(Permissability.Always, Permissability.Ask, Permissability.Ask)]
+    [TestCase(Permissability.Ask, Permissability.Ask, Permissability.Ask)]
+    [TestCase(Permissability.Deny, Permissability.Unset, Permissability.Deny)]
+    [TestCase(Permissability.Unset, Permissability.Deny, Permissability.Deny)]
+    [TestCase(Permissability.Deny, Permissability.Always, Permissability.Deny)]
+    [TestCase(Permissability.Always, Permissability.Deny, Permissability.Deny)]
+    [TestCase(Permissability.Deny, Permissability.Ask, Permissability.Deny)]
+    [TestCase(Permissability.Ask, Permissability.Deny, Permissability.Deny)]
+    [TestCase(Permissability.Deny, Permissability.Deny, Permissability.Deny)]
+    public void MostRestrictiveRuleWins(Permissability global, Permissability agent, Permissability expected)
+    {
+        UserPreferences preferences = new();
+        TestDefinition definition = new();
+        if (global != Permissability.Unset)
+            preferences.Permissions.AddPermission(new Permission("MCP", "tool", global, []));
+        if (agent != Permissability.Unset)
+            definition.Permissions.AddPermission(new Permission("MCP", "tool", agent, []));
+
+        Assert.That(PermissionSet.ResolvePermissionChain(preferences, definition, "MCP", "tool", []), Is.EqualTo(expected));
+    }
+
+    [TestCase(Permissability.Always)]
+    [TestCase(Permissability.Ask)]
+    [TestCase(Permissability.Deny)]
+    public void PreferencesDefaultAppliesOnlyWhenNoRuleMatches(Permissability fallback)
+    {
+        UserPreferences preferences = new() { DefaultPermission = fallback };
+        TestDefinition definition = new();
+
+        Assert.That(PermissionSet.ResolvePermissionChain(preferences, definition, "MCP", "tool", []), Is.EqualTo(fallback));
+
+        definition.Permissions.AddPermission(new Permission("MCP", "tool", Permissability.Always, []));
+        Assert.That(PermissionSet.ResolvePermissionChain(preferences, definition, "MCP", "tool", []), Is.EqualTo(Permissability.Always));
+    }
+
+    [Test]
+    public void AgentDefaultAskBeatsGlobalAlways()
+    {
+        UserPreferences preferences = new();
+        preferences.Permissions.AddPermission(new Permission("MCP", "tool", Permissability.Always, []));
+        TestDefinition definition = new();
+        definition.Permissions.DefaultPermission = Permissability.Ask;
+
+        Assert.That(PermissionSet.ResolvePermissionChain(preferences, definition, "MCP", "tool", []), Is.EqualTo(Permissability.Ask));
+    }
+
+    [Test]
+    public void MissingDefinitionIsDenied()
+        => Assert.That(PermissionSet.ResolvePermissionChain(new UserPreferences(), null, "MCP", "tool", []), Is.EqualTo(Permissability.Deny));
+
+    [Test]
+    public void WholeMcpDenied()
+    {
+        PermissionSet set = new();
+        set.AddPermission(new Permission("MCP", "*", Permissability.Deny, []));
+
+        Assert.That(set.ToolsDeniedForAnyArguments("MCP"), Does.Contain("*"));
+        Assert.That(set.ToolsDeniedForAnyArguments("Other"), Is.Empty);
     }
 
 }

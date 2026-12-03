@@ -9,6 +9,7 @@ internal static class RunCSharpTool
     private const string HEADER_NOTATION = "// #! csharp";
 
     [McpServerTool("run_csharp", "Run C# Script", false, true)]
+    [UndoRecord]
     [Description("Execute a C# script targeted at this slot's document. The script editor injects `__rhino_doc__` (type `RhinoDoc`) — use it as your document handle instead of `RhinoDoc.ActiveDoc` or anything else. System/Linq/Collections.Generic are auto-injected if missing.")]
     public static IToolResult RunCSharp(
         RhinoDoc doc,

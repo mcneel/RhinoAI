@@ -63,12 +63,46 @@ public class Harness
     /// <param name="agent">An AI Agent to give access to the harness</param>
     /// <param name="start">Information to start the loop with</param>
     /// <param name="token">Cancellation Token</param>
-    /// <returns>Each turn of the loop as it arrives</returns>
+    /// <returns>Each turn new to the conversation as it arrives, never one of <paramref name="start"/>'s. The harness's own instructions are added to every request and never yielded.</returns>
     public virtual async IAsyncEnumerable<ITurn> StreamLoopAsync(Agent agent, IEnumerable<ITurn> start, [EnumeratorCancellation] CancellationToken token)
     {
-        await foreach (ITurn turn in Loop.StreamAsync(agent, start, token))
+        List<ITurn> turns = [.. start];
+        InsertRhinoHarnessPrompt(turns);
+
+        await foreach (ITurn turn in Loop.StreamAsync(agent, turns, token))
             yield return turn;
     }
+
+    protected static void InsertRhinoHarnessPrompt(List<ITurn> turns)
+        => AddSystemPrompt(turns, GetPrompt("RhinoHarnessPrompt.md"));
+
+    /// <summary>Adds an instruction for the whole conversation after the transcript's opening <see cref="SystemTurn"/>s, ahead of the first message.</summary>
+    protected static void AddSystemPrompt(List<ITurn> turns, string prompt)
+        => turns.Insert(turns.TakeWhile(t => t is SystemTurn).Count(), new SystemTurn(prompt));
+
+    protected internal static string CliSystemPrompt(IEnumerable<ITurn> start)
+    {
+        List<string> prompts = [
+            GetPrompt("RhinoHarnessPrompt.md"),
+            GetPrompt("RhinoHarnessGrasshopperPrompt.md")
+        ];
+
+        prompts.AddRange(start.OfType<SystemTurn>().Select(s => s.Prompt));
+        
+        return string.Join("\n\n", prompts);
+    }
+
+    protected static string GetPrompt(string fileName)
+    {
+        string resourceName = $"Rhino.AI.Prompts.{fileName}";
+        using System.IO.Stream stream = typeof(RhinoHarness).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException($"Embedded prompt '{resourceName}' is missing.");
+        using System.IO.StreamReader reader = new(stream);
+        return reader.ReadToEnd();
+    }
+
+    protected static bool IsFirstTurn(IEnumerable<ITurn> start)
+        => !start.Any(t => t is TurnEnd);
 
     /// <summary>
     /// Uses a tool and returns the result.
@@ -115,6 +149,12 @@ public class Harness
     /// <returns><see langword="true"/> on success</returns>
     public bool AddMcp(Mcp mcp) => PrivateMcps.TryAdd(mcp.Name, mcp);
 
+    public void ReplaceMcp(Mcp mcp)
+    {
+        PrivateMcps.Remove(mcp.Name);
+        PrivateMcps.Add(mcp.Name, mcp);
+    }
+
     /// <summary>
     /// Adds an <see cref="ISkill"/> to the <see cref="Harness"/>
     /// </summary>
@@ -124,6 +164,18 @@ public class Harness
 
     internal void RaiseBeforeAskUserPermission(IPermissionRequest e) => BeforeAskUserPermission?.Invoke(this, e);
     public event EventHandler<IPermissionRequest>? BeforeAskUserPermission;
+
+    internal void RaiseStandardErrorReceived(string line) => StandardErrorReceived?.Invoke(this, line);
+    public event EventHandler<string>? StandardErrorReceived;
+
+    // Stdout lines can carry base64 images and whole tool results, so only the start is reported.
+    private const int UnreadableLineLength = 300;
+
+    internal void RaiseUnreadableOutput(string line, Exception error)
+    {
+        string shown = line.Length <= UnreadableLineLength ? line : $"{line.Substring(0, UnreadableLineLength)}...";
+        RaiseStandardErrorReceived($"unreadable output ({error.Message}): {shown}");
+    }
 
     /// <summary>
     /// Awaitable Permissions request. If null, permissions are assumed true.
@@ -137,7 +189,7 @@ public class Harness
 /// </summary>
 public sealed class HarnessConfig
 {
-    
+
     /// <summary>The working directory of the Harness</summary>
     public string CurrentWorkingDirectory { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
 
@@ -155,33 +207,46 @@ public interface IPermissionRequest
     /// <summary>The name of the tool</summary>
     public string ToolName { get; }
 
-    /// <summary>Current permission status of the request</summary>
+    /// <summary>If the request received permission</summary>
     public bool HasPermission { get; }
+
+    /// <summary>Current permission status of the request</summary>
+    public PermissionReply Grant { get; }
 
     /// <summary>The args of the permission</summary>
     public IReadOnlyList<IToolArg> Args { get; }
-    
+
 }
+
+public enum PermissionReply { Denied = 0, Once, Always }
 
 /// <summary>
 /// A request for permission
 /// </summary>
-internal sealed class PermissionRequest(Agent agent, Mcp mcp, ITool tool, List<IToolArg> args) : EventArgs, IPermissionRequest
+internal sealed class PermissionRequest(Agent agent, string mcpName, string toolName, IReadOnlyList<string> declaredArgs, IReadOnlyList<IToolArg> args) : EventArgs, IPermissionRequest
 {
+
+    public PermissionRequest(Agent agent, Mcp mcp, ITool tool, IReadOnlyList<IToolArg> args)
+        : this(agent, mcp.Name, tool.Name, Array.ConvertAll(tool.Args, arg => arg.Name), args) { }
 
     /// <summary>The agent whose tool call is waiting on the answer</summary>
     public Agent Agent { get; } = agent;
 
     /// <summary>The name of the MCP</summary>
-    public string McpName { get; } = mcp.Name;
+    public string McpName { get; } = mcpName;
 
     /// <summary>The name of the tool</summary>
-    public string ToolName { get; } = tool.Name;
+    public string ToolName { get; } = toolName;
+
+    /// <summary>Every argument the tool declares, supplied in this call or not</summary>
+    public IReadOnlyList<string> DeclaredArgs { get; } = declaredArgs;
+
+    public PermissionReply Grant { get; set; } = PermissionReply.Denied;
 
     /// <summary>Current permission status of the request</summary>
-    public bool HasPermission { get; set; } = false;
+    public bool HasPermission => Grant != PermissionReply.Denied;
 
     /// <summary>The args of the permission</summary>
     public IReadOnlyList<IToolArg> Args { get; } = args;
-    
+
 }

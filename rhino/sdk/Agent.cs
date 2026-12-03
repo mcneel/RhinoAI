@@ -26,17 +26,27 @@ public sealed class Agent
     /// </summary>
     public IReadOnlyList<ITurn> Turns => PrivateTurns;
 
+    private IModel? TurnModel { get; set; }
+
     /// <summary>
     /// The Model in use by the agent
     /// </summary>
-    internal IModel? Model => Definition.CurrentModel;
+    internal IModel? Model => TurnModel ?? Definition?.CurrentModel;
 
     /// <summary>
     /// The current <see cref="Harness"/>
     /// </summary>
     public Harness Harness { get; }
 
-    public IAgentDefinition Definition { get; }
+    private Guid DefinitionId { get; }
+
+    /// <summary>
+    /// The User created Definition of this Agent.
+    /// </summary>
+    /// <remarks>Do not cache this definition</remarks>
+    public IAgentDefinition? Definition => AIInstances.Agents.FromId(DefinitionId);
+
+    internal bool UsesLocalSettings => Definition is CliAgentDefinition { UseLocalSettings: true };
 
     /// <summary>
     /// Configuration
@@ -47,7 +57,7 @@ public sealed class Agent
     {
         Token = token;
         Harness = harness;
-        Definition = definition;
+        DefinitionId = definition.Id;
 
         definition.RegisterAgent(this);
     }
@@ -59,8 +69,10 @@ public sealed class Agent
     /// Forks an agent at a point in a conversation.
     /// </summary>
     /// <returns>A forked copy of an Agent with all of the state copied safely.</returns>
-    internal Agent Fork()
+    internal Agent? Fork()
     {
+        if (Definition is null) return null;
+
         Agent agent = new(Definition, Token, Harness);
         agent.PrivateTurns.AddRange(PrivateTurns.Select(t => t.Copy()));
         AgentConfig.Push(this.Config, agent.Config);
@@ -113,18 +125,24 @@ public sealed class Agent
     public StreamedAgentResult StreamAsync(IEnumerable<IMessageContent> contents, CancellationToken token)
         => new(StreamTurnsAsync(contents, token));
 
+    internal AgentNotReadyReason? NotReadyReason => Definition switch
+    {
+        null => AgentNotReadyReason.Removed,
+        { Enabled: false } => AgentNotReadyReason.Disabled,
+        { Available: false } => AgentNotReadyReason.Unavailable,
+        _ => null,
+    };
+
     private async IAsyncEnumerable<ITurn> StreamTurnsAsync(IEnumerable<IMessageContent> contents, [EnumeratorCancellation] CancellationToken token)
     {
         if (!TurnGate.Wait(0, CancellationToken.None))
             throw new InvalidOperationException($"{nameof(StreamAsync)} cannot be run until the previous call has finished on the same agent.");
-        
-        // NOTE : A Developer cannot check this _before_ running and this is kind of a slap in the face!
 
-        if (!AIInstances.Agents.Exists(Definition))
-            throw new InvalidOperationException("User removed the source of this agent");
-
-        if (!Definition.Available)
-            throw new InvalidOperationException("Agent is not available");
+        if (NotReadyReason is AgentNotReadyReason reason)
+        {
+            TurnGate.Release();
+            throw new AgentNotReadyException(reason);
+        }
 
         try
         {
@@ -133,10 +151,13 @@ public sealed class Agent
 
             List<ITurn> newTurns = [];
 
+            IAgentDefinition definition = Definition!;
+            TurnModel = definition.CurrentModel;
+
             if (PrivateTurns.Count == 0)
             {
-                if (!string.IsNullOrEmpty(Definition.DefaultPrompt))
-                    newTurns.Add(new SystemTurn(Definition.DefaultPrompt));
+                if (!string.IsNullOrEmpty(definition.DefaultPrompt))
+                    newTurns.Add(new SystemTurn(definition.DefaultPrompt));
 
                 if (SkillsPrompt(Harness.Skills) is string skillsPrompt)
                     newTurns.Add(new SystemTurn(skillsPrompt));
@@ -144,20 +165,26 @@ public sealed class Agent
 
             newTurns.Add(new MessageTurn(contents, RoleType.User));
 
-            PrivateTurns.AddRange(newTurns);
-
             foreach (ITurn turn in newTurns)
                 yield return turn;
 
-            await foreach (ITurn turn in Harness.StreamLoopAsync(this, [.. PrivateTurns], token).ConfigureAwait(false))
+            await foreach (ITurn turn in Harness.StreamLoopAsync(this, [.. PrivateTurns, .. newTurns], token).ConfigureAwait(false))
             {
                 Statistics.PlugInStatistics.Collect(this, Token, [turn]);
-                PrivateTurns.Add(turn);
+                newTurns.Add(turn);
+
+                // The session is gone for good, so keeping its id would fail every later call the same way.
+                if (turn is TurnEnd { Reason: StopReason.InvalidSession })
+                    Config.SessionId = Guid.Empty;
+
                 yield return turn;
             }
+
+            PrivateTurns.AddRange(newTurns);
         }
         finally
         {
+            TurnModel = null;
             TurnGate.Release();
         }
     }
@@ -241,6 +268,7 @@ public sealed class Agent
     /// <param name="vendor">The vendor of the model</param>
     /// <param name="type">The type of Agent</param>
     /// <returns>An Agent if one is available, otherwise null</returns>
+    /// <remarks>If a user deletes the Definition for this agent it will no longer function</remarks>
     public static Agent? GetAgentFromParameters(PlugIns.PlugInToken token, string vendor, AgentType type)
         => AIInstances.Agents.FromParameters(vendor, type)?.GetAgent(token);
 
@@ -248,58 +276,93 @@ public sealed class Agent
     /// Returns a claude desktop agent that uses the desktop harness
     /// </summary>
     /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetClaudeDesktopAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.FromParameters("Anthropic", AgentType.Cli)?.GetAgent(token);
+    internal static Agent? GetClaudeDesktopAgent(PlugIns.PlugInToken token, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters("Anthropic", AgentType.Cli)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters("Anthropic", AgentType.Cli)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a CodexDesktop agent that uses a <see cref="CodexHarness"/>
     /// </summary>
     /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetCodexDesktopAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.FromParameters("OpenAI", AgentType.Cli)?.GetAgent(token);
+    internal static Agent? GetCodexDesktopAgent(PlugIns.PlugInToken token, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters("OpenAI", AgentType.Cli)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters("OpenAI", AgentType.Cli)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a Claude agent that uses a <see cref="AI.Harness"/>
     /// </summary>
     /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetClaudeAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.FromParameters("Anthropic", AgentType.Api)?.GetAgent(token);
+    internal static Agent? GetClaudeAgent(PlugIns.PlugInToken token, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters("Anthropic", AgentType.Api)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters("Anthropic", AgentType.Api)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a ChatGPT agent that uses a <see cref="AI.Harness"/>
     /// </summary>
     /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetChatGptAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.FromParameters("OpenAI", AgentType.Api)?.GetAgent(token);
+    internal static Agent? GetChatGptAgent(PlugIns.PlugInToken token, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters("OpenAI", AgentType.Api)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters("OpenAI", AgentType.Api)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a Gemini agent that uses a <see cref="AI.Harness"/>
     /// </summary>
     /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetGeminiAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.FromParameters("Google", AgentType.Api)?.GetAgent(token);
+    internal static Agent? GetGeminiAgent(PlugIns.PlugInToken token, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters("Google", AgentType.Api)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters("Google", AgentType.Api)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a DeepSeek agent that uses a <see cref="AI.Harness"/>
     /// </summary>
     /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetDeepSeekAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.FromParameters("DeepSeek", AgentType.Api)?.GetAgent(token);
+    internal static Agent? GetDeepSeekAgent(PlugIns.PlugInToken token, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters("DeepSeek", AgentType.Api)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters("DeepSeek", AgentType.Api)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a LMStudio agent that uses a <see cref="AI.Harness"/>
     /// </summary>
     /// <param name="token">The permissions token</param>
     /// <param name="vendor">The AI Model vendor</param>
+    /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
-    internal static Agent? GetLocalAgent(PlugIns.PlugInToken token, string vendor)
-        => AIInstances.Agents.FromParameters(vendor, AgentType.Local)?.GetAgent(token);
+    internal static Agent? GetLocalAgent(PlugIns.PlugInToken token, string vendor, Harness? harness = null)
+        => harness switch
+        {
+            null => AIInstances.Agents.FromParameters(vendor, AgentType.Local)?.GetAgent(token),
+            _ => AIInstances.Agents.FromParameters(vendor, AgentType.Local)?.GetAgent(token, harness)
+        };
 
     /// <summary>
     /// Returns a LMStudio agent that uses a <see cref="AI.Harness"/>
@@ -324,6 +387,16 @@ public sealed class Agent
     /// <summary>
     /// Returns the users prefered agent, harness, and overall config
     /// </summary>
+    /// <param name="definition"></param>
+    /// <param name="token">The permissions token</param>
+    /// <param name="harness">The harness</param>
+    /// <returns>An Agent</returns>
+    public static Agent? FromDefinition(IAgentDefinition definition, PlugIns.PlugInToken token, Harness harness)
+        => definition.GetAgent(token, harness);
+
+    /// <summary>
+    /// Returns the users prefered agent, harness, and overall config.
+    /// </summary>
     /// <param name="token">The permissions token</param>
     /// <returns>An Agent</returns>
     public static Agent? GetPreferredAgent(PlugIns.PlugInToken token)
@@ -346,26 +419,15 @@ public sealed record AgentConfig
 {
 
     /// <summary>
-    /// Uses the local settings of the Agents Harness
-    /// </summary>
-    public bool UseLocalSettings { get; set; } = false;
-
-    /// <summary>
     /// The Session Id to resume with
     /// </summary>
     public Guid SessionId { get; set; } = Guid.Empty;
-
-    /// <summary>
-    /// Effort the Model 
-    /// </summary>
-    public string ModelEffort { get; set; } = string.Empty;
 
     /// <summary>
     /// Pushes Config from one agent to another
     /// </summary>
     public static void Push(AgentConfig from, AgentConfig to)
     {
-        to.UseLocalSettings = from.UseLocalSettings;
         to.SessionId = from.SessionId;
     }
 

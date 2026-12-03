@@ -2,6 +2,7 @@ using System;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Net.Http;
 using System.Collections.Generic;
 
 namespace Rhino.AI.Models;
@@ -13,6 +14,9 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
 
     public JsonObject ToRequest(RequestSettings settings, Harness harness, IEnumerable<ITurn> turns)
     {
+        if (settings.Effort is string effort)
+            throw new NotSupportedException($"{Vendor}'s generateContent protocol takes no effort, but '{effort}' was requested.");
+
         StringBuilder system = new();
         JsonArray contents = [];
         JsonArray? parts = null;
@@ -29,7 +33,8 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
                 continue;
             }
 
-            if (ToPart(turn) is not JsonObject part)
+            IReadOnlyList<JsonObject> turnParts = ToParts(turn);
+            if (turnParts.Count == 0)
                 continue;
 
             if (parts is null || turn.Role != role)
@@ -39,7 +44,8 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
                 role = turn.Role;
             }
 
-            parts.Add(part);
+            foreach (JsonObject part in turnParts)
+                parts.Add(part);
         }
 
         JsonObject body = new()
@@ -77,27 +83,132 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
                 turns.Add(turn);
         }
 
-        turns.Add(new TurnEnd(Stop((string?)candidate["finishReason"]), tokenCount: (int?)payload["usageMetadata"]?["totalTokenCount"]));
+        if (payload["usageMetadata"] is JsonObject usage)
+        {
+            int input = (int?)usage["promptTokenCount"] ?? 0;
+            // Output is everything beyond the prompt, so thinking counts whether or not candidatesTokenCount includes it.
+            turns.Add(new UsageTurn(input, ((int?)usage["totalTokenCount"] ?? input) - input));
+        }
+
+        turns.Add(new TurnEnd(Stop((string?)candidate["finishReason"])));
 
         return turns;
     }
 
-    private JsonObject? ToPart(ITurn turn) => turn switch
+    public JsonNode Merge(IEnumerable<JsonNode> events)
     {
-        MessageTurn message => new JsonObject { ["text"] = message.Message },
-        ThinkingTurn thinking => ToThought(thinking),
-        ToolTurn tool => ToCall(tool),
-        ToolResultTurn result => new JsonObject
+        JsonArray parts = [];
+        string? finish = null;
+        string? blocked = null;
+        JsonNode? usage = null;
+
+        foreach (JsonNode chunk in events)
         {
-            ["functionResponse"] = new JsonObject
+            if (chunk["error"] is JsonNode error)
+                throw new HttpRequestException($"{Vendor} failed mid-reply: {error.ToJsonString()}");
+
+            if (chunk["usageMetadata"] is JsonObject reported)
+                usage = reported;
+
+            blocked = (string?)chunk["promptFeedback"]?["blockReason"] ?? blocked;
+
+            if (chunk["candidates"] is not JsonArray { Count: > 0 } candidates || candidates[0] is not JsonObject candidate)
+                continue;
+
+            finish = (string?)candidate["finishReason"] ?? finish;
+
+            foreach (JsonNode? node in candidate["content"]?["parts"] as JsonArray ?? [])
             {
-                ["id"] = result.Id,
-                ["name"] = result.Name,
-                ["response"] = new JsonObject { ["result"] = result.Data },
-            },
-        },
-        _ => null,
+                if (node is JsonObject part)
+                    AddPart(parts, part);
+            }
+        }
+
+        if (finish is null)
+        {
+            throw new HttpRequestException(blocked is null
+                ? $"{Vendor} ended the stream before the reply finished."
+                : $"{Vendor} blocked the prompt ({blocked}).");
+        }
+
+        return new JsonObject
+        {
+            ["candidates"] = new JsonArray(new JsonObject
+            {
+                ["content"] = new JsonObject { ["role"] = "model", ["parts"] = parts },
+                ["finishReason"] = finish,
+            }),
+            ["usageMetadata"] = usage?.DeepClone(),
+        };
+    }
+
+    // Assumes a signature ends the text it arrives with: Google's docs don't say how streaming splits a signed part.
+    private static void AddPart(JsonArray parts, JsonObject part)
+    {
+        if (parts.Count > 0 && parts[parts.Count - 1] is JsonObject last && Continues(last, part))
+        {
+            last["text"] = (string?)last["text"] + (string?)part["text"];
+            if (part["thoughtSignature"] is JsonNode signature)
+                last["thoughtSignature"] = signature.DeepClone();
+            return;
+        }
+
+        if ((string?)part["text"] == string.Empty && part["thoughtSignature"] is null)
+            return;
+
+        parts.Add(part.DeepClone());
+    }
+
+    private static bool Continues(JsonObject last, JsonObject part)
+        => last["text"] is not null && part["text"] is not null
+        && last["thoughtSignature"] is null
+        && IsThought(last) == IsThought(part);
+
+    private static bool IsThought(JsonObject part) => (bool?)part["thought"] == true;
+
+    private IReadOnlyList<JsonObject> ToParts(ITurn turn) => turn switch
+    {
+        MessageTurn { Role: RoleType.System } => [],
+        MessageTurn message => MessageParts.Map(Vendor, message.Content, TextPart, ImagePart),
+        ContextTurn context => [TextPart(ContextMarker.Mark(context))],
+        ThinkingTurn thinking => [ToThought(thinking)],
+        ToolTurn tool => [ToCall(tool)],
+        ToolResultTurn result => [ToResponse(result)],
+        _ => [],
     };
+
+    private static JsonObject TextPart(string text) => new() { ["text"] = text };
+
+    private static JsonObject ImagePart(ImageContent image) => new()
+    {
+        ["inlineData"] = new JsonObject
+        {
+            ["mimeType"] = image.MediaType,
+            ["data"] = Convert.ToBase64String(image.Bytes),
+        },
+    };
+
+    private static JsonObject ToResponse(ToolResultTurn result)
+    {
+        JsonObject response = new()
+        {
+            ["id"] = result.Id,
+            ["name"] = result.Name,
+            ["response"] = new JsonObject { ["result"] = result.Data },
+        };
+
+        JsonArray images = [];
+        foreach (IMessageContent part in result.Return.Content)
+        {
+            if (part is ImageContent image)
+                images.Add(ImagePart(image));
+        }
+
+        if (images.Count > 0)
+            response["parts"] = images;
+
+        return new JsonObject { ["functionResponse"] = response };
+    }
 
     private JsonObject ToThought(ThinkingTurn thinking)
     {
@@ -160,7 +271,7 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
             {
                 ["name"] = ToolSchema.WireName(mcp.Name, tool.Name),
                 ["description"] = tool.Description,
-                ["parameters"] = ToolSchema.Parameters(tool, SchemaType),
+                ["parametersJsonSchema"] = ToolSchema.Parameters(tool, SchemaType),
             });
         }
 
@@ -177,12 +288,12 @@ internal sealed class GeminiSerializationConverter(string vendor = "Google") : I
 
     private static string SchemaType(ToolArgType type) => type switch
     {
-        ToolArgType.String or ToolArgType.FilePath or ToolArgType.URL => "STRING",
-        ToolArgType.Number => "NUMBER",
-        ToolArgType.Integer => "INTEGER",
-        ToolArgType.Boolean => "BOOLEAN",
-        ToolArgType.Array => "ARRAY",
-        ToolArgType.Object => "OBJECT",
+        ToolArgType.String or ToolArgType.FilePath or ToolArgType.URL => "string",
+        ToolArgType.Number => "number",
+        ToolArgType.Integer => "integer",
+        ToolArgType.Boolean => "boolean",
+        ToolArgType.Array => "array",
+        ToolArgType.Object => "object",
         
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Tool argument has no declared type."),
     };

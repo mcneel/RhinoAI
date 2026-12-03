@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
+using Rhino.AI.Models;
+
 namespace Rhino.AI;
 
 // NOTE : This harness cannot be used with Desktop CLI Agents
@@ -13,16 +15,19 @@ namespace Rhino.AI;
 /// <summary>
 /// A Rhino specific harness, including all Rhino tooling
 /// </summary>
-public sealed class RhinoHarness : Harness
+public sealed class RhinoHarness : Harness, IDisposable
 {
+
+    private RhinoMcp Router { get; } = new();
 
     public RhinoHarness(PlugIns.PlugInToken token) : base(token)
     {
-        RhinoMcp rhinoMcp = new();
-        AddMcp(rhinoMcp);
+        AddMcp(Router);
 
         // InitSkills();
     }
+
+    public void Dispose() => Router.Dispose();
 
     private string? CachedResolvedRouter { get; set; }
     private string ResolveRouter
@@ -44,7 +49,7 @@ public sealed class RhinoHarness : Harness
         }
     }
 
-    public static List<string> Classifications { get; } = ["Code", "Geometry", "Image", "Other"];
+    public static List<string> Classifications { get; } = ["Code", "Geometry", "Image", "Grasshopper", "Other"];
 
     public override async IAsyncEnumerable<ITurn> StreamLoopAsync(Agent agent, IEnumerable<ITurn> start, [EnumeratorCancellation] CancellationToken token)
     {
@@ -53,45 +58,28 @@ public sealed class RhinoHarness : Harness
             yield return new MessageTurn("Desktop models cannot be used with custom harnesses", RoleType.System);
             yield break;
         }
-        ;
 
-        List<ITurn> turns = start is List<ITurn> s ? s : new(start);
+        List<ITurn> turns = [.. start];
 
-        // Classify the task? Inject some more info
-        if (IsFirstTurn(turns))
+        await AddMcps(turns, token);
+
+        if (IsFirstTurn(start))
         {
-            await AddMcps(turns, token);
-
-            List<ITurn> firstTurns = ShrinkForClassification(turns);
-            string classifyPrompt = "Classify the following task. Return one of the following words to describe it: " +
-                                    "Code\n Geometry\n Image\n Other"; // TODO : Add more classifications
-            firstTurns.Insert(0, new MessageTurn(classifyPrompt, RoleType.System));
-
-            bool done = false;
-            await foreach (ITurn turn in agent.Model!.StreamAsync(this, firstTurns, token))
+            foreach (ITurn classification in await ClassifyRequest(agent, turns, token))
             {
-                if (done) break;
-                if (turn is TurnStart) continue;
-                if (turn is TurnEnd) continue;
-                if (turn is ToolTurn) continue;
-
-                foreach (string classification in Classifications)
-                {
-                    if (!turn.Data.Contains(classification, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (string.Equals(classification, Classifications.Last(), StringComparison.OrdinalIgnoreCase)) continue;
-                    turns.Insert(0, ClassificationPrompt(classification));
-                    done = true;
-                    break;
-                }
+                turns.Add(classification);
+                yield return classification;
             }
-
-            InsertRhinoHarnessPrompt(ref turns);
         }
 
-        if (IsOverMaxContext(turns))
-        {
-            turns = await Compact(agent, turns, token);
-        }
+        InsertRhinoHarnessPrompt(turns);
+
+        // TODO : Resolve
+        // if (IsOverMaxContext(turns))
+        // {
+        //     (turns, int? compactionTokens) = await Compact(agent, turns, token);
+        //     harnessTokens = AddTokens(harnessTokens, compactionTokens);
+        // }
 
         // Should this harness include a custom Loop?
         // It might make sense to refuse certain tool usage
@@ -101,13 +89,47 @@ public sealed class RhinoHarness : Harness
         }
     }
 
+    internal async Task<IEnumerable<ITurn>> ClassifyRequest(Agent agent, List<ITurn> inputTurns, CancellationToken token)
+    {
+        List<ITurn> turns = [];
+        bool done = false;
+
+        List<ITurn> classifyTurns = ShrinkForClassification(inputTurns);
+        string classifyPrompt = $"Classify the following task yourself. Do not use any skills/resources/tools. Return one of the following words to describe it: {string.Join("\n", Classifications)}";
+        classifyTurns.Insert(0, new SystemTurn(classifyPrompt));
+
+        await foreach (ITurn turn in agent.Model!.StreamAsync(this, classifyTurns, token))
+        {
+            if (turn is UsageTurn)
+            {
+                turns.Add(turn);
+                continue;
+            }
+
+            if (done || turn is TurnEnd or TurnStart or ToolTurn or ThinkingTurn) continue;
+
+            foreach (string classification in Classifications)
+            {
+                if (!turn.Data.Contains(classification, StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(classification, Classifications.Last(), StringComparison.OrdinalIgnoreCase)) continue;
+                
+                turns.Add(ClassificationPrompt(classification));
+                done = true;
+                break;
+            }
+        }
+
+        return turns;
+    }
+
     private async Task AddMcps(List<ITurn> turns, CancellationToken token)
     {
         List<string> toolNameList = [];
         foreach (Mcp mcp in Mcps.Values)
         {
             if (!mcp.Enabled) continue;
-            await mcp.InitAsync(token);
+            if (!await mcp.InitAsync(token)) continue;
+
             foreach (ITool tool in mcp.Tools.Values)
             {
                 toolNameList.Add($"{mcp.Name}__{tool.Name}");
@@ -118,7 +140,7 @@ public sealed class RhinoHarness : Harness
                             string.Join("\n", toolNameList) +
                             "---";
 
-        turns.Add(new MessageTurn(toolPrompt, RoleType.System));
+        AddSystemPrompt(turns, toolPrompt);
     }
 
     private static List<ITurn> ShrinkForClassification(List<ITurn> turns)
@@ -150,49 +172,34 @@ public sealed class RhinoHarness : Harness
                 }
             }
 
+            if (turn is ToolResultTurn result && result.Return.Content.Any(c => c is ImageContent))
+            {
+                ToolReturn textOnly = new(result.Return.Content.Where(c => c is not ImageContent), result.Return.Result, result.Return.Guidance);
+                finalTurns.Add(new ToolResultTurn(result.Id, result.Name, textOnly, result.TimeStamp, result.Duration, result.TokenCount));
+                continue;
+            }
+
             finalTurns.Add(turn);
         }
 
         return finalTurns;
     }
-    
-    private static bool InsertRhinoHarnessPrompt(ref List<ITurn> turns)
-    {
-        if (GetPrompt("RhinoHarnessPrompt.md") is string prompt)
-        {
-            turns.Add(new MessageTurn(prompt, RoleType.System));
-            return true;
-        }
-        
-        return false;
-    }
 
     // TODO : This needs way more info
-    private static MessageTurn ClassificationPrompt(string classification)
+    private static ContextTurn ClassificationPrompt(string classification)
     {
         string message = classification.ToLowerInvariant() switch
         {
             "code" => GetPrompt("RhinoHarnessCodePrompt.md"),
             "geometry" => GetPrompt("RhinoHarnessGeometryPrompt.md"),
             "image" => GetPrompt("RhinoHarnessImagePrompt.md"),
+            "grasshopper" => GetPrompt("RhinoHarnessGrasshopperPrompt.md"),
 
             _ => string.Empty
         };
 
-        return new MessageTurn(message, RoleType.System);
+        return new ContextTurn(message);
     }
-
-    private static string GetPrompt(string fileName)
-    {
-        string resourceName = $"Rhino.AI.Prompts.{fileName}";
-        using Stream stream = typeof(RhinoHarness).Assembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidOperationException($"Embedded prompt '{resourceName}' is missing.");
-        using StreamReader reader = new(stream);
-        return reader.ReadToEnd();
-    }
-
-    private static bool IsFirstTurn(IEnumerable<ITurn> start)
-        => !start.Any(t => t is TurnEnd);
 
     private async Task<List<ITurn>> Compact(Agent agent, List<ITurn> turns, CancellationToken token)
     {
@@ -222,16 +229,22 @@ public sealed class RhinoHarness : Harness
         if (compactableTurns.Count <= 0) return turns;
 
         List<ITurn> compactedTurns = [];
+        int inputTokenCount = 0;
+        int outputTokenCount = 0;
 
         // TODO : Wrap this in a while loop? It might require a few compactions depending on the mnodel?
         {
-            // TODO : Include a compaction size goal?
-            compactableTurns.Insert(0, new MessageTurn("The following messages, excluding this one, must be compacted." +
-                                                        "Convert all of them into a summary, excluding any unnecessary information such as tool calls and Turn Ends." +
-                                                        "Do not include this preliminary information in the summary you return."));
+            compactableTurns.Insert(0, new MessageTurn(GetPrompt("CompactionPrompt.md")));
 
             await foreach (ITurn turn in agent.Model!.StreamAsync(this, compactableTurns, token))
             {
+                if (turn is UsageTurn usage)
+                {
+                    inputTokenCount += usage.InputTokens;
+                    outputTokenCount += usage.OutputTokens;
+                    continue;
+                }
+
                 compactedTurns.Add(turn);
             }
         }
@@ -239,9 +252,8 @@ public sealed class RhinoHarness : Harness
         string summary = string.Empty;
         foreach (ITurn compactTurn in compactedTurns)
         {
-            // TODO : Include thinking turns? // if (compactTurn is not ThinkingTurn message) continue;
-            if (compactTurn is not MessageTurn message) continue;
-            summary += message.Data;
+            if (string.IsNullOrEmpty(compactTurn.Data)) continue;
+            summary += compactTurn.Data;
             summary += "\n";
         }
 
@@ -250,7 +262,8 @@ public sealed class RhinoHarness : Harness
             // TODO : Do something about this
         }
 
-        keepTurns.Insert(0, new MessageTurn(summary, RoleType.System));
+        keepTurns.Insert(0, new ContextTurn(summary));
+        keepTurns.Add(new UsageTurn(inputTokenCount, outputTokenCount));
 
         return keepTurns;
     }
@@ -270,5 +283,7 @@ public sealed class RhinoHarness : Harness
 
     //     throw new NotImplementedException("oops");
     // }
+
+    public override Func<IPermissionRequest, CancellationToken, Task>? AskUser { get; set; }
 
 }

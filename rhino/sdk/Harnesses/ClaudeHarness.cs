@@ -1,14 +1,12 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text;
-using System.Text.Json;
 using System.Threading;
-using System.Diagnostics;
 using System.Globalization;
 using System.Threading.Tasks;
 using System.Text.Json.Nodes;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Runtime.CompilerServices;
 
 using Rhino.AI.Models;
@@ -18,42 +16,40 @@ namespace Rhino.AI;
 internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 {
 
-    [Obsolete("This will only be called by MCPs registered in this codebase, not by external MCPs and the harness has no permission requests at present" +
-              "--permission-prompt-tool would resolve this")]
-#pragma warning disable CS0809 // Obsolete member overrides non-obsolete member
-    public override Func<IPermissionRequest, CancellationToken, Task>? AskUser { get; set; }
-#pragma warning restore CS0809 // Obsolete member overrides non-obsolete member
-
     public override async IAsyncEnumerable<ITurn> StreamLoopAsync(Agent agent, IEnumerable<ITurn> start, [EnumeratorCancellation] CancellationToken token)
     {
-        if (agent.Model is not ClaudeDesktopModel claudeModel) yield break;
-        if (!await EnsureLoggedIn(token, claudeModel))
-        {
-            yield return new MessageTurn("Not Logged In", RoleType.System, DateTime.UtcNow, TimeSpan.Zero, 0);
-            yield break;
-        }
+        if (agent.Model is not ClaudeDesktopModel model) yield break;
+        string exePath = model.ExePath ?? throw new FileNotFoundException("Claude CLI not found.");
 
         string prompt = UserLine(start.OfType<MessageTurn>().Last(m => m.Role == RoleType.User));
 
-        using AIProcess process = StartClaude(agent, start, token);
+        List<ITurn> turns = new(start);
 
-        using CancellationTokenRegistration _ = token.Register(() =>
+        Guid sessionId = agent.Config.SessionId == Guid.Empty ? Guid.NewGuid() : agent.Config.SessionId;
+        using ChildProcess process = CreateClaude(agent, exePath, sessionId, turns, token);
+        if (TryStart(process) is ITurn failTurn)
         {
-            try { process.Kill(entireProcessTree: true); } catch (Exception) { }
-        });
+            yield return failTurn;
+            yield break;
+        }
 
-        Task writing = WriteLoopAsync(process, prompt);
+        using CancellationTokenRegistration _ = token.Register(process.Kill);
+
+        Task<IReadOnlyList<RateLimitTurn>> limits = ClaudeUsage.ReadAsync(this, exePath, Config.CurrentWorkingDirectory, token);
+
+        ClaudeControlChannel channel = new(this, agent, process.StandardInput, token);
+        Task writing = channel.SendAsync(prompt);
 
         bool ended = false;
-        await foreach (ITurn turn in StreamLoopAsync(process, token))
+        await foreach (ITurn turn in StreamLoopAsync(process, agent, sessionId, channel, token))
         {
-            while (process.TryPop(out ITurn processTurn))
+            if (turn is TurnEnd)
             {
-                ended |= processTurn is TurnEnd;
-                yield return processTurn;
+                ended = true;
+                foreach (RateLimitTurn limit in await limits.ConfigureAwait(false))
+                    yield return limit;
             }
 
-            ended |= turn is TurnEnd;
             yield return turn;
         }
 
@@ -75,98 +71,14 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
         await process.WaitForExitAsync(token);
 
-        while (process.TryPop(out ITurn processTurn))
-        {
-            ended |= processTurn is TurnEnd;
-            yield return processTurn;
-        }
-
-        if (process.ExitCode != 0)
-        {
-            yield return new TurnEnd(StopReason.Error, $"{process.ExitCode}", DateTime.UtcNow, TimeSpan.Zero, 0);
-            ended = true;
-        }
-
+        // Exit code only when stderr is silent: stderr says why, and "1" does not.
         if (!ended)
-            yield return new TurnEnd(StopReason.Error);
-    }
-
-    private bool LoggedIn { get; set; } = false;
-    private async Task<bool> EnsureLoggedIn(CancellationToken token, ClaudeDesktopModel claudeModel)
-    {
-        if (LoggedIn) return true;
-        try
         {
-            using Process claude = GetClaudeProcess(token, claudeModel);
-            claude.StartInfo.AddArgument("auth");
-            claude.StartInfo.AddArgument("status");
+            foreach (RateLimitTurn limit in await limits.ConfigureAwait(false))
+                yield return limit;
 
-            using CancellationTokenRegistration _ = token.Register(() =>
-            {
-                try { claude.Kill(entireProcessTree: true); } catch (Exception) { }
-            });
-
-            if (!claude.Start()) return LoggedIn;
-
-            List<string> lines = [];
-            while (true)
-            {
-                string? line = await claude.StandardOutput.ReadLineAsync(token).ConfigureAwait(false);
-                if (line is null || line.Length == 0) break;
-                lines.Add(line);
-            }
-
-            await claude.WaitForExitAsync(token);
-
-            string data = string.Join("\n", lines);
-            JsonNode? node = JsonObject.Parse(data);
-            if (node?["loggedIn"]?.GetValue<bool>() == true)
-            {
-                LoggedIn = true;
-                return LoggedIn;
-            }
-            LoggedIn = await LogIn(token, claudeModel);
-            return LoggedIn;
+            yield return new TurnEnd(StopReason.Error, process.ErrorTail ?? $"claude exited with code {process.ExitCode} before finishing the turn.");
         }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private async Task<bool> LogIn(CancellationToken token, ClaudeDesktopModel model)
-    {
-        using Process claude = GetClaudeProcess(token, model);
-        claude.StartInfo.AddArgument("auth");
-        claude.StartInfo.AddArgument("login");
-        claude.StartInfo.AddArgument("--claudeai");
-
-        using CancellationTokenRegistration _ = token.Register(() =>
-        {
-            try { claude.Kill(entireProcessTree: true); } catch (Exception) { }
-        });
-
-        if (!claude.Start()) return false;
-
-        List<string> lines = [];
-        while (true)
-        {
-            string? line = await claude.StandardOutput.ReadLineAsync(token).ConfigureAwait(false);
-            if (line is null || line.Length == 0) break;
-            lines.Add(line);
-        }
-
-        // TODO : What is user closes the browser?
-
-        await claude.WaitForExitAsync(token);
-
-        if (claude.ExitCode == 0) return true;
-
-        // TODO : Handle Failure
-        string data = string.Join("\n", lines);
-        // JsonNode? node = JsonObject.Parse(data);
-
-        return false;
     }
 
     public override async Task<IEnumerable<ITurn>> LoopAsync(Agent agent, IEnumerable<ITurn> start, CancellationToken token)
@@ -182,153 +94,137 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         return turns;
     }
 
-    private Process GetClaudeProcess(CancellationToken token, IModel model)
+    private static ITurn? TryStart(ChildProcess process)
     {
-        ClaudeDesktopModel claudeModel = (ClaudeDesktopModel)model;
-        string exePath = claudeModel.ExePath;
-
-        Process process = new()
+        try
         {
-            EnableRaisingEvents = true,
-            StartInfo = new()
-            {
-                RedirectStandardError = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-
-                FileName = exePath,
-                WorkingDirectory = Config.CurrentWorkingDirectory,
-                CreateNoWindow = true,
-                // ArgumentList
-            }
-        };
-
-        UTF8Encoding utf8 = new(encoderShouldEmitUTF8Identifier: false);
-#if !NET48
-        process.StartInfo.StandardInputEncoding = utf8;
-#endif
-        process.StartInfo.StandardOutputEncoding = utf8;
-        process.StartInfo.StandardErrorEncoding = utf8;
-
-        return process;
+            process.Start();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return new MessageTurn(ex.Message, RoleType.System);
+        }
     }
 
-    private AIProcess StartClaude(Agent agent, IEnumerable<ITurn> start, CancellationToken token)
+    private ChildProcess CreateClaude(Agent agent, string exePath, Guid sessionId, IEnumerable<ITurn> start, CancellationToken token)
     {
-        // TODO : Check agent.Model
-        Process process = GetClaudeProcess(token, agent.Model!);
-
-        process.StartInfo.Environment["MCP_TIMEOUT"] = ((long)McpTimeouts.Startup.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
-
-        process.StartInfo.AddArgument("-p");
-
-        if (agent.Config.SessionId != Guid.Empty)
+        Dictionary<string, string> environment = new()
         {
-            process.StartInfo.AddArgument("--resume");
-        }
-        else
-        {
-            // TODO : If Call fails, this must be un-set
-            agent.Config.SessionId = Guid.NewGuid();
-            process.StartInfo.AddArgument("--session-id");
-        }
+            ["MCP_TIMEOUT"] = ((long)McpTimeouts.Startup.TotalMilliseconds).ToString(CultureInfo.InvariantCulture),
 
-        process.StartInfo.AddArgument(agent.Config.SessionId.ToString()!);
+            // Tool search hides Rhino's tool schemas until the model searches for them.
+            ["ENABLE_TOOL_SEARCH"] = "false",
+        };
 
-        // --allowedTools, --allowed-tools <tools...> Comma or space-separated list of tool names to allow (e.g. "Bash(git *) Edit")
-        string allowedTools = string.Empty;
+        List<string> arguments = [];
 
-        // ALLOW ALL TOOLS DO PERMISSIONS OURSELVES
-        foreach (Mcp mcp in Mcps.Values)
-        {
-            if (!mcp.Enabled) continue;
-            
-            // TODO : Check Permissions.ProhibitedTools()
-            allowedTools += $"mcp__{CoerceMcpName(mcp.Name)}__*";
-            allowedTools += " ";
-        }
-        process.StartInfo.AddArgument("--allowedTools");
-        process.StartInfo.AddArgument(allowedTools);
+        arguments.Add("-p");
 
+        arguments.Add(agent.Config.SessionId == Guid.Empty ? "--session-id" : "--resume");
+        arguments.Add(sessionId.ToString());
 
-        // --disallowedTools, --disallowed-tools <tools...> Comma or space-separated list of tool names to deny (e.g. "Bash(git *) Edit")
-        string disallowedTools = string.Empty;
-        foreach (Permission permission in AIInstances.Preferences.Permissions.ProhibitedTools())
-        {
-            disallowedTools += $"mcp__{CoerceMcpName(permission.McpName)}__{permission.ToolName}";
-            // permission.ArgumentPermissions // TODO : Use these for smarter permissions
-            disallowedTools += " ";
-        }
-        process.StartInfo.AddArgument("--disallowedTools");
-        process.StartInfo.AddArgument(disallowedTools);
+        arguments.Add("--permission-prompt-tool");
+        arguments.Add("stdio");
 
         // Model
         //   --model <model>                       Model for the current session. Provide an alias for the latest model (e.g. 'fable', 'opus', or 'sonnet') or a model's full name (e.g. 'claude-fable-5').
-        process.StartInfo.AddArgument("--model");
-        process.StartInfo.AddArgument(agent.Model!.Name);
+        if (!ModelDefinition.IsDefault(agent.Model?.Name) && !string.IsNullOrEmpty(agent.Model?.Name))
+        {
+            arguments.Add("--model");
+            arguments.Add(agent.Model.Name);
+        }
 
         // --fallback-model <model>              Enable automatic fallback to specified model(s) when the default model is overloaded or not available.
-        process.StartInfo.AddArgument("--fallback-model");
-        process.StartInfo.AddArgument("opus");
+        // process.StartInfo.AddArgument("--fallback-model");
+        // process.StartInfo.AddArgument("opus");
 
-        // --effort <level>                      Effort level for the current session (low, medium, high, xhigh, max)
-        if (!string.IsNullOrEmpty(agent.Config.ModelEffort))
+        // --effort <level> Effort level for the current session (low, medium, high, xhigh, max)
+        if (agent.Definition?.ExplicitEffort is string effort)
         {
-            process.StartInfo.AddArgument("--effort");
-            process.StartInfo.AddArgument(agent.Config.ModelEffort);
+            arguments.Add("--effort");
+            arguments.Add(effort);
         }
 
-        // --strict-mcp-config                   Only use MCP servers from --mcp-config, ignoring all other MCP configurations
-        process.StartInfo.AddArgument("--strict-mcp-config");
-
-        // --mcp-config <configs...>             Load MCP servers from JSON files or strings (space-separated)
-        process.StartInfo.AddArgument("--mcp-config");
-        process.StartInfo.AddArgument(GetMcpJsons(agent));
-
-        // --effort <level>  Effort level for the current session (low, medium, high, xhigh, max)
-        process.StartInfo.AddArgument("--effort");
-        process.StartInfo.AddArgument("high");
-
-        // --prompt-suggestions [value]          Enable prompt suggestions
-        process.StartInfo.AddArgument("--prompt-suggestions");
-        process.StartInfo.AddArgument("false");
-
-        process.StartInfo.AddArgument("--input-format");
-        process.StartInfo.AddArgument("stream-json");
+        arguments.Add("--input-format");
+        arguments.Add("stream-json");
 
         // Output as JSON
-        process.StartInfo.AddArgument("--output-format");
-        process.StartInfo.AddArgument("stream-json");
+        arguments.Add("--output-format");
+        arguments.Add("stream-json");
 
-        process.StartInfo.AddArgument("--verbose");
+        arguments.Add("--verbose");
 
-        if (!agent.Config.UseLocalSettings)
+        if (!agent.UsesLocalSettings)
         {
-            process.StartInfo.AddArgument("--tools");
-            process.StartInfo.AddArgument("");
-            process.StartInfo.AddArgument("--setting-sources");
-            process.StartInfo.AddArgument("");
+            // --allowedTools / --disallowedTools
+            arguments.Add("--allowedTools");
+            arguments.Add(string.Join(" ", AllowedTools(agent)));
+
+            arguments.Add("--disallowedTools");
+            arguments.Add(string.Join(" ", DisallowedTools(agent)));
+
+            // --prompt-suggestions [value]          Enable prompt suggestions
+            arguments.Add("--prompt-suggestions");
+            arguments.Add("false");
+
+            arguments.Add("--tools");
+            arguments.Add("");
+            arguments.Add("--setting-sources");
+            arguments.Add("");
+
+            // --strict-mcp-config                   Only use MCP servers from --mcp-config, ignoring all other MCP configurations
+            arguments.Add("--strict-mcp-config");
+
+            // --mcp-config <configs...>             Load MCP servers from JSON files or strings (space-separated)
+            arguments.Add("--mcp-config");
+            arguments.Add(GetMcpJsons(agent));
+
+            arguments.Add("--append-system-prompt");
+            arguments.Add(CliSystemPrompt(start));
         }
 
-        string systemPrompt = string.Join("\n\n", start.OfType<SystemTurn>().Select(s => s.Prompt));
-        if (systemPrompt.Length > 0)
-        {
-            process.StartInfo.AddArgument("--append-system-prompt");
-            process.StartInfo.AddArgument(systemPrompt);
-        }
+        arguments.Add("--disable-slash-commands");
 
-        process.StartInfo.AddArgument("--disable-slash-commands");
-
-        AIProcess turnProcess = new(process);
-
-        if (!process.Start()) { }
-        process.BeginErrorReadLine();
-
-        return turnProcess;
+        return new(exePath, arguments, Config.CurrentWorkingDirectory, environment, RaiseStandardErrorReceived);
     }
 
-    private static string CoerceMcpName(string mcpName)
-        => mcpName.Replace(' ', '_');
+    // A leased in-memory MCP already runs Rhino's permission chain per call, so letting the CLI ask too would prompt twice.
+    private IEnumerable<string> AllowedTools(Agent agent)
+    {
+        foreach (Mcp mcp in Mcps.Values)
+        {
+            if (!mcp.Enabled) continue;
+
+            if (mcp is MemoryMcp)
+            {
+                yield return $"{WirePrefix(mcp.Name)}*";
+                continue;
+            }
+
+            foreach (string tool in PermissionSet.ToolsAllowedForAnyArguments(agent.Definition, mcp.Name))
+                yield return WirePrefix(mcp.Name) + tool;
+        }
+    }
+
+    private IEnumerable<string> DisallowedTools(Agent agent)
+    {
+        foreach (Mcp mcp in Mcps.Values)
+        {
+            if (!mcp.Enabled) continue;
+
+            IEnumerable<string> denied = AIInstances.Preferences.Permissions.ToolsDeniedForAnyArguments(mcp.Name)
+                .Concat(agent.Definition?.Permissions.ToolsDeniedForAnyArguments(mcp.Name) ?? []);
+            foreach (string tool in denied.Distinct(StringComparer.OrdinalIgnoreCase))
+                yield return WirePrefix(mcp.Name) + tool;
+        }
+    }
+
+    private static Regex NonWireCharacter { get; } = new("[^A-Za-z0-9_-]");
+
+    // Claude swaps every character outside [A-Za-z0-9_-] for '_', one for one, e.g. "claude.ai Google Drive" is mcp__claude_ai_Google_Drive__.
+    internal static string WirePrefix(string mcpName)
+        => $"mcp__{NonWireCharacter.Replace(mcpName, "_")}__";
 
     private static string UserLine(MessageTurn message) => new JsonObject
     {
@@ -343,59 +239,23 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
     private static JsonNode ToBlock(IMessageContent content) => content switch
     {
         TextContent text => new JsonObject { ["type"] = "text", ["text"] = text.Text },
-        ImageContent image => new JsonObject
-        {
-            ["type"] = "image",
-            ["source"] = new JsonObject
-            {
-                ["type"] = "base64",
-                ["media_type"] = image.MediaType,
-                ["data"] = Convert.ToBase64String(image.Bytes),
-            },
-        },
+        ImageContent image => ClaudeSerializationConverter.ImageBlock(image),
         _ => throw new NotSupportedException($"The Claude harness cannot send {content.GetType().Name}."),
     };
 
-    private async Task WriteLoopAsync(AIProcess process, string prompt)
+    private async IAsyncEnumerable<ITurn> StreamLoopAsync(ChildProcess process, Agent agent, Guid launchedSessionId, ClaudeControlChannel channel, [EnumeratorCancellation] CancellationToken token)
     {
-        await process.StandardInput.WriteLineAsync(prompt).ConfigureAwait(false);
-        await process.StandardInput.FlushAsync().ConfigureAwait(false);
-        process.StandardInput.Close();
-    }
-
-    private async IAsyncEnumerable<ITurn> StreamLoopAsync(AIProcess process, [EnumeratorCancellation] CancellationToken token)
-    {
-        string? line;
+        ClaudeStreamParser parser = new(this, launchedSessionId, reported => agent.Config.SessionId = reported, channel.Answer);
         try
         {
+            string? line;
             while ((line = await process.StandardOutput.ReadLineAsync().ConfigureAwait(false)) is not null)
             {
-                if (line.Length == 0)
-                    continue;
-
-                List<ITurn> newturns = [];
-                try
+                foreach (ITurn turn in parser.Parse(line))
                 {
-                    JsonNode? thing = JsonObject.Parse(line);
-                    newturns = thing?["type"]?.GetValue<string>() switch
-                    {
-                        "user" => ParseUser(thing),
-                        "system" => ParseSystem(thing),
-                        "result" => ParseResult(thing),
-                        "assistant" => ParseAssisant(thing),
-                        "rate_limit_event" => ParseRateLimit(thing),
+                    if (turn is TurnEnd)
+                        await channel.CloseAsync().ConfigureAwait(false);
 
-                        _ => []
-                    };
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(ex);
-                }
-
-
-                foreach (ITurn turn in newturns)
-                {
                     yield return turn;
                 }
             }
@@ -406,229 +266,8 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         }
     }
 
-    private List<ITurn> ParseRateLimit(JsonNode thing)
-    {
-        return [];
-    }
-
-    private static DateTime? GetTimestamp(JsonNode node)
-    {
-        string? timestamp = node["timestamp"]?.GetValue<string>();
-        if (!DateTime.TryParse(timestamp, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out DateTime parsed)) return null;
-        return parsed;
-    }
-
-    private List<ITurn> ParseUser(JsonNode node)
-    {
-        JsonNode? message = node["message"];
-        JsonNode? content = message?["content"];
-        if (content is not JsonArray contents) return [];
-
-        DateTime? timestamp = GetTimestamp(node);
-
-        List<ITurn> turns = new(contents.Count);
-        foreach (JsonNode? cont in contents)
-        {
-            ITurn? turn = cont?["type"]?.ToString() switch
-            {
-                "tool_result" => GetToolResultTurn(cont, timestamp),
-
-                _ => null,
-            };
-
-            if (turn is null) continue;
-
-            turns.Add(turn);
-        }
-
-        return turns;
-    }
-
-    private ITurn? GetToolResultTurn(JsonNode content, DateTime? timestamp)
-    {
-        string? id = content["tool_use_id"]?.GetValue<string>();
-        if (string.IsNullOrEmpty(id)) return null;
-
-        JsonNode? contentContent = content["content"];
-
-        JsonValueKind? kind = contentContent?.GetValueKind();
-        if (kind == JsonValueKind.Array)
-        {
-            ToolIdToTool.TryRemove(id, out string? toolName);
-
-            List<string> texts = [];
-            foreach (JsonNode? block in contentContent!.AsArray())
-            {
-                if (block?["type"]?.GetValue<string>() != "text") continue;
-                if (block["text"]?.GetValue<string>() is string text) texts.Add(text);
-            }
-
-            string message = string.Join("\n", texts);
-            ToolReturn toolReturn = content["is_error"]?.GetValue<bool>() == true
-                ? new ToolReturn(message, ToolResult.Failure, null)
-                : ToolReturn.Success(message);
-
-            return new ToolResultTurn(id, toolName ?? "err", toolReturn, timestamp);
-        }
-        else if (kind == JsonValueKind.String)
-        {
-            ToolIdToTool.TryRemove(id, out string? toolName);
-            string? message = contentContent?.GetValue<string>() ?? "no message found";
-
-            ToolReturn toolReturn = content["is_error"]?.GetValue<bool>() == true
-                ? new ToolReturn(message, ToolResult.Failure, null)
-                : ToolReturn.Success(message);
-
-            return new ToolResultTurn(id, toolName ?? "err", toolReturn, timestamp);
-        }
-
-        return null;
-    }
-
-    private static List<ITurn> ParseSystem(JsonNode node)
-    {
-        JsonNode? subTypeNode = node["subtype"];
-        if (subTypeNode is not null)
-        {
-            string? subType = subTypeNode.GetValue<string>();
-
-            // Ignore Hooks for now
-            if (subType is not null && subType.StartsWith("hook_", StringComparison.OrdinalIgnoreCase)) return [];
-
-            // Ignore Init for now - I don't know what to do with it?
-            if (subType is not null && subType.Equals("init", StringComparison.OrdinalIgnoreCase))
-            {
-                return [];
-            }
-        }
-
-        return [];
-    }
-
-    private static List<ITurn> ParseResult(JsonNode node)
-    {
-
-        string? error = null;
-        if (node["is_error"]?.GetValue<bool>() == true)
-        {
-            error = node["result"]?.GetValue<string>();
-        }
-
-        if (node["stop_reason"] is JsonNode stopProp)
-        {
-            string stopReason = stopProp.GetValue<string>();
-            StopReason reason = stopReason.ToLowerInvariant() switch
-            {
-                "end_turn" => StopReason.EndTurn,
-                "tool_use" => StopReason.ToolUse,
-                "max_tokens" => StopReason.MaxTokens,
-                "refusal" => StopReason.Refusal,
-                "error" => StopReason.Error,
-
-                _ => StopReason.Other
-            };
-
-            TimeSpan? duration = node["duration_ms"]?.GetValue<double>() is double ms ? TimeSpan.FromMilliseconds(ms) : null;
-
-            return [new TurnEnd(reason, error, duration: duration)];
-        }
-
-        StopReason endReason = error is null ? StopReason.EndTurn : StopReason.Error;
-        return [new TurnEnd(endReason, error)];
-    }
-
-    private List<ITurn> ParseAssisant(JsonNode node)
-    {
-        JsonNode? message = node["message"];
-        JsonNode? content = message?["content"];
-        if (content is not JsonArray contents) return [];
-
-        // TODO : Input tokens or output tokens?
-        int? tokenCount = message?["usage"]?["input_tokens"]?.GetValue<int>() ?? null;
-
-        DateTime? timestamp = GetTimestamp(node);
-
-        List<ITurn> turns = new(contents.Count);
-        foreach (JsonNode? cont in contents)
-        {
-            ITurn? turn = cont?["type"]?.ToString() switch
-            {
-                "tool_use" => GetToolTurn(cont, timestamp, tokenCount),
-                "thinking" => GetThinking(cont, timestamp, tokenCount),
-                "text" => GetText(cont, timestamp, tokenCount),
-
-                _ => null,
-            };
-
-            if (turn is null) continue;
-
-            // NOTE : Can't ask for permission here, it's already happened
-
-            turns.Add(turn);
-        }
-
-        return turns;
-    }
-
-    private static MessageTurn? GetText(JsonNode content, DateTime? timestamp, int? tokenCount)
-    {
-        string? text = content["text"]?.GetValue<string>();
-        if (string.IsNullOrEmpty(text)) return null;
-        return new MessageTurn(text, RoleType.Assistant, timestamp, tokenCount: tokenCount);
-    }
-
-    private static ThinkingTurn? GetThinking(JsonNode content, DateTime? timestamp, int? tokenCount)
-    {
-        string? thinking = content["thinking"]?.GetValue<string>();
-        if (string.IsNullOrEmpty(thinking)) return null;
-        return new ThinkingTurn(thinking, timestamp: timestamp, tokenCount: tokenCount);
-    }
-
-    private System.Collections.Concurrent.ConcurrentDictionary<string, string> ToolIdToTool { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-    private ToolTurn? GetToolTurn(JsonNode content, DateTime? timestamp, int? tokenCount)
-    {
-        string? id = content["id"]?.GetValue<string>();
-        if (string.IsNullOrEmpty(id)) return null;
-
-        string? name = content["name"]?.GetValue<string>();
-        if (string.IsNullOrEmpty(name)) return null;
-
-        List<IToolArg> args = GetArgs(content["input"]);
-        ToolTurn turn = new(id, name, args, timestamp: timestamp, tokenCount: tokenCount);
-        ToolIdToTool[id] = name;
-        return turn;
-    }
-
-    private static List<IToolArg> GetArgs(JsonNode? node)
-    {
-        List<IToolArg> args = [];
-        if (node is not JsonObject obj) return args;
-
-        foreach (KeyValuePair<string, JsonNode?> kvp in obj)
-        {
-            string propName = kvp.Key;
-            IToolArg? arg = kvp.Value?.GetValueKind() switch
-            {
-                JsonValueKind.String => new ToolString(propName, kvp.Value.GetValue<string>()),
-                JsonValueKind.Number => new ToolNumber(propName, kvp.Value.GetValue<double>()),
-                JsonValueKind.True => new ToolBoolean(propName, true),
-                JsonValueKind.False => new ToolBoolean(propName, false),
-
-                // Null, Undefined, Object, Array (for now)
-
-                _ => null
-            };
-
-            if (arg is null) continue;
-            args.Add(arg);
-        }
-
-        return args;
-    }
-
     // TODO : Pin the MCP protocol era via env var (MCP_PROTOCOL_NEGOTIATION=legacy, undocumented) instead of relying on the discover probe falling back
-    private string GetMcpJsons(Agent agent)
+    internal string GetMcpJsons(Agent agent)
     {
         JsonObject array = new();
 
@@ -636,15 +275,17 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         string mcpJson = string.Empty;
         foreach (Mcp mcp in Mcps.Values)
         {
+            if (!mcp.Enabled) continue;
+
             // TODO : MCP's
             if (mcp is StdioMcp stdioMcp)
             {
                 array[mcp.Name] = new JsonObject()
                 {
                     ["type"] = "stdio",
-                    ["command"] = stdioMcp.ProcessPath.LocalPath
-                    // ["args"] = ""
-                    // ["env"] = ""
+                    ["command"] = stdioMcp.Command,
+                    ["args"] = new JsonArray([.. stdioMcp.Args.Select(arg => JsonValue.Create(arg))]),
+                    ["env"] = new JsonObject(ToNode(stdioMcp.Env))
                 };
             }
             else if (mcp is HttpMcp httpMcp)
@@ -652,11 +293,8 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
                 array[mcp.Name] = new JsonObject()
                 {
                     ["type"] = "http",
-                    ["url"] = httpMcp.Url.AbsoluteUri
-                    // "headers": {
-                    //     "Authorization": "Bearer ${MCP_TOKEN}",
-                    //     "X-Tenant": "mcneel"
-                    // }
+                    ["url"] = httpMcp.Url.AbsoluteUri,
+                    ["headers"] = new JsonObject(ToNode(httpMcp.Headers))
                 };
             }
             else if (mcp is MemoryMcp memoryMcp)
@@ -690,6 +328,15 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         // TODO : Options
         string json = servers.ToJsonString();
         return json;
+    }
+
+    private static IEnumerable<KeyValuePair<string, JsonNode?>> ToNode(IReadOnlyDictionary<string, string> dict)
+    {
+        foreach (KeyValuePair<string, string> kvp in dict)
+        {
+            if (JsonValue.Create(kvp.Value) is not JsonNode node) continue;
+            yield return new KeyValuePair<string, JsonNode?>(kvp.Key, node);
+        }
     }
 
     private List<Mcps.MemoryMcpManager.McpLease> Leases { get; } = [];

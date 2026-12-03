@@ -47,9 +47,8 @@ public class SkillTests
         await agent.SendAsync("first", token);
         await agent.SendAsync("second", token);
 
-        List<SystemTurn> systemTurns = model.Received[1].OfType<SystemTurn>().ToList();
-        Assert.That(systemTurns, Has.Count.EqualTo(1));
-        Assert.That(systemTurns[0].Prompt, Does.Contain("- boxes: How to draw boxes"));
+        List<SystemTurn> skillListings = model.Received[1].OfType<SystemTurn>().Where(s => s.Prompt.Contains("- boxes: How to draw boxes")).ToList();
+        Assert.That(skillListings, Has.Count.EqualTo(1));
     }
 
     [Test, CancelAfter(5000)]

@@ -133,6 +133,7 @@ internal enum ToolError
 
     // Rhino
     RH_Doc_Headless,
+    RH_Doc_Busy,
     RH_View_NotFound,
     RH_Layer_NotFound,
     RH_Object_NotFound,

@@ -20,6 +20,16 @@ export function clockTime(iso: string): string {
   return new Date(then).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 }
 
+export function resetTime(iso: string, now = Date.now()): string {
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return '';
+  const options: Intl.DateTimeFormatOptions =
+    then - now < 24 * 60 * 60 * 1000
+      ? { hour: 'numeric', minute: '2-digit' }
+      : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+  return new Date(then).toLocaleString(locale(), options);
+}
+
 export function formatTokens(count: number): string {
   if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
   if (count >= 1000) return `${(count / 1000).toFixed(count >= 10_000 ? 0 : 1)}k`;
