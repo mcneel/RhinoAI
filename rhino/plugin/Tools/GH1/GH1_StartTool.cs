@@ -9,7 +9,7 @@ internal static class GH1_StartTool
 {
 
     [McpServerTool("g1_start", "Start Grasshopper 1", false, false)]
-    [Description("Starts Grasshopper")]
+    [Description("Opens the Grasshopper 1 editor (the Grasshopper command) with a document on its canvas. The g1_ tools work on Grasshopper 1; Grasshopper 2 has its own g2_ tools.")]
     public static IToolResult Launch(RhinoDoc doc)
     {
         try

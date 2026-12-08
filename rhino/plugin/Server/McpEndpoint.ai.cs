@@ -145,16 +145,22 @@ internal sealed class McpDispatcher
             string.Equals(permission.McpName, ToolCatalogReader.BuiltinServerName, StringComparison.OrdinalIgnoreCase)
             && (permission.ToolName == "*" || string.Equals(permission.ToolName, toolName, StringComparison.OrdinalIgnoreCase)));
 
+    private bool Serves(ToolHandler tool) => tool.Audience switch
+    {
+        ToolAudience.Everyone => true,
+        ToolAudience.PanelOnly => Filtered,
+        ToolAudience.ExternalOnly => !Filtered,
+        _ => false,
+    };
+
     private Task<JsonRpcResponse> HandleToolsList()
     {
-        // In-panel-only tools (e.g. ask_user) are hidden from the external `/`
-        // endpoint; only the in-panel `/agent` endpoint (Filtered) lists them.
         return Task.FromResult(new JsonRpcResponse
         {
             Result = new ListToolsResult
             {
                 Tools = _tools.All
-                    .Where(t => Filtered || !t.InPanelOnly)
+                    .Where(Serves)
                     .Where(t => !Filtered || !IsDenied(t.Name))
                     .Select(t => new ToolDescriptor
                 {
@@ -239,7 +245,7 @@ internal sealed class McpDispatcher
         // In-panel-only tools refuse external (`/`) callers with a plain result
         // rather than a transport error: the call "ran" and told the caller why
         // it cannot help, so an external agent can recover instead of erroring.
-        if (!Filtered && tool.InPanelOnly)
+        if (!Filtered && tool.Audience == ToolAudience.PanelOnly)
             return new JsonRpcResponse
             {
                 Result = new CallToolResult
@@ -253,7 +259,7 @@ internal sealed class McpDispatcher
                 }
             };
 
-        if (Filtered && IsDenied(p.Name))
+        if (Filtered && (tool.Audience == ToolAudience.ExternalOnly || IsDenied(p.Name)))
             return new JsonRpcResponse
             {
                 Error = new JsonRpcError

@@ -44,7 +44,13 @@ internal sealed class ToolRegistry
 
                 string? description = method.GetCustomAttribute<DescriptionAttribute>()?.Description;
                 bool marshalToUi = method.GetCustomAttribute<BackgroundThreadAttribute>() is null;
-                bool inPanelOnly = method.GetCustomAttribute<InPanelOnlyAttribute>() is not null;
+                ToolAudience audience = (method.GetCustomAttribute<InPanelOnlyAttribute>(), method.GetCustomAttribute<ExternalOnlyAttribute>()) switch
+                {
+                    (null, null) => ToolAudience.Everyone,
+                    (not null, null) => ToolAudience.PanelOnly,
+                    (null, not null) => ToolAudience.ExternalOnly,
+                    _ => throw new InvalidOperationException($"MCP tool '{name}' cannot be both [InPanelOnly] and [ExternalOnly]."),
+                };
                 bool recordsUndo = method.GetCustomAttribute<UndoRecordAttribute>() is not null;
 
                 bool canRecordUndo = marshalToUi
@@ -56,7 +62,7 @@ internal sealed class ToolRegistry
                 ToolHandler handler = new(
                     method, name, toolAttr.Title, description,
                     toolAttr.ReadOnly, toolAttr.Destructive,
-                    marshalToUi, inPanelOnly, recordsUndo, services);
+                    marshalToUi, audience, recordsUndo, services);
 
                 if (!registry.ByName.TryAdd(name, handler))
                     throw new InvalidOperationException($"Duplicate MCP tool name: {name}");
@@ -101,9 +107,7 @@ internal sealed class ToolHandler
     public bool ReadOnly { get; }
     public bool Destructive { get; }
 
-    // True for tools that only make sense to the in-Rhino panel agent (the
-    // `/agent` endpoint); the external `/` endpoint hides them and refuses calls.
-    public bool InPanelOnly { get; }
+    public ToolAudience Audience { get; }
 
     private bool RecordsUndo { get; }
 
@@ -112,7 +116,7 @@ internal sealed class ToolHandler
     public ToolHandler(
         MethodInfo method, string name, string? title, string? description,
         bool readOnly, bool destructive,
-        bool marshalToUi, bool inPanelOnly, bool recordsUndo, IServiceProvider services)
+        bool marshalToUi, ToolAudience audience, bool recordsUndo, IServiceProvider services)
     {
         _method = method;
         Name = name;
@@ -121,7 +125,7 @@ internal sealed class ToolHandler
         ReadOnly = readOnly;
         Destructive = destructive;
         _marshalToUi = marshalToUi;
-        InPanelOnly = inPanelOnly;
+        Audience = audience;
         RecordsUndo = recordsUndo;
 
         _parameters = method.GetParameters()

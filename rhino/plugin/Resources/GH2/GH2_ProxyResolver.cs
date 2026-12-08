@@ -29,14 +29,16 @@ internal static class GH2_ProxyResolver
 
     public static GH2_ProxyResolution Resolve(string name, bool includeDeprecated)
     {
+        bool isId = Guid.TryParse(name, out Guid id);
         List<ObjectProxy> all = [];
         foreach (ObjectProxy proxy in ObjectProxies.Proxies)
         {
-            if (string.Equals(proxy.Nomen.Name, name, StringComparison.OrdinalIgnoreCase))
+            if (isId ? proxy.Id == id : string.Equals(proxy.Nomen.Name, name, StringComparison.OrdinalIgnoreCase))
                 all.Add(proxy);
         }
 
         if (all.Count == 0) return new GH2_ProxyResolution.NotFound();
+        if (isId) return new GH2_ProxyResolution.Found(all[0]);
 
         List<ObjectProxy> live = includeDeprecated ? all : all.Where(p => !IsDeprecated(p)).ToList();
         if (live.Count == 0) return new GH2_ProxyResolution.OnlyDeprecated(all);

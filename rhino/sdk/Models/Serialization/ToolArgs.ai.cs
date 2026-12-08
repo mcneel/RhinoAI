@@ -42,11 +42,32 @@ internal static class ToolArgs
 
         try
         {
-            return JsonNode.Parse(json);
+            using JsonDocument document = JsonDocument.Parse(json);
+            return LastWins(document.RootElement);
         }
         catch (JsonException e)
         {
             throw new JsonException($"{vendor} sent malformed arguments for tool '{toolName}': {json}", e);
+        }
+    }
+
+    // Models sometimes repeat a key, and JsonNode.Parse defers that to a throw on first read that ends the whole turn; JSON.parse keeps the last.
+    private static JsonNode? LastWins(JsonElement element)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                JsonObject result = [];
+                foreach (JsonProperty property in element.EnumerateObject())
+                    result[property.Name] = LastWins(property.Value);
+                return result;
+            case JsonValueKind.Array:
+                JsonArray items = [];
+                foreach (JsonElement item in element.EnumerateArray())
+                    items.Add(LastWins(item));
+                return items;
+            default:
+                return JsonValue.Create(element.Clone());
         }
     }
 
