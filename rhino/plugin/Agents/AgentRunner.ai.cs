@@ -373,6 +373,7 @@ internal sealed class AgentRunner : IDisposable
             {
                 AttachmentKind.Image => new ImageContent(attachment.Data, attachment.MediaType),
                 AttachmentKind.TextFile => new TextContent($"```{attachment.Name}\n{Encoding.UTF8.GetString(attachment.Data)}\n```"),
+                _ => throw new ArgumentOutOfRangeException(nameof(message), attachment.Kind, null),
             });
         }
 

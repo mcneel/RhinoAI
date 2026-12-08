@@ -9,6 +9,7 @@ internal static class ImageFit
     {
         AttachmentKind.TextFile => attachment,
         AttachmentKind.Image => FitImage(attachment),
+        _ => throw new ArgumentOutOfRangeException(nameof(attachment), attachment.Kind, null),
     };
 
     private static Attachment? FitImage(Attachment attachment)
