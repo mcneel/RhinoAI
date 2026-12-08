@@ -44,7 +44,6 @@ internal sealed class AgentDetailView : Panel
     {
         Font = SystemFonts.Bold(SystemFonts.Default().Size + NameGrowth),
         PlaceholderText = LOC.STR("Untitled agent"),
-        ToolTip = LOC.STR("Agent name"),
     };
 
     public void FocusName()
@@ -61,7 +60,6 @@ internal sealed class AgentDetailView : Panel
         CheckBox enabled = new()
         {
             Text = LOC.STR("Enabled"),
-            ToolTip = LOC.STR("Turn off to stop using this agent without removing it."),
         };
         enabled.CheckedBinding
             .Convert(isChecked => isChecked ?? false, isOn => (bool?)isOn)
@@ -93,7 +91,7 @@ internal sealed class AgentDetailView : Panel
 
     private SectionBox ModelSection()
     {
-        DropDown choices = new() { Width = DropDownWidth, ToolTip = LOC.STR("New conversations start with this model.") };
+        DropDown choices = new() { Width = DropDownWidth };
         choices.ItemTextBinding = Binding.Property((ModelItemViewModel m) => m.Label);
         bool isFilling = false;
         void Fill()
@@ -131,7 +129,6 @@ internal sealed class AgentDetailView : Panel
         DropDown efforts = new()
         {
             Width = EffortWidth,
-            ToolTip = LOC.STR("How much effort the model puts into each reply. Default leaves it to the model."),
             DataStore = Agent.Efforts,
             ItemTextBinding = Binding.Delegate((string effort) => EffortLabels.Localize(effort)),
         };
@@ -154,7 +151,7 @@ internal sealed class AgentDetailView : Panel
             foreach ((ModelItemViewModel model, RemoveGlyphButton remove) in removes)
             {
                 remove.CanRemove = Agent.CanRemoveModel(model);
-                remove.ToolTip = remove.CanRemove ? LOC.STR("Remove model") : LOC.STR("This is the default model. Choose another default to remove it.");
+                remove.ToolTip = remove.CanRemove ? null : LOC.STR("This is the default model. Choose another default to remove it.");
             }
         }
         void Rebuild()
@@ -204,7 +201,7 @@ internal sealed class AgentDetailView : Panel
     {
         lastId = null;
         if (Agent.Models.Count == 0)
-            return Note(Agent.NoModelsHelp);
+            return Note(LOC.STR("No models yet."));
 
         TableLayout table = new() { Spacing = new Size(6, 6) };
         TableRow header = new(new TableCell(Heading(LOC.STR("Name")), true), new TableCell(Heading(LOC.STR("ID")), true));
@@ -214,9 +211,9 @@ internal sealed class AgentDetailView : Panel
         table.Rows.Add(header);
         foreach (ModelItemViewModel model in Agent.Models)
         {
-            TextBox name = new() { DataContext = model, PlaceholderText = LOC.STR("Model name") };
+            TextBox name = new() { DataContext = model };
             name.TextBinding.BindDataContext((ModelItemViewModel m) => m.Name);
-            TextBox id = new() { DataContext = model, PlaceholderText = LOC.STR("Model ID"), Font = Mono() };
+            TextBox id = new() { DataContext = model, Font = Mono() };
             id.TextBinding.BindDataContext((ModelItemViewModel m) => m.Id);
             RemoveGlyphButton remove = new();
             remove.Click += (_, _) => Agent.RemoveModel(model);
@@ -239,8 +236,7 @@ internal sealed class AgentDetailView : Panel
         {
             DataContext = model,
             Width = OutputLimitWidth,
-            PlaceholderText = LOC.STR("Default"),
-            ToolTip = LOC.STR("The most tokens the model can write in one reply. Leave blank for the default."),
+            PlaceholderText = LOC.STR("Default")
         };
         limit.TextBinding.BindDataContext((ModelItemViewModel m) => m.MaxOutputTokens);
         return limit;
@@ -250,7 +246,6 @@ internal sealed class AgentDetailView : Panel
     {
         Button load = new() { Text = LOC.STR("Load from Server") };
         load.BindDataContext(control => control.Enabled, (AgentItemViewModel m) => m.CanLoadModels, DualBindingMode.OneWay);
-        load.ToolTip = LOC.STR("Ask the server which models it has and add any that are missing.");
         CancellationTokenSource? inFlight = null;
         load.UnLoad += (_, _) => inFlight?.Cancel();
         load.Click += async (_, _) =>
@@ -326,7 +321,6 @@ internal sealed class AgentDetailView : Panel
         CheckBox ownSettings = new()
         {
             Text = LOC.STR("Use local settings"),
-            ToolTip = LOC.STR("Run the app as you have set it up, with your own settings, sign-in, tools, and MCP servers. Rhino adds none of its own tools or instructions."),
         };
         ownSettings.CheckedBinding
             .Convert(isChecked => isChecked ?? false, isOn => (bool?)isOn)
@@ -337,7 +331,6 @@ internal sealed class AgentDetailView : Panel
             Spacing = new Size(0, 6),
             Rows =
             {
-                new TableRow(Note(LOC.STR("Rhino uses the first path that exists."))),
                 new TableRow(rows),
                 new TableRow(new StackLayout { Orientation = Orientation.Horizontal, Spacing = 6, Items = { add, browse } }),
                 new TableRow(new Panel { Padding = new Padding(0, 6, 0, 0), Content = ownSettings }),
@@ -355,7 +348,7 @@ internal sealed class AgentDetailView : Panel
         {
             TextBox text = new() { DataContext = path, Font = Mono() };
             text.TextBinding.BindDataContext((SearchPathItemViewModel m) => m.Text);
-            RemoveGlyphButton remove = new() { ToolTip = LOC.STR("Remove path") };
+            RemoveGlyphButton remove = new();
             remove.Click += (_, _) => cli.Remove(path);
             table.Rows.Add(new TableRow(new TableCell(text, true), new TableCell(Centred(remove))));
         }
@@ -376,11 +369,7 @@ internal sealed class AgentDetailView : Panel
         Button keyButton = new();
         keyButton.TextBinding.BindDataContext((ApiConnectionViewModel m) => m.KeyButtonText, DualBindingMode.OneWay);
         keyButton.BindDataContext(control => control.Enabled, (ApiConnectionViewModel m) => m.IsKeyButtonEnabled, DualBindingMode.OneWay);
-        keyButton.BindDataContext(control => control.ToolTip, (ApiConnectionViewModel m) => m.KeyButtonToolTip, DualBindingMode.OneWay);
         keyButton.Click += (_, _) => api.PressKeyButton();
-
-        Label keyStatus = Note();
-        keyStatus.TextBinding.BindDataContext((ApiConnectionViewModel m) => m.KeyStatus, DualBindingMode.OneWay);
 
         return new TableLayout
         {
@@ -393,7 +382,6 @@ internal sealed class AgentDetailView : Panel
                 new TableRow(Centred(protocol)),
                 new TableRow(new Panel { Padding = new Padding(0, 6, 0, 0), Content = Heading(LOC.STR("API key")) }),
                 new TableRow(new TableLayout { Spacing = new Size(6, 0), Rows = { new TableRow(new TableCell(key, true), new TableCell(Centred(keyButton))) } }),
-                new TableRow(keyStatus),
             },
         };
     }
@@ -422,7 +410,6 @@ internal sealed class AgentDetailView : Panel
     private static EnumDropDown<ProtocolKind> ProtocolDropDown() => new()
     {
         GetText = ProtocolLabel,
-        ToolTip = LOC.STR("The request format the server expects. Default uses the vendor's own format."),
     };
 
     private static string ProtocolLabel(ProtocolKind protocol) => protocol switch
@@ -477,7 +464,6 @@ internal sealed class AgentDetailView : Panel
         {
             Wrap = true,
             Height = PromptHeight,
-            ToolTip = LOC.STR("Sent as a system prompt at the start of each conversation."),
         };
         prompt.TextBinding.BindDataContext((AgentItemViewModel m) => m.Prompt);
 
@@ -489,7 +475,6 @@ internal sealed class AgentDetailView : Panel
     private Control RemoveRow()
     {
         Button remove = new() { Text = LOC.STR("Remove") };
-        remove.BindDataContext(control => control.ToolTip, (AgentItemViewModel m) => m.RemoveToolTip, DualBindingMode.OneWay);
         remove.Click += (_, _) => AgentRemoval.Confirm(this, Page, Agent);
         return new TableLayout(new TableRow(new TableCell(null, true), new TableCell(remove)));
     }

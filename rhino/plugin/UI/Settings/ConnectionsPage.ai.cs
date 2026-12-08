@@ -45,7 +45,6 @@ internal sealed class ConnectionsPage : Panel
 
         Label status = new() { TextColor = Palette.Secondary };
         status.TextBinding.BindDataContext((ConnectionsPageViewModel m) => m.ServerStatus, DualBindingMode.OneWay);
-        status.ToolTip = dot.ToolTip = LOC.STR("While it runs, apps work in this Rhino. When it is off, they start a separate Rhino (Advanced sets which version).");
 
         Label problem = new() { TextColor = Palette.Danger, Wrap = WrapMode.Word };
         problem.TextBinding.BindDataContext((ConnectionsPageViewModel m) => m.ServerProblemText, DualBindingMode.OneWay);
@@ -70,7 +69,6 @@ internal sealed class ConnectionsPage : Panel
 
         Button action = new() { Width = ActionWidth };
         action.TextBinding.BindDataContext((ConnectionsPageViewModel m) => m.ServerAction, DualBindingMode.OneWay);
-        action.BindDataContext(control => control.ToolTip, (ConnectionsPageViewModel m) => m.ServerActionToolTip, DualBindingMode.OneWay);
         action.BindDataContext(control => control.Enabled, (ConnectionsPageViewModel m) => m.CanToggleServer, DualBindingMode.OneWay);
         action.Click += (_, _) => Model.ToggleServer();
 
@@ -86,18 +84,16 @@ internal sealed class ConnectionsPage : Panel
         {
             StartupBox(
                 LOC.STR("Start the MCP server when Rhino starts"),
-                LOC.STR("Lets apps work in this Rhino without you clicking Start. Takes effect the next time Rhino starts."),
                 m => m.AutoStart),
             StartupBox(
                 LOC.STR("Load AI-created commands when Rhino starts"),
-                LOC.STR("Brings back the commands agents made for you in earlier sessions. Takes effect the next time Rhino starts."),
                 m => m.AutoLoadCommands),
         },
     };
 
-    private static CheckBox StartupBox(string text, string toolTip, Expression<Func<ConnectionsPageViewModel, bool>> setting)
+    private static CheckBox StartupBox(string text, Expression<Func<ConnectionsPageViewModel, bool>> setting)
     {
-        CheckBox box = new() { Text = text, ToolTip = toolTip };
+        CheckBox box = new() { Text = text };
         box.CheckedBinding
             .Convert(isChecked => isChecked ?? false, isOn => (bool?)isOn)
             .BindDataContext(setting);
@@ -127,7 +123,6 @@ internal sealed class ConnectionsPage : Panel
 
         Button action = new() { Width = ActionWidth };
         action.TextBinding.BindDataContext((ExternalAgentItemViewModel m) => m.ActionText, DualBindingMode.OneWay);
-        action.BindDataContext(control => control.ToolTip, (ExternalAgentItemViewModel m) => m.ActionToolTip, DualBindingMode.OneWay);
         action.BindDataContext(control => control.Visible, (ExternalAgentItemViewModel m) => m.HasAction, DualBindingMode.OneWay);
         action.Click += (_, _) => Model.ToggleAgent(agent);
 
@@ -243,7 +238,6 @@ internal sealed class ConnectionsPage : Panel
             Spacing = new Size(0, 10),
             Rows =
             {
-                new TableRow(Note(LOC.STR("They go into the snippet and into apps you add Rhino to here, and are not saved. To update an app that already has Rhino, click Remove, then Add."))),
                 new TableRow(fields),
             },
         };
@@ -259,18 +253,12 @@ internal sealed class ConnectionsPage : Panel
         {
             DataContext = option,
             PlaceholderText = option.Placeholder,
-            ToolTip = option.Help,
             Width = FieldWidth,
         };
         field.TextBinding.BindDataContext((RouterOptionItemViewModel m) => m.Value);
 
-        StackLayout text = new()
-        {
-            Spacing = 1,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Items = { new Label { Text = option.Label, Font = SystemFonts.Bold() }, Note(option.Help) },
-        };
-        return new TableRow(new TableCell(text, true), Centred(field));
+        Label text = new() { Text = option.Label, Font = SystemFonts.Bold() };
+        return new TableRow(new TableCell(Centred(text), true), Centred(field));
     }
 
     private static Control CopyHeader(string text, TextArea source)

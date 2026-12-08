@@ -4,8 +4,6 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
-using Rhino.UI;
-
 namespace Rhino.AI;
 
 // The single funnel every surface (command, command-line interceptor, panel) routes through,
@@ -140,7 +138,7 @@ internal static class AgentDispatch
 
         if (agent.Conversation.IsSessionLost)
         {
-            RhinoApp.WriteLine(string.Format(LOC.STR("[{0}] this conversation can't be continued. Start a new conversation to keep working."), agent.Name));
+            RhinoApp.WriteLine($"[{agent.Name}] this conversation can't be continued. Start a new conversation to keep working.");
             return false;
         }
 

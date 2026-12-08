@@ -527,7 +527,7 @@ internal partial class AIPanelViewModel : IDisposable
     {
         if (PanelLinks.Parse(link) is not { } uri)
         {
-            Bridge.Post(new NoticeEvent("error", string.Format(LOC.STR("Could not open \"{0}\". Only web, email and file links can be opened."), link)));
+            Bridge.Post(new NoticeEvent("error", $"Could not open \"{link}\". Only web, email and file links can be opened."));
             return false;
         }
 
@@ -540,7 +540,7 @@ internal partial class AIPanelViewModel : IDisposable
         catch (Exception ex)
         {
             HostUtils.ExceptionReport("rhino-ai: opening a panel link", ex);
-            Bridge.Post(new NoticeEvent("error", string.Format(LOC.STR("Could not open \"{0}\"."), link)));
+            Bridge.Post(new NoticeEvent("error", $"Could not open \"{link}\"."));
             return false;
         }
     }

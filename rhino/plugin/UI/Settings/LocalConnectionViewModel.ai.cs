@@ -35,8 +35,7 @@ internal sealed class LocalConnectionViewModel : AgentConnectionViewModel
 
     public string ModelsRoute { get; }
 
-    public override AgentStatus Check => HostCheck.Of(host, LOC.STR("Enter the server URL so Rhino knows where to connect."))
-        ?? new AgentStatus(AgentStatusKind.Ready, string.Format(LOC.STR("Rhino sends requests to {0}. Make sure the server is running when you chat."), host.Trim()));
+    public override AgentStatus Check => HostCheck.Of(host) ?? new AgentStatus(AgentStatusKind.Ready, null);
 
     public override ConnectionDraft ToDraft() => new LocalConnectionDraft(host, Protocol, ModelsRoute);
 

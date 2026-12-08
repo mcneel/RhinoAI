@@ -227,11 +227,11 @@ internal sealed class McpServerDialogViewModel : SimpleViewModel
         switch (McpServerEntry.Read(json))
         {
             case ServerResult<IReadOnlyList<NamedServer>>.Failed failed:
-                SetFormNote(string.Format(LOC.STR("The form cannot show this JSON. {0}"), Describe(failed.Problem)));
+                SetFormNote($"The form cannot show this JSON. {Describe(failed.Problem)}");
                 break;
 
             case ServerResult<IReadOnlyList<NamedServer>>.Ok { Value.Count: > 1 } many:
-                SetFormNote(string.Format(LOC.STR("The JSON has {0} servers, and the form shows one at a time. Add them from the JSON tab."), many.Value.Count));
+                SetFormNote($"The JSON has {many.Value.Count} servers, and the form shows one at a time. Add them from the JSON tab.");
                 break;
 
             case ServerResult<IReadOnlyList<NamedServer>>.Ok ok when McpServerEntry.ToFields(ok.Value[0]) is McpServerFields fields:
@@ -301,16 +301,16 @@ internal sealed class McpServerDialogViewModel : SimpleViewModel
         ServerProblem.CommandMissing missing => string.Format(LOC.STR("\"{0}\" needs a command."), missing.Name),
         ServerProblem.UrlInvalid { Name.Length: 0 } => LOC.STR("Enter a URL that starts with http or https."),
         ServerProblem.UrlInvalid invalid => string.Format(LOC.STR("\"{0}\" needs a URL that starts with http or https."), invalid.Name),
-        ServerProblem.ValueInvalid invalid => string.Format(LOC.STR("\"{0}\" has a \"{1}\" value that cannot be read."), invalid.Name, invalid.Key),
+        ServerProblem.ValueInvalid invalid => $"\"{invalid.Name}\" has a \"{invalid.Key}\" value that cannot be read.",
         ServerProblem.TypeUnsupported unsupported => string.Format(LOC.STR("\"{0}\" has the type \"{1}\". Only \"stdio\" and \"http\" servers are supported."), unsupported.Name, unsupported.Type),
         ServerProblem.SettingsUnused unused => string.Format(LOC.STR("\"{0}\" has settings that are not supported: {1}. Remove them to save."), unused.Name, string.Join(", ", unused.Keys)),
         ServerProblem.BadLine { Field: McpServerField.Environment } line => string.Format(LOC.STR("Environment line {0} needs the form KEY=value."), line.Line),
         ServerProblem.BadLine line => string.Format(LOC.STR("Headers line {0} needs the form Name: value."), line.Line),
         ServerProblem.JsonInvalid invalid => string.Format(LOC.STR("The JSON is not valid: {0}"), invalid.Message),
-        ServerProblem.JsonNotObject => LOC.STR("The JSON needs to be an object."),
+        ServerProblem.JsonNotObject => "The JSON needs to be an object.",
         ServerProblem.NoServers => LOC.STR("The JSON has no servers."),
         ServerProblem.Unnamed => LOC.STR("Give the server a name by putting its settings inside a named key."),
-        ServerProblem.NotAnObject notObject => string.Format(LOC.STR("\"{0}\" needs to be a JSON object."), notObject.Name),
+        ServerProblem.NotAnObject notObject => $"\"{notObject.Name}\" needs to be a JSON object.",
         _ => throw new InvalidOperationException("Unknown server problem."),
     };
 }

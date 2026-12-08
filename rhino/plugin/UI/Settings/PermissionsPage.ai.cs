@@ -35,18 +35,11 @@ internal sealed class PermissionsPage : Panel
         SegmentedPicker<Permissability> picker = PermissionChoices.Picker();
         picker.ValueBinding.BindDataContext((PermissionsPageViewModel m) => m.DefaultPermission);
 
-        Label help = new()
-        {
-            Text = LOC.STR("Tools you have not set yourself use this."),
-            TextColor = Palette.Secondary,
-            Wrap = WrapMode.Word,
-        };
-
         StackLayout text = new()
         {
             Spacing = 2,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Items = { Heading(LOC.STR("Default permission")), help },
+            Items = { Heading(LOC.STR("Default permission")) },
         };
 
         return new TableLayout
@@ -61,7 +54,6 @@ internal sealed class PermissionsPage : Panel
         Button add = new()
         {
             Text = LOC.STR("Add MCP"),
-            ToolTip = LOC.STR("Add an MCP server"),
         };
         add.Click += (_, _) => ShowServerDialog(null);
 
@@ -135,7 +127,7 @@ internal sealed class PermissionsPage : Panel
     private Control PlugInsList()
     {
         if (Model.PlugIns.Count == 0)
-            return new Label { Text = LOC.STR("No plug-ins add tools or skills yet."), TextColor = Palette.Secondary };
+            return new Label { Text = LOC.STR("No plug-ins."), TextColor = Palette.Secondary };
 
         GridView grid = new()
         {
@@ -266,7 +258,6 @@ internal sealed class PermissionsPage : Panel
             CheckBox box = new()
             {
                 Text = LOC.STR("Enabled"),
-                ToolTip = LOC.STR("Let agents use this plug-in's tools and skills."),
             };
             box.CheckedBinding
                 .Convert(isChecked => isChecked ?? false, isTrusted => (bool?)isTrusted)

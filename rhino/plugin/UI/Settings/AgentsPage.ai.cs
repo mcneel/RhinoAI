@@ -47,7 +47,7 @@ internal sealed class AgentsPage : Panel
         {
             Rows =
             {
-                new TableRow(Banner(Note(LOC.STR("Internet access is off in Rhino. Agents cannot connect until you turn it on again in Rhino Options."), Palette.Warning), model.IsOffline)),
+                new TableRow(Banner(Note(LOC.STR("Internet access is disabled."), Palette.Warning), model.IsOffline)),
                 new TableRow(PageProblem()),
                 new TableRow(new TableLayout
                 {
@@ -100,7 +100,7 @@ internal sealed class AgentsPage : Panel
         {
             Detail.Content = new Label
             {
-                Text = Model.IsEmpty ? LOC.STR("No agents yet. Add an agent to start working with AI in Rhino.") : string.Empty,
+                Text = Model.IsEmpty ? LOC.STR("No agents.") : string.Empty,
                 TextColor = Palette.Secondary,
                 TextAlignment = TextAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -123,7 +123,7 @@ internal sealed class AgentsPage : Panel
     {
         DialogResult answer = Eto.Forms.MessageBox.Show(
             this,
-            LOC.STR("This removes every agent, including any you added, and restores the built-in agents with their original settings. Saved API keys are kept. This cannot be undone."),
+            LOC.STR("Removes all agents and restores the built-in ones. Saved API keys are kept."),
             LOC.STR("Reset Agents?"),
             MessageBoxButtons.YesNo,
             MessageBoxType.Warning,
@@ -137,7 +137,7 @@ internal sealed class AgentsPage : Panel
     {
         DialogResult answer = Eto.Forms.MessageBox.Show(
             this,
-            LOC.STR("This puts back the agent's original name, connection, models, and prompt. Saved API keys are kept. Changes apply when you click OK."),
+            LOC.STR("Reverts the agent back to its original settings. Saved API keys are kept."),
             string.Format(LOC.STR("Restore {0} to Defaults?"), agent.DisplayName),
             MessageBoxButtons.YesNo,
             MessageBoxType.Question,
@@ -207,7 +207,6 @@ internal sealed class AgentsPage : Panel
             DefaultStar star = new();
             star.IsDefaultBinding.BindDataContext((AgentItemViewModel m) => m.IsDefault, DualBindingMode.OneWay);
             star.IsAvailableBinding.BindDataContext((AgentItemViewModel m) => m.Enabled, DualBindingMode.OneWay);
-            star.BindDataContext(control => control.ToolTip, (AgentItemViewModel m) => m.StarToolTip, DualBindingMode.OneWay);
             star.Pressed += (_, _) =>
             {
                 if (star.DataContext is AgentItemViewModel agent)

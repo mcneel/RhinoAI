@@ -8,7 +8,7 @@ internal enum StatusTone { Ok, Warn, Neutral }
 
 internal enum AgentStatusKind { Ready, NotFound, NeedsKey, NeedsUrl, NeedsModel, Disabled, Offline, MacOnly, WindowsOnly }
 
-internal sealed record AgentStatus(AgentStatusKind Kind, string Why);
+internal sealed record AgentStatus(AgentStatusKind Kind, string? Why);
 
 internal static class AgentStatuses
 {
@@ -29,8 +29,8 @@ internal static class AgentStatuses
         AgentStatusKind.NeedsModel => LOC.STR("Needs a model"),
         AgentStatusKind.Disabled => LOC.STR("Disabled"),
         AgentStatusKind.Offline => LOC.STR("Offline"),
-        AgentStatusKind.MacOnly => LOC.STR("Mac only"),
-        AgentStatusKind.WindowsOnly => LOC.STR("Windows only"),
+        AgentStatusKind.MacOnly => "Mac only",
+        AgentStatusKind.WindowsOnly => "Windows only",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 

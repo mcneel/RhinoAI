@@ -86,7 +86,7 @@ internal static class AgentDefinitionBuilder
         definition.ApiKey = value;
         return Stasher.TryGetSecret(keyName, out string? stored) && string.Equals(stored, value, StringComparison.Ordinal)
             ? null
-            : KeyProblem(draft, "key", string.Format(LOC.STR("Rhino could not save the API key for {0}."), draft.Name.Trim()));
+            : KeyProblem(draft, "key", $"Rhino could not save the API key for {draft.Name.Trim()}.");
     }
 
     private static SettingsProblem? Forget(HttpAgentDefinition definition, AgentDraft draft)
@@ -96,7 +96,7 @@ internal static class AgentDefinitionBuilder
 
         definition.ApiKey = null;
         return Stasher.TryGetSecret(keyName, out _)
-            ? KeyProblem(draft, "key", string.Format(LOC.STR("Rhino could not remove the API key for {0}."), draft.Name.Trim()))
+            ? KeyProblem(draft, "key", $"Rhino could not remove the API key for {draft.Name.Trim()}.")
             : null;
     }
 

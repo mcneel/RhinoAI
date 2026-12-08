@@ -13,7 +13,7 @@ internal static class SettingsValidator
             problems.AddRange(AgentProblems(agent, names, ids));
 
         if (defaultAgentId is string preferred && !agents.Any(agent => agent.Id == preferred))
-            problems.Add(new SettingsProblem(null, "defaultAgentId", LOC.STR("The default agent must be one of your agents.")));
+            problems.Add(new SettingsProblem(null, "defaultAgentId", "The default agent must be one of your agents."));
 
         return problems;
     }
@@ -24,9 +24,9 @@ internal static class SettingsValidator
         void Add(string? field, string message) => problems.Add(new SettingsProblem(agent.Id, field, message));
 
         if (!Guid.TryParse(agent.Id, out Guid id))
-            Add(null, LOC.STR("This agent has an invalid ID."));
+            Add(null, "This agent has an invalid ID.");
         else if (!takenIds.Add(id))
-            Add(null, LOC.STR("Another agent has the same ID."));
+            Add(null, "Another agent has the same ID.");
 
         string name = agent.Name.Trim();
         if (name.Length == 0)
@@ -35,7 +35,7 @@ internal static class SettingsValidator
             Add("name", LOC.STR("Another agent already has this name."));
 
         if (agent.Vendor.Trim().Length == 0)
-            Add("vendor", LOC.STR("Choose a vendor."));
+            Add("vendor", "Choose a vendor.");
 
         switch (agent.Connection)
         {
@@ -57,7 +57,7 @@ internal static class SettingsValidator
                 if (!HttpAddress.IsValid(local.Host))
                     Add("host", LOC.STR("Enter a full http or https address."));
                 if (local.ModelsRoute.Trim().Length == 0)
-                    Add("modelsRoute", LOC.STR("Enter the route that lists the models, such as /v1/models."));
+                    Add("modelsRoute", "Enter the route that lists the models, such as /v1/models.");
                 break;
 
             default:
@@ -82,7 +82,7 @@ internal static class SettingsValidator
 
         string defaultModel = agent.DefaultModelId?.Trim() ?? string.Empty;
         if (defaultModel.Length > 0 && !modelIds.Any(modelId => string.Equals(modelId, defaultModel, StringComparison.OrdinalIgnoreCase)))
-            Add("defaultModelId", LOC.STR("The default model must be one of this agent's models."));
+            Add("defaultModelId", "The default model must be one of this agent's models.");
 
         return problems;
     }

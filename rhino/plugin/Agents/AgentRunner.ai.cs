@@ -163,7 +163,7 @@ internal sealed class AgentRunner : IDisposable
         else if (model is DesktopModel)
             Conversation.NoteSystem(string.Format(LOC.STR("Could not find the {0} CLI."), Name));
         else
-            Conversation.NoteSystem(string.Format(LOC.STR("{0} does not need a sign-in. API keys are set in AI settings."), Name));
+            Conversation.NoteSystem($"{Name} does not need a sign-in. API keys are set in AI settings.");
     }
 
     public async Task<UsageReading> ReadUsageAsync()

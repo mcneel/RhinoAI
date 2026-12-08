@@ -17,9 +17,8 @@ internal sealed class UsagePage : Panel
         UsageChart chart = new();
         chart.DataBinding.BindDataContext((UsagePageViewModel m) => m.Chart, DualBindingMode.OneWay);
         chart.EmptyTextBinding.BindDataContext((UsagePageViewModel m) => m.EmptyText, DualBindingMode.OneWay);
-        chart.TotalToolTipBinding.BindDataContext((UsagePageViewModel m) => m.TotalToolTip, DualBindingMode.OneWay);
 
-        UsageBadges plugIns = new(model.Toggle, model.IconOf) { ToolTip = LOC.STR("Select plug-ins to chart only their usage.") };
+        UsageBadges plugIns = new(model.Toggle, model.IconOf);
         plugIns.BadgesBinding.BindDataContext((UsagePageViewModel m) => m.Badges, DualBindingMode.OneWay);
         plugIns.SelectedBinding.BindDataContext((UsagePageViewModel m) => m.SelectedPlugIns, DualBindingMode.OneWay);
 

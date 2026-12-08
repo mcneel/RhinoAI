@@ -31,8 +31,6 @@ internal sealed class ExternalAgentItemViewModel : SimpleViewModel
 
     public string ActionText => state == InstallState.Installed ? LOC.STR("Remove") : LOC.STR("Add");
 
-    public string ActionToolTip => string.Format(state == InstallState.Installed ? LOC.STR("Remove Rhino from {0}") : LOC.STR("Add Rhino to {0}. Restart {0} to use it."), Name);
-
     public string ActionMenuText => string.Format(state == InstallState.Installed ? LOC.STR("Remove Rhino from {0}") : LOC.STR("Add Rhino to {0}"), Name);
 
     public AgentProblem? Problem
@@ -101,10 +99,10 @@ internal sealed class ExternalAgentItemViewModel : SimpleViewModel
     private string Describe(AgentProblem current) => (current.Change, current.Failure) switch
     {
         (_, AgentFailure.NotFound) => string.Format(LOC.STR("{0} was not found. Looked for {1}."), Name, Client.AppPath),
-        (AgentChange.Add, AgentFailure.Unsupported) => string.Format(LOC.STR("Could not add Rhino to {0}. Its config is in a shape that cannot be edited safely, so add the snippet by hand."), Name),
-        (AgentChange.Add, AgentFailure.Failed) => string.Format(LOC.STR("Could not add Rhino to {0}. The command history has the details."), Name),
-        (AgentChange.Remove, AgentFailure.Unsupported) => string.Format(LOC.STR("Could not remove Rhino from {0}. Its config is in a shape that cannot be edited safely, so remove the rhino entry by hand."), Name),
-        (AgentChange.Remove, AgentFailure.Failed) => string.Format(LOC.STR("Could not remove Rhino from {0}. The command history has the details."), Name),
+        (AgentChange.Add, AgentFailure.Unsupported) => $"Could not add Rhino to {Name}. Its config is in a shape that cannot be edited safely, so add the snippet by hand.",
+        (AgentChange.Add, AgentFailure.Failed) => $"Could not add Rhino to {Name}. The command history has the details.",
+        (AgentChange.Remove, AgentFailure.Unsupported) => $"Could not remove Rhino from {Name}. Its config is in a shape that cannot be edited safely, so remove the rhino entry by hand.",
+        (AgentChange.Remove, AgentFailure.Failed) => $"Could not remove Rhino from {Name}. The command history has the details.",
         _ => throw new ArgumentOutOfRangeException(nameof(current), current, null),
     };
 
@@ -113,7 +111,7 @@ internal sealed class ExternalAgentItemViewModel : SimpleViewModel
         if (!SetProperty(ref state, next, nameof(Text)))
             return;
 
-        foreach (string property in new[] { nameof(ToolTip), nameof(HasAction), nameof(ActionText), nameof(ActionToolTip) })
+        foreach (string property in new[] { nameof(ToolTip), nameof(HasAction), nameof(ActionText) })
             RaisePropertyChanged(property);
     }
 }

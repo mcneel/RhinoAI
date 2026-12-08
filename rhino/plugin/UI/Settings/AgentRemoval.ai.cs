@@ -10,7 +10,7 @@ internal static class AgentRemoval
     {
         DialogResult answer = Eto.Forms.MessageBox.Show(
             parent,
-            agent.RemoveToolTip,
+            agent.RemoveNote,
             string.Format(LOC.STR("Remove {0}?"), agent.DisplayName),
             MessageBoxButtons.YesNo,
             MessageBoxType.Question,

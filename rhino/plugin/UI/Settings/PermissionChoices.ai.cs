@@ -15,17 +15,14 @@ internal static class PermissionChoices
 
     public static int PickerWidth { get; } = SegmentedPicker<Permissability>.PreferredWidth(Segments);
 
-    public static SegmentedPicker<Permissability> Picker() => new(Segments, Permissability.Unset)
-    {
-        ToolTip = LOC.STR("Allow runs the tool without asking. Ask checks with you each time. Block never runs it."),
-    };
+    public static SegmentedPicker<Permissability> Picker() => new(Segments, Permissability.Unset);
 
     public static string Label(Permissability choice) => choice switch
     {
         Permissability.Always => LOC.STR("Allow"),
         Permissability.Ask => LOC.STR("Ask"),
         Permissability.Deny => LOC.STR("Block"),
-        Permissability.Unset => throw new ArgumentOutOfRangeException(nameof(choice), choice, "Unset has no label."),
-        _ => throw new ArgumentOutOfRangeException(nameof(choice), choice, null),
+        
+        _ => "Unknown"
     };
 }

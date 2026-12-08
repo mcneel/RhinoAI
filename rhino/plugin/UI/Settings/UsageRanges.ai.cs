@@ -14,10 +14,7 @@ internal static class UsageRanges
         Segment(UsageRange.AllTime, LOC.STR("All time")),
     ];
 
-    public static SegmentedPicker<UsageRange> Picker() => new(Segments, UsageRange.Week)
-    {
-        ToolTip = LOC.STR("Week and Month count back 7 and 30 days, including today."),
-    };
+    public static SegmentedPicker<UsageRange> Picker() => new(Segments, UsageRange.Week);
 
     private static Segment<UsageRange> Segment(UsageRange range, string label)
         => new(range, label, SegmentIcon.None, new SegmentStyle.Neutral());

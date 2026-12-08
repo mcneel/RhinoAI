@@ -21,7 +21,7 @@ internal static class ModelsFetcher
     {
         string address = host.Trim().TrimEnd('/') + "/" + modelsRoute.Trim().TrimStart('/');
         if (HttpAddress.Parse(address) is not Uri uri)
-            return Failed(LOC.STR("\"{0}\" is not a valid address."), address);
+            return Failed("\"{0}\" is not a valid address.", address);
 
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         deadline.CancelAfter(FetchTimeout);
@@ -45,7 +45,7 @@ internal static class ModelsFetcher
         }
         catch (JsonException)
         {
-            return Failed(LOC.STR("{0} did not answer with a list of models."), address);
+            return Failed("{0} did not answer with a list of models.", address);
         }
     }
 
@@ -54,7 +54,7 @@ internal static class ModelsFetcher
         if (root.ValueKind != JsonValueKind.Object
             || !root.TryGetProperty("data", out JsonElement data)
             || data.ValueKind != JsonValueKind.Array)
-            return Failed(LOC.STR("{0} did not answer with a list of models."), address);
+            return Failed("{0} did not answer with a list of models.", address);
 
         List<ModelEntry> models = [];
         HashSet<string> seen = new(StringComparer.Ordinal);
@@ -66,7 +66,7 @@ internal static class ModelsFetcher
         }
 
         return models.Count == 0
-            ? Failed(LOC.STR("{0} did not list any models."), address)
+            ? Failed("{0} did not list any models.", address)
             : new ModelsFound(models);
     }
 

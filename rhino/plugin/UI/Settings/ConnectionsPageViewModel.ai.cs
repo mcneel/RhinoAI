@@ -45,15 +45,10 @@ internal sealed class ConnectionsPageViewModel : SimpleViewModel
     {
         McpServerStatus.Running running => string.Format(LOC.STR("Running on port {0} for {1}"), running.Port, running.Document),
         McpServerStatus.Stopped => LOC.STR("Not running"),
-        McpServerStatus.NoDocument => LOC.STR("Not running. Open a document to start it."),
-        _ => throw new InvalidOperationException("Unknown server status."),
+        _ => "Unknown server status.",
     };
 
     public string ServerAction => IsServerRunning ? LOC.STR("Stop") : LOC.STR("Start");
-
-    public string ServerActionToolTip => IsServerRunning
-        ? LOC.STR("Stop the server. Until it starts again, apps cannot use this Rhino and start a separate one instead.")
-        : LOC.STR("Start the server for the active document.");
 
     public bool HasServerProblem => serverProblem is not null;
 
@@ -61,9 +56,9 @@ internal sealed class ConnectionsPageViewModel : SimpleViewModel
     {
         null => string.Empty,
         HostProblem.NoDocument => LOC.STR("Open a document to start the MCP server."),
-        HostProblem.NoFreePort => LOC.STR("No free port is available for the MCP server."),
-        HostProblem.StartFailed failed => string.Format(LOC.STR("The MCP server could not start on port {0}."), failed.Port),
-        _ => throw new InvalidOperationException("Unknown server problem."),
+        HostProblem.NoFreePort => "No free port is available for the MCP server.",
+        HostProblem.StartFailed failed => $"The MCP server could not start on port {failed.Port}.",
+        _ => "Unknown server problem.",
     };
 
     public bool AutoStart
@@ -85,7 +80,7 @@ internal sealed class ConnectionsPageViewModel : SimpleViewModel
     public string Snippet => RouterMcpConfig.BuildJson(RouterEnvironment());
 
     public string Prompt => string.Format(
-        LOC.STR("Install the RhinoAI MCP server. The entry is:\n\n{0}\n\nIt is very important you tell the user to reload after this."),
+        "Install the RhinoAI MCP server. The entry is:\n\n{0}\n\nIt is very important you tell the user to reload after this.",
         RouterMcpConfig.EntryFragment(RouterEnvironment()));
 
     public bool IsServerExpanded
@@ -116,7 +111,7 @@ internal sealed class ConnectionsPageViewModel : SimpleViewModel
     {
         serverProblem = McpServerHost.Toggle();
         server = McpServerHost.Status();
-        foreach (string property in new[] { nameof(IsServerRunning), nameof(CanToggleServer), nameof(ServerStatus), nameof(ServerAction), nameof(ServerActionToolTip), nameof(HasServerProblem), nameof(ServerProblemText) })
+        foreach (string property in new[] { nameof(IsServerRunning), nameof(CanToggleServer), nameof(ServerStatus), nameof(ServerAction), nameof(HasServerProblem), nameof(ServerProblemText) })
             RaisePropertyChanged(property);
     }
 

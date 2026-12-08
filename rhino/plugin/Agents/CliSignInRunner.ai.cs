@@ -27,7 +27,7 @@ internal sealed class CliSignInRunner(Conversation conversation) : IDisposable
 
         if (isAlreadyRunning)
         {
-            Conversation.NoteSystem(string.Format(LOC.STR("Sign-in to {0} is already in progress. Finish signing in in your browser."), agentName));
+            Conversation.NoteSystem($"Sign-in to {agentName} is already in progress. Finish signing in in your browser.");
             return;
         }
 
@@ -61,14 +61,12 @@ internal sealed class CliSignInRunner(Conversation conversation) : IDisposable
 
     private static string? Note(CliSignInResult result, ICliSignIn signIn, string agentName) => result switch
     {
-        CliSignInResult.SignedIn => string.Format(LOC.STR("Signed in to {0}. You can send your message now."), agentName),
-        CliSignInResult.TimedOut timedOut when signIn.TerminalCommand is string command => string.Format(LOC.STR("Sign-in to {0} did not finish within {1} minutes. Use /login to try again, or run \"{2}\" in a terminal."), agentName, (int)timedOut.Limit.TotalMinutes, command),
-        CliSignInResult.TimedOut timedOut => string.Format(LOC.STR("Sign-in to {0} did not finish within {1} minutes. Use /login to try again."), agentName, (int)timedOut.Limit.TotalMinutes),
-        CliSignInResult.Failed { Reason: string reason } => string.Format(LOC.STR("Could not sign in to {0}: {1} Use /login to try again."), agentName, reason),
+        CliSignInResult.SignedIn => string.Format(LOC.STR("Signed in to {0}."), agentName),
+        CliSignInResult.TimedOut timedOut => $"Sign-in to {agentName} did not finish within {(int)timedOut.Limit.TotalMinutes} minutes. Use /login to try again.",
         CliSignInResult.Failed => string.Format(LOC.STR("Could not sign in to {0}. Use /login to try again."), agentName),
-        CliSignInResult.CouldNotStart => string.Format(LOC.STR("Could not start {0} to sign in."), agentName),
-        CliSignInResult.CouldNotOpenBrowser => string.Format(LOC.STR("Could not open a browser to sign in to {0}."), agentName),
-        CliSignInResult.Cancelled => null,
-        _ => throw new InvalidOperationException("Unknown sign-in result."),
+        CliSignInResult.CouldNotStart => $"Could not start {agentName} to sign in.",
+        CliSignInResult.CouldNotOpenBrowser => $"Could not open a browser to sign in to {agentName}.",
+        
+        _ => null,
     };
 }

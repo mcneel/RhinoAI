@@ -34,7 +34,6 @@ internal sealed class UsageChart : Drawable
     private string emptyText = string.Empty;
     private int? hovered;
     private RectangleF plot;
-    private RectangleF totalItem;
 
     public UsageChartData? Data
     {
@@ -57,16 +56,11 @@ internal sealed class UsageChart : Drawable
         }
     }
 
-    public string? TotalToolTip { get; set; }
-
     public BindableBinding<UsageChart, UsageChartData?> DataBinding
         => new(this, chart => chart.Data, (chart, value) => chart.Data = value, null, null);
 
     public BindableBinding<UsageChart, string> EmptyTextBinding
         => new(this, chart => chart.EmptyText, (chart, value) => chart.EmptyText = value, null, null);
-
-    public BindableBinding<UsageChart, string?> TotalToolTipBinding
-        => new(this, chart => chart.TotalToolTip, (chart, value) => chart.TotalToolTip = value, null, null);
 
     private static CultureInfo Culture => CultureInfo.CurrentCulture;
 
@@ -74,14 +68,12 @@ internal sealed class UsageChart : Drawable
     {
         base.OnMouseMove(e);
         Hover(BucketAt(e.Location));
-        ShowToolTip(totalItem.Contains(e.Location) ? TotalToolTip : null);
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
         Hover(null);
-        ShowToolTip(null);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -136,7 +128,6 @@ internal sealed class UsageChart : Drawable
 
     private float DrawLegend(Graphics graphics, UsageChartData chart, Color text, Color secondary)
     {
-        totalItem = RectangleF.Empty;
         if (chart.Series.Count == 0)
             return 0f;
 
@@ -144,7 +135,7 @@ internal sealed class UsageChart : Drawable
         float y = 0f;
         float line = LegendFont.LineHeight;
 
-        RectangleF Item(Color? dot, string name, long value)
+        void Item(Color? dot, string name, long value)
         {
             string total = UsageFormat.Compact(value, Culture);
             float marker = dot is null ? 0f : LegendDot + LegendInnerGap;
@@ -160,12 +151,10 @@ internal sealed class UsageChart : Drawable
                 graphics.FillEllipse(colour, x, y + (line - LegendDot) / 2f, LegendDot, LegendDot);
             graphics.DrawText(LegendFont, text, x + marker, y, name);
             graphics.DrawText(LegendFont, secondary, x + marker + nameWidth + LegendInnerGap, y, total);
-            RectangleF bounds = new(x, y, itemWidth, line);
             x += itemWidth + LegendItemGap;
-            return bounds;
         }
 
-        totalItem = Item(null, LOC.STR("Total"), chart.Total);
+        Item(null, LOC.STR("Total"), chart.Total);
         foreach (UsageSeries series in chart.Series)
             Item(Colour(series), Name(chart.Split, series), series.Total);
 
@@ -347,12 +336,6 @@ internal sealed class UsageChart : Drawable
 
         hovered = index;
         Invalidate();
-    }
-
-    private void ShowToolTip(string? text)
-    {
-        if (ToolTip != text)
-            ToolTip = text;
     }
 
     private int? BucketAt(PointF location)

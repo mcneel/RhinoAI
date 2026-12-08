@@ -95,7 +95,6 @@ internal sealed class AgentItemViewModel : SimpleViewModel
             if (!SetProperty(ref enabled, value))
                 return;
 
-            RaisePropertyChanged(nameof(StarToolTip));
             RaiseStatus();
             Edited?.Invoke(this, EventArgs.Empty);
         }
@@ -114,22 +113,10 @@ internal sealed class AgentItemViewModel : SimpleViewModel
     public bool IsDefault
     {
         get => isDefault;
-        set
-        {
-            if (SetProperty(ref isDefault, value))
-                RaisePropertyChanged(nameof(StarToolTip));
-        }
+        set => SetProperty(ref isDefault, value);
     }
 
-    public string? StarToolTip => (isDefault, enabled) switch
-    {
-        (true, true) => LOC.STR("Default agent: the AI panel starts with it."),
-        (true, false) => LOC.STR("Default agent, but disabled. Enable it so the AI panel starts with it."),
-        (false, true) => LOC.STR("Make this the agent the AI panel starts with."),
-        (false, false) => null,
-    };
-
-    public string RemoveToolTip => IsBuiltin
+    public string RemoveNote => IsBuiltin
         ? LOC.STR("Removed when you click OK. You can add it back from Add Agent.")
         : LOC.STR("Removed when you click OK.");
 
@@ -167,14 +154,6 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         }
     }
 
-    public string NoModelsHelp => Connection switch
-    {
-        CliConnectionViewModel => LOC.STR("Add the models this app can use."),
-        ApiConnectionViewModel => LOC.STR("Add the model IDs this endpoint offers."),
-        LocalConnectionViewModel => LOC.STR("Load the models from the server, or add one by hand."),
-        _ => throw new InvalidOperationException("Unknown connection."),
-    };
-
     public bool CanLoadModels => Connection is LocalConnectionViewModel local && HttpAddress.IsValid(local.Host);
 
     public bool IsLocal => Connection is LocalConnectionViewModel;
@@ -192,23 +171,23 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         get
         {
             if (!enabled)
-                return new AgentStatus(AgentStatusKind.Disabled, LOC.STR("This agent is disabled, so the AI panel cannot use it."));
+                return new AgentStatus(AgentStatusKind.Disabled, null);
             if (Platforms.Count > 0 && !Platforms.Contains(Context.Os))
                 return Context.Os == HostOs.Windows
-                    ? new AgentStatus(AgentStatusKind.MacOnly, LOC.STR("This agent only runs on a Mac."))
-                    : new AgentStatus(AgentStatusKind.WindowsOnly, LOC.STR("This agent only runs on Windows."));
+                    ? new AgentStatus(AgentStatusKind.MacOnly, "This agent only runs on a Mac.")
+                    : new AgentStatus(AgentStatusKind.WindowsOnly, "This agent only runs on Windows.");
             if (!Context.InternetAllowed)
-                return new AgentStatus(AgentStatusKind.Offline, LOC.STR("Internet access is off in Rhino, so agents cannot connect."));
+                return new AgentStatus(AgentStatusKind.Offline, LOC.STR("Internet access is disabled."));
 
             AgentStatus check = Connection.Check;
             if (check.Kind != AgentStatusKind.Ready)
                 return check;
 
-            return HasNamedModels ? check : new AgentStatus(AgentStatusKind.NeedsModel, NoModelsHelp);
+            return HasNamedModels ? check : new AgentStatus(AgentStatusKind.NeedsModel, null);
         }
     }
 
-    public string ConnectionText => Connection.Check.Why;
+    public string? ConnectionText => Connection.Check.Why;
 
     public StatusTone ConnectionTone => AgentStatuses.Tone(Connection.Check.Kind);
 
@@ -223,7 +202,7 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         }
     }
 
-    public string ToolTip => Status.Why;
+    public string? ToolTip => Status.Why;
 
     public string ProblemText => string.Join(" ", problems);
 

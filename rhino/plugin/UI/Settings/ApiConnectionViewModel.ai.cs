@@ -63,45 +63,23 @@ internal sealed class ApiConnectionViewModel : AgentConnectionViewModel
 
     public bool HasSavedKey => savedSource != KeySource.None && !isClearing;
 
-    public string KeyStatus => Key switch
-    {
-        SetKey => string.Format(IsMac ? LOC.STR("New key, saved to Keychain as {0} when you click OK.") : LOC.STR("New key, saved to Credential Manager as {0} when you click OK."), keyName),
-        ClearKey => LOC.STR("Removed when you click OK."),
-        KeepKey => savedSource switch
-        {
-            KeySource.Vault => IsMac ? LOC.STR("Stored in Keychain.") : LOC.STR("Stored in Credential Manager."),
-            KeySource.Environment => string.Format(LOC.STR("From the {0} environment variable."), keyName),
-            KeySource.None => LOC.STR("Not set. Paste a key to save it."),
-            _ => throw new InvalidOperationException("Unknown key source."),
-        },
-        _ => throw new InvalidOperationException("Unknown key change."),
-    };
-
     public string KeyButtonText => Key is KeepKey ? LOC.STR("Remove") : LOC.STR("Undo");
 
     public bool IsKeyButtonEnabled => Key is not KeepKey || savedSource == KeySource.Vault;
 
-    public string KeyButtonToolTip => savedSource == KeySource.Environment && Key is KeepKey
-        ? string.Format(LOC.STR("Rhino uses the {0} environment variable before any saved key. Change it there, then restart Rhino."), keyName)
-        : Key is KeepKey ? LOC.STR("Remove the stored key when you click OK.") : LOC.STR("Keep the key Rhino has now.");
-
-    public override AgentStatus Check => HostCheck.Of(host, LOC.STR("Enter the endpoint URL so Rhino knows where to send requests."))
-        ?? (KeyWhy is string why ? new AgentStatus(AgentStatusKind.Ready, why) : new AgentStatus(AgentStatusKind.NeedsKey, LOC.STR("Set an API key so Rhino can connect.")));
+    public override AgentStatus Check => HostCheck.Of(host)
+        ?? new AgentStatus(HasKey ? AgentStatusKind.Ready : AgentStatusKind.NeedsKey, null);
 
     private AgentsContext Context { get; }
 
     private Func<string> AgentName { get; }
 
-    private bool IsMac => Context.Os == HostOs.Mac;
-
-    private string? KeyWhy => (Key, savedSource) switch
+    private bool HasKey => (Key, savedSource) switch
     {
-        (_, KeySource.Environment) => string.Format(LOC.STR("Uses the key in the {0} environment variable."), keyName),
-        (SetKey, _) => LOC.STR("Uses the new API key once you click OK."),
-        (ClearKey, _) => null,
-        (KeepKey, KeySource.Vault) => IsMac ? LOC.STR("Uses the API key stored in Keychain.") : LOC.STR("Uses the API key stored in Credential Manager."),
-        (KeepKey, KeySource.None) => null,
-        _ => throw new InvalidOperationException("Unknown key state."),
+        (_, KeySource.Environment) => true,
+        (SetKey, _) => true,
+        (KeepKey, KeySource.Vault) => true,
+        _ => false,
     };
 
     public void PressKeyButton()
@@ -139,7 +117,7 @@ internal sealed class ApiConnectionViewModel : AgentConnectionViewModel
 
     private void RaiseKey()
     {
-        foreach (string property in new[] { nameof(Key), nameof(HasSavedKey), nameof(KeyStatus), nameof(KeyButtonText), nameof(IsKeyButtonEnabled), nameof(KeyButtonToolTip), nameof(Check) })
+        foreach (string property in new[] { nameof(Key), nameof(HasSavedKey), nameof(KeyButtonText), nameof(IsKeyButtonEnabled), nameof(Check) })
             RaisePropertyChanged(property);
     }
 }

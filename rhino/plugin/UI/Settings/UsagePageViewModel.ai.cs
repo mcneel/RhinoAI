@@ -73,26 +73,9 @@ internal sealed class UsagePageViewModel : SimpleViewModel
 
     public IReadOnlyCollection<string> SelectedPlugIns => view.SelectedPlugIns;
 
-    public string TotalToolTip => IsFiltered
-        ? string.Format(LOC.STR("{0} tokens used by the selected plug-ins."), view.PlugInChart.Total.ToString("N0", Culture))
-        : string.Format(
-            LOC.STR("{0} input and {1} output tokens over {2} turns, counted from the conversations saved in the AI panel."),
-            view.Agents.InputTokens.ToString("N0", Culture),
-            view.Agents.OutputTokens.ToString("N0", Culture),
-            view.Agents.Turns.ToString("N0", Culture));
-
     public UsageChartData Chart => IsFiltered ? view.PlugInChart : view.Agents.Chart;
 
-    public string EmptyText => Entries.Count == 0
-        ? LOC.STR("Usage appears after you chat with an agent in the AI panel.")
-        : range switch
-        {
-            UsageRange.Today => LOC.STR("No usage today."),
-            UsageRange.Week => LOC.STR("No usage in the last 7 days."),
-            UsageRange.Month => LOC.STR("No usage in the last 30 days."),
-            UsageRange.AllTime => LOC.STR("No usage yet."),
-            _ => throw new ArgumentOutOfRangeException(nameof(range), range, null),
-        };
+    public string EmptyText => LOC.STR("No usage in this timeframe");
 
     private bool IsFiltered => view.SelectedPlugIns.Count > 0;
 
@@ -104,7 +87,7 @@ internal sealed class UsagePageViewModel : SimpleViewModel
     private void Show(IReadOnlyCollection<string> wanted)
     {
         view = View(wanted);
-        foreach (string property in new[] { nameof(Badges), nameof(SelectedPlugIns), nameof(TotalToolTip), nameof(Chart), nameof(EmptyText) })
+        foreach (string property in new[] { nameof(Badges), nameof(SelectedPlugIns), nameof(Chart), nameof(EmptyText) })
             RaisePropertyChanged(property);
     }
 

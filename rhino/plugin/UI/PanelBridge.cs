@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using Eto.Forms;
 
 using Rhino.Runtime;
-using Rhino.UI;
 
 namespace Rhino.AI.UI;
 
@@ -46,7 +45,7 @@ internal class PanelBridge
         catch (Exception ex)
         {
             HostUtils.ExceptionReport("rhino-ai: handling a panel command", ex);
-            Post(new NoticeEvent("error", string.Format(LOC.STR("Rhino AI could not complete that action: {0}"), ex.Message)));
+            Post(new NoticeEvent("error", $"Rhino AI could not complete that action: {ex.Message}"));
         }
     }
 

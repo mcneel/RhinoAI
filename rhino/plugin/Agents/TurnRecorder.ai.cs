@@ -94,7 +94,7 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
         {
             case StopReason.InvalidSession:
                 ShowHeldNote();
-                Conversation.MarkSessionLost(string.Format(LOC.STR("{0} no longer has this conversation, so it can't be continued. Start a new conversation to keep working."), AgentName));
+                Conversation.MarkSessionLost(string.Format(LOC.STR("{0} no longer has this conversation. Start a new conversation to keep working."), AgentName));
                 return;
 
             case StopReason.UnAuthenticated:
@@ -105,17 +105,17 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
                 return;
 
             case StopReason.RanOutOfTokens:
-                Fail(LOC.STR("Ran out of output tokens while thinking. Raise this model's max output tokens in AI settings."));
+                Fail("Ran out of output tokens while thinking. Raise this model's max output tokens in AI settings.");
                 return;
 
             case StopReason.MaxTokens:
-                Fail(LOC.STR("Reply was cut off at the max output token limit."));
+                Fail("Reply was cut off at the max output token limit.");
                 return;
 
             case StopReason.Refusal:
                 Fail(end.Data is { Length: > 0 } refusal
-                    ? string.Format(LOC.STR("{0} declined to continue with this request: {1}"), AgentName, refusal)
-                    : string.Format(LOC.STR("{0} declined to continue with this request."), AgentName));
+                    ? $"{AgentName} declined to continue with this request: {refusal}"
+                    : $"{AgentName} declined to continue with this request.");
                 return;
 
             case StopReason.UsageLimit when ReachedLimit is RateLimitTurn reached:

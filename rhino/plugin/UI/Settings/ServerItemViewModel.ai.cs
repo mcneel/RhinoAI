@@ -50,31 +50,12 @@ internal sealed class ServerItemViewModel : SimpleViewModel, ITreeGridItem<ITree
 
     public RowText Text => new(Title, Detail, true, null, null, IsDimmed);
 
-    public string? ToolTip
-    {
-        get
-        {
-            string? origin = Origin switch
-            {
-                ServerOrigin.BuiltIn => null,
-                ServerOrigin.PlugIn { Owner.IsTrusted: false } plugIn => string.Format(LOC.STR("Enable {0} under Plug-ins to let agents use these tools."), plugIn.Owner.Name),
-                ServerOrigin.PlugIn => null,
-                ServerOrigin.Custom custom => Launch(custom.Definition),
-                _ => throw new InvalidOperationException("Unknown server origin."),
-            };
-            string? serverWide = ServerWide == Permissability.Unset
-                ? null
-                : string.Format(LOC.STR("Tools you have not set use {0}, from a rule for the whole server."), PermissionChoices.Label(ServerWide));
-
-            string[] lines = new[] { origin, serverWide }.OfType<string>().ToArray();
-            return lines.Length == 0 ? null : string.Join("\n\n", lines);
-        }
-    }
+    public string? ToolTip => Origin is ServerOrigin.Custom custom ? Launch(custom.Definition) : null;
 
     private string Detail => Origin switch
     {
         ServerOrigin.BuiltIn => Phrase.Count(Tools.Count, LOC.STR("Built into Rhino, 1 tool"), LOC.STR("Built into Rhino, {0} tools")),
-        ServerOrigin.PlugIn { Owner.IsTrusted: false } plugIn => string.Format(LOC.STR("From {0}. Not enabled, so agents cannot use these tools."), plugIn.Owner.Name),
+        ServerOrigin.PlugIn { Owner.IsTrusted: false } plugIn => string.Format(LOC.STR("From {0}. Not enabled."), plugIn.Owner.Name),
         ServerOrigin.PlugIn plugIn => string.Format(Tools.Count == 1 ? LOC.STR("From {0}, 1 tool") : LOC.STR("From {0}, {1} tools"), plugIn.Owner.Name, Tools.Count),
         ServerOrigin.Custom custom => string.Format(LOC.STR("Custom · {0}"), Launch(custom.Definition)),
         _ => throw new InvalidOperationException("Unknown server origin."),

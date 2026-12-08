@@ -50,9 +50,7 @@ internal sealed class ToolItemViewModel : SimpleViewModel, ITreeGridItem, IRowIt
 
     public RowText Text => new(Info.Title, Detail, false, Badge, null, IsDimmed);
 
-    public string? ToolTip => HasConditions
-        ? Summary + "\n\n" + LOC.STR("It also has rules that check its arguments. This page leaves those as they are.")
-        : Summary;
+    public string? ToolTip => Summary;
 
     public bool Matches(string query)
         => Phrase.Contains(Info.Title, query) || Phrase.Contains(Info.Name, query) || Phrase.Contains(Info.Description, query);

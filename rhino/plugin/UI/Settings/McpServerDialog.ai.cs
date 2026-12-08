@@ -131,22 +131,10 @@ internal sealed class McpServerDialog : Dialog<IReadOnlyList<IMcpDefinition>?>
         };
         json.TextBinding.BindDataContext((McpServerDialogViewModel m) => m.Json);
 
-        Label help = new()
-        {
-            Text = LOC.STR("Paste one or more servers by name, or a whole \"mcpServers\" block from another app's settings."),
-            TextColor = Palette.Secondary,
-            Wrap = WrapMode.Word,
-        };
-
         return new TableLayout
         {
             Padding = new Padding(8),
-            Spacing = new Size(5, 6),
-            Rows =
-            {
-                new TableRow(help),
-                new TableRow(json) { ScaleHeight = true },
-            },
+            Rows = { new TableRow(json) { ScaleHeight = true } },
         };
     }
 
