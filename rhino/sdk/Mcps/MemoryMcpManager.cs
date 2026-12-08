@@ -28,7 +28,7 @@ internal static class MemoryMcpManager
         if (!Start()) throw new Exception("Could not create lease");
 
         string guidKey = Guid.NewGuid().ToString().ToLowerInvariant();
-        RegisteredMcps[guidKey] = new (agent, harness, mcp);
+        RegisteredMcps[guidKey] = new (new WeakReference<Agent>(agent), harness, mcp);
 
         Uri uri = new($"{ListenerUrl}/{guidKey}/");
         McpLease lease = new(guidKey, uri);
@@ -120,7 +120,7 @@ internal static class MemoryMcpManager
             if (RegisteredMcps.TryGetValue(segments[0], out McpSession? session) && session is not null)
             {
                 McpHttpRequest request = await McpHttpRequest.FromRequestAsync(context.Request, token);
-                McpResponse response = await McpProtocol.HandleAsync(session.Agent, request, session, token);
+                McpResponse response = await McpProtocol.HandleAsync(request, session, token);
 
                 context.Response.StatusCode = (int)response.Status;
                 if (response.Body is not null)

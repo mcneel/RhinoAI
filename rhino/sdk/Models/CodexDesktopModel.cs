@@ -1,17 +1,12 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Collections.Generic;
 
 namespace Rhino.AI.Models;
 
 /// <summary>A Codex Desktop Model</summary>
-internal sealed class CodexDesktopModel(string name, IEnumerable<string> searchPaths) : DesktopModel(name, "OpenAI", searchPaths)
+internal sealed class CodexDesktopModel(string name, string? exePath, string? effort) : DesktopModel(name, "OpenAI", exePath, effort)
 {
-
-    public override bool Available => ExePath is not null;
-
-    internal string? ExePath => SearchPaths.FirstOrDefault();
 
     // app-server has no --ignore-user-config, so a separate CODEX_HOME is the only clean way to keep ~/.codex out of Rhino sessions.
     internal static string IsolatedCodexHome { get; } = Path.Combine(

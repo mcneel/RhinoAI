@@ -93,4 +93,6 @@ internal abstract class ApiModel(string name, string vendor, Uri host, Protocol 
 
     private static StringContent Payload(JsonObject body) => new(body.ToJsonString(Wire), Encoding.UTF8, "application/json");
 
+    public void Dispose() => Http.Dispose();
+
 }

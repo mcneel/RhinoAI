@@ -19,6 +19,8 @@ public sealed class Agent
 
     private PlugInToken Token { get; }
 
+    private string ModelId { get; }
+
     private List<ITurn> PrivateTurns { get; } = [];
 
     /// <summary>
@@ -26,12 +28,10 @@ public sealed class Agent
     /// </summary>
     public IReadOnlyList<ITurn> Turns => PrivateTurns;
 
-    private IModel? TurnModel { get; set; }
-
     /// <summary>
     /// The Model in use by the agent
     /// </summary>
-    internal IModel? Model => TurnModel ?? Definition?.CurrentModel;
+    internal IModel? Model { get; private set; }
 
     /// <summary>
     /// The current <see cref="Harness"/>
@@ -54,10 +54,17 @@ public sealed class Agent
     public AgentConfig Config { get; } = new();
 
     internal Agent(IAgentDefinition definition, PlugInToken token, Harness harness)
+        : this(definition, token, harness, definition.ModelId)
+    {
+    }
+
+    internal Agent(IAgentDefinition definition, PlugInToken token, Harness harness, string modelId)
     {
         Token = token;
         Harness = harness;
         DefinitionId = definition.Id;
+        ModelId = modelId ?? definition.ModelId;
+        UpdateModel(definition);
 
         definition.RegisterAgent(this);
     }
@@ -152,7 +159,7 @@ public sealed class Agent
             List<ITurn> newTurns = [];
 
             IAgentDefinition definition = Definition!;
-            TurnModel = definition.CurrentModel;
+            UpdateModel(definition);
 
             if (PrivateTurns.Count == 0)
             {
@@ -184,7 +191,6 @@ public sealed class Agent
         }
         finally
         {
-            TurnModel = null;
             TurnGate.Release();
         }
     }
@@ -408,6 +414,24 @@ public sealed class Agent
     internal void ClearConversation()
     {
         PrivateTurns.Clear();
+    }
+
+    private void UpdateModel(IAgentDefinition definition)
+    {
+        string modelId = ModelId ?? definition.ModelId;
+        if (IsModelCurrent(definition, modelId)) return;
+
+        Model?.Dispose();
+        Model = definition.GetModel(modelId);
+    }
+
+    private bool IsModelCurrent(IAgentDefinition definition, string modelId)
+    {
+        if (Model is null) return false;
+        if (!string.Equals(Model.Name, modelId, StringComparison.OrdinalIgnoreCase)) return false;
+        if (!string.Equals(Model.Effort, definition.ExplicitEffort, StringComparison.OrdinalIgnoreCase)) return false;
+
+        return true;
     }
 
 }

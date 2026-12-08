@@ -140,6 +140,9 @@ internal sealed class ClaudeStreamParser(Harness harness, Guid launchedSessionId
             }
         }
 
+        if (IsInterrupted(node))
+            return Ending(usage, new TurnEnd(StopReason.Cancelled, duration: duration));
+
         // stop_reason belongs to the model's last reply, so a run the CLI cut short (turn limit, budget) still reads "tool_use".
         if (node["is_error"]?.GetValue<bool>() == true)
         {
@@ -175,6 +178,10 @@ internal sealed class ClaudeStreamParser(Harness harness, Guid launchedSessionId
     }
 
     private static List<ITurn> Ending(UsageTurn? usage, TurnEnd end) => usage is null ? [end] : [usage, end];
+
+    // An interrupt control request ends the turn as aborted_streaming or aborted_tools, depending on what it stopped.
+    private static bool IsInterrupted(JsonNode result)
+        => result["terminal_reason"]?.GetValue<string>() is string reason && reason.StartsWith("aborted", StringComparison.Ordinal);
 
     private static TimeSpan FiveHours { get; } = TimeSpan.FromHours(5);
 

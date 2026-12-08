@@ -38,14 +38,27 @@ internal static class AgentHost
             ? Definitions.FirstOrDefault(d => d.Id == id)
             : Definitions.FirstOrDefault(d => string.Equals(d.DisplayName, key, StringComparison.OrdinalIgnoreCase));
 
-    public static void SetActive(RhinoDoc doc, Guid id) =>
+    public static void SetActive(RhinoDoc doc, Guid id)
+    {
         ActiveIds[doc.RuntimeSerialNumber] = id;
+        ReleaseInactive(doc.RuntimeSerialNumber, id);
+    }
+
+    // A swapped-out agent keeps its conversation but not its CLI process; swapping back resumes the session in a new one.
+    private static void ReleaseInactive(uint doc, Guid activeId)
+    {
+        foreach (KeyValuePair<(uint Doc, Guid Id), AgentRunner> entry in Runners)
+        {
+            if (entry.Key.Doc == doc && entry.Key.Id != activeId)
+                entry.Value.ReleaseCli();
+        }
+    }
 
     private static Agent? CreateAgent(IAgentDefinition definition)
     {
         PlugInToken token = PlugInRegistry.Register()!;
 
-        if (definition.CurrentModel is not Rhino.AI.Models.DesktopModel)
+        if (definition is not CliAgentDefinition)
         {
             RhinoHarness rhinoHarness = new(token) { AskUser = PermissionPrompt.AskAsync };
             if (definition.GetAgent(token, rhinoHarness) is { } rhinoAgent)
@@ -59,6 +72,9 @@ internal static class AgentHost
             return null;
 
         agent.Harness.AskUser = PermissionPrompt.AskAsync;
+        // Panel agents keep their CLI until the panel lets them go.
+        if (agent.Harness is ClaudeHarness claude) claude.IdleTimeout = null;
+        if (agent.Harness is CodexHarness codex) codex.IdleTimeout = null;
         string name = definition.DisplayName;
         agent.Harness.StandardErrorReceived += (_, line) => HostUtils.LogDebugEvent($"[rhino-ai] {name} stderr: {line}\n");
         return agent;
@@ -83,6 +99,8 @@ internal static class AgentHost
         runner = default!;
         if (doc is null || ResolveActive(doc) is not { } definition)
             return false;
+
+        ReleaseInactive(doc.RuntimeSerialNumber, definition.Id);
 
         (uint, Guid) key = (doc.RuntimeSerialNumber, definition.Id);
         if (Runners.TryGetValue(key, out AgentRunner? existing))

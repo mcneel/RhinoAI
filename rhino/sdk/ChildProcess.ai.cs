@@ -3,7 +3,6 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Diagnostics;
-using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
@@ -17,6 +16,8 @@ internal sealed class ChildProcess : IDisposable
 
     private Process Process { get; }
 
+    private string Name { get; }
+
     private Action<string>? ReportErrorLine { get; }
 
     private ConcurrentQueue<string> ErrorLines { get; } = new();
@@ -24,6 +25,7 @@ internal sealed class ChildProcess : IDisposable
     public ChildProcess(string fileName, IEnumerable<string> arguments, string? workingDirectory = null,
         IReadOnlyDictionary<string, string>? environment = null, Action<string>? reportErrorLine = null)
     {
+        Name = Path.GetFileName(fileName);
         ReportErrorLine = reportErrorLine;
 
         // No BOM: the children parse stdin as JSON lines, and a preamble is a syntax error.
@@ -65,7 +67,29 @@ internal sealed class ChildProcess : IDisposable
 
     public int ExitCode => Process.ExitCode;
 
+    public bool HasExited
+    {
+        get
+        {
+            try
+            {
+                return Process.HasExited;
+            }
+            catch (Exception ex)
+            {
+                SdkTrace.Caught($"Checking whether {Name} has exited", ex);
+                return true;
+            }
+        }
+    }
+
     public string? ErrorTail => ErrorLines.IsEmpty ? null : string.Join("\n", ErrorLines);
+
+    // A process that serves many turns would otherwise quote one turn's errors in another's failure.
+    public void ClearErrorTail()
+    {
+        while (ErrorLines.TryDequeue(out _)) { }
+    }
 
     public void Start()
     {
@@ -82,8 +106,9 @@ internal sealed class ChildProcess : IDisposable
             Start();
             return true;
         }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
+        catch (Exception ex)
         {
+            SdkTrace.Caught($"Starting {Name}", ex);
             return false;
         }
     }
@@ -111,7 +136,10 @@ internal sealed class ChildProcess : IDisposable
             if (!Process.HasExited)
                 Process.Kill(entireProcessTree: true);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or AggregateException or Win32Exception) { }
+        catch (Exception ex)
+        {
+            SdkTrace.Caught($"Killing {Name}", ex);
+        }
     }
 
     public void Stop(TimeSpan grace)
@@ -123,7 +151,10 @@ internal sealed class ChildProcess : IDisposable
             Process.StandardInput.Close();
             if (Process.WaitForExit((int)grace.TotalMilliseconds)) return;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or Win32Exception) { }
+        catch (Exception ex)
+        {
+            SdkTrace.Caught($"Closing {Name}", ex);
+        }
 
         Kill();
     }

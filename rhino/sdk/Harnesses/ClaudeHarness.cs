@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Runtime.CompilerServices;
 
+using Rhino.AI.Mcps;
 using Rhino.AI.Models;
 
 namespace Rhino.AI;
@@ -16,68 +17,64 @@ namespace Rhino.AI;
 internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 {
 
+    private static IReadOnlyDictionary<string, string> LaunchEnvironment { get; } = new Dictionary<string, string>
+    {
+        ["MCP_TIMEOUT"] = ((long)McpTimeouts.Startup.TotalMilliseconds).ToString(CultureInfo.InvariantCulture),
+
+        // Tool search hides Rhino's tool schemas until the model searches for them.
+        ["ENABLE_TOOL_SEARCH"] = "false",
+    };
+
+    private Task<IReadOnlyList<RateLimitTurn>>? UsageReading { get; set; }
+
+    internal TimeSpan? IdleTimeout { get; set; } = CliSession.DefaultIdleTimeout;
+
     public override async IAsyncEnumerable<ITurn> StreamLoopAsync(Agent agent, IEnumerable<ITurn> start, [EnumeratorCancellation] CancellationToken token)
     {
         if (agent.Model is not ClaudeDesktopModel model) yield break;
         string exePath = model.ExePath ?? throw new FileNotFoundException("Claude CLI not found.");
 
-        string prompt = UserLine(start.OfType<MessageTurn>().Last(m => m.Role == RoleType.User));
+        List<ITurn> turns = [.. start];
+        string prompt = UserLine(turns.OfType<MessageTurn>().Last(m => m.Role == RoleType.User));
+        string workingDirectory = Config.CurrentWorkingDirectory;
 
-        List<ITurn> turns = new(start);
+        List<string> launch = [
+            CliSession.ExeStamp(exePath),
+            workingDirectory,
+            .. LaunchEnvironment.Select(variable => $"{variable.Key}={variable.Value}"),
+            .. Arguments(agent, model, turns, mcp => $"memory:{mcp.Name}"),
+        ];
+        string launchSpec = string.Join("\n", launch);
 
-        Guid sessionId = agent.Config.SessionId == Guid.Empty ? Guid.NewGuid() : agent.Config.SessionId;
-        using ChildProcess process = CreateClaude(agent, exePath, sessionId, turns, token);
-        if (TryStart(process) is ITurn failTurn)
-        {
-            yield return failTurn;
-            yield break;
-        }
-
-        using CancellationTokenRegistration _ = token.Register(process.Kill);
-
-        Task<IReadOnlyList<RateLimitTurn>> limits = ClaudeUsage.ReadAsync(this, exePath, Config.CurrentWorkingDirectory, token);
-
-        ClaudeControlChannel channel = new(this, agent, process.StandardInput, token);
-        Task writing = channel.SendAsync(prompt);
-
-        bool ended = false;
-        await foreach (ITurn turn in StreamLoopAsync(process, agent, sessionId, channel, token))
-        {
-            if (turn is TurnEnd)
-            {
-                ended = true;
-                foreach (RateLimitTurn limit in await limits.ConfigureAwait(false))
-                    yield return limit;
-            }
-
-            yield return turn;
-        }
-
-        Exception? ex = null;
+        Task<IReadOnlyList<RateLimitTurn>>? usage = StartUsageReadingIfIdle(exePath, workingDirectory);
+        bool isUsageShown = usage is null;
         try
         {
-            await writing;
+            IAsyncEnumerable<ITurn> streamed = CliSession.StreamTurnAsync<ClaudeProtocol>(
+                agent,
+                model,
+                IdleTimeout,
+                launchSpec,
+                () => Launch(agent, model, exePath, workingDirectory, turns, launchSpec),
+                (claude, _) => claude.SendAsync(prompt),
+                token);
+
+            await foreach (ITurn turn in streamed.ConfigureAwait(false))
+            {
+                if (turn is TurnEnd && usage is { Status: TaskStatus.RanToCompletion })
+                {
+                    isUsageShown = true;
+                    foreach (RateLimitTurn limit in await usage.ConfigureAwait(false))
+                        yield return limit;
+                }
+
+                yield return turn;
+            }
         }
-        catch (IOException) { }
-        catch (Exception writeEx)
+        finally
         {
-            ex = writeEx;
-        }
-
-        if (ex is not null)
-        {
-            yield return new MessageTurn(ex.Message, RoleType.System);
-        }
-
-        await process.WaitForExitAsync(token);
-
-        // Exit code only when stderr is silent: stderr says why, and "1" does not.
-        if (!ended)
-        {
-            foreach (RateLimitTurn limit in await limits.ConfigureAwait(false))
-                yield return limit;
-
-            yield return new TurnEnd(StopReason.Error, process.ErrorTail ?? $"claude exited with code {process.ExitCode} before finishing the turn.");
+            if (!isUsageShown && usage is not null)
+                _ = ReportLaterAsync(usage);
         }
     }
 
@@ -94,45 +91,86 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         return turns;
     }
 
-    private static ITurn? TryStart(ChildProcess process)
+    private object UsageGate { get; } = new();
+    
+    private Task<IReadOnlyList<RateLimitTurn>>? StartUsageReadingIfIdle(string exePath, string workingDirectory)
     {
-        try
+        lock (UsageGate)
         {
-            process.Start();
-            return null;
-        }
-        catch (Exception ex)
-        {
-            return new MessageTurn(ex.Message, RoleType.System);
+            if (UsageReading is { IsCompleted: false }) return null;
+
+            UsageReading = ClaudeUsage.ReadAsync(this, exePath, workingDirectory, CancellationToken.None);
+            return UsageReading;
         }
     }
 
-    private ChildProcess CreateClaude(Agent agent, string exePath, Guid sessionId, IEnumerable<ITurn> start, CancellationToken token)
+    private async Task ReportLaterAsync(Task<IReadOnlyList<RateLimitTurn>> usage)
     {
-        Dictionary<string, string> environment = new()
+        IReadOnlyList<RateLimitTurn> limits;
+        try
         {
-            ["MCP_TIMEOUT"] = ((long)McpTimeouts.Startup.TotalMilliseconds).ToString(CultureInfo.InvariantCulture),
+            limits = await usage.ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            SdkTrace.Caught("Reading Claude's plan usage", ex);
+            return;
+        }
 
-            // Tool search hides Rhino's tool schemas until the model searches for them.
-            ["ENABLE_TOOL_SEARCH"] = "false",
-        };
+        if (limits.Count > 0)
+            RaisePlanUsageRead(limits);
+    }
 
+    private CliSession Launch(Agent agent, ClaudeDesktopModel model, string exePath, string workingDirectory, IReadOnlyList<ITurn> turns, string launchSpec)
+    {
+        bool isResume = agent.Config.SessionId != Guid.Empty;
+        Guid sessionId = isResume ? agent.Config.SessionId : Guid.NewGuid();
+
+        List<MemoryMcpManager.McpLease> leases = [];
+        ChildProcess? process = null;
+        try
+        {
+            List<string> arguments = [
+                "-p",
+                isResume ? "--resume" : "--session-id",
+                sessionId.ToString(),
+                .. Arguments(agent, model, turns, mcp => Lease(agent, mcp, leases)),
+            ];
+
+            process = new(exePath, arguments, workingDirectory, LaunchEnvironment, RaiseStandardErrorReceived);
+            process.Start();
+            return CliSession.Adopt(process, leases, launchSpec, sessionId, session => new ClaudeProtocol(this, session));
+        }
+        catch
+        {
+            process?.Dispose();
+            foreach (MemoryMcpManager.McpLease lease in leases)
+                lease.Dispose();
+
+            throw;
+        }
+    }
+
+    private string Lease(Agent agent, MemoryMcp mcp, List<MemoryMcpManager.McpLease> leases)
+    {
+        MemoryMcpManager.McpLease lease = MemoryMcpManager.RegisterMemoryMcp(agent, this, mcp);
+        leases.Add(lease);
+        return lease.Uri.AbsoluteUri;
+    }
+
+    private List<string> Arguments(Agent agent, ClaudeDesktopModel model, IReadOnlyList<ITurn> turns, Func<MemoryMcp, string> memoryMcpUrl)
+    {
         List<string> arguments = [];
-
-        arguments.Add("-p");
-
-        arguments.Add(agent.Config.SessionId == Guid.Empty ? "--session-id" : "--resume");
-        arguments.Add(sessionId.ToString());
 
         arguments.Add("--permission-prompt-tool");
         arguments.Add("stdio");
 
         // Model
         //   --model <model>                       Model for the current session. Provide an alias for the latest model (e.g. 'fable', 'opus', or 'sonnet') or a model's full name (e.g. 'claude-fable-5').
-        if (!ModelDefinition.IsDefault(agent.Model?.Name) && !string.IsNullOrEmpty(agent.Model?.Name))
+        if (!ModelDefinition.IsDefault(model.Name) && !string.IsNullOrEmpty(model.Name))
         {
             arguments.Add("--model");
-            arguments.Add(agent.Model.Name);
+            arguments.Add(model.Name);
         }
 
         // --fallback-model <model>              Enable automatic fallback to specified model(s) when the default model is overloaded or not available.
@@ -140,7 +178,7 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         // process.StartInfo.AddArgument("opus");
 
         // --effort <level> Effort level for the current session (low, medium, high, xhigh, max)
-        if (agent.Definition?.ExplicitEffort is string effort)
+        if (model.Effort is string effort)
         {
             arguments.Add("--effort");
             arguments.Add(effort);
@@ -159,7 +197,7 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         {
             // --allowedTools / --disallowedTools
             arguments.Add("--allowedTools");
-            arguments.Add(string.Join(" ", AllowedTools(agent)));
+            arguments.Add(string.Join(" ", AllowedTools()));
 
             arguments.Add("--disallowedTools");
             arguments.Add(string.Join(" ", DisallowedTools(agent)));
@@ -178,32 +216,25 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
             // --mcp-config <configs...>             Load MCP servers from JSON files or strings (space-separated)
             arguments.Add("--mcp-config");
-            arguments.Add(GetMcpJsons(agent));
+            arguments.Add(McpJson(memoryMcpUrl));
 
             arguments.Add("--append-system-prompt");
-            arguments.Add(CliSystemPrompt(start));
+            arguments.Add(CliSystemPrompt(turns));
         }
 
         arguments.Add("--disable-slash-commands");
 
-        return new(exePath, arguments, Config.CurrentWorkingDirectory, environment, RaiseStandardErrorReceived);
+        return arguments;
     }
 
     // A leased in-memory MCP already runs Rhino's permission chain per call, so letting the CLI ask too would prompt twice.
-    private IEnumerable<string> AllowedTools(Agent agent)
+    // Nothing else is pre-approved: the CLI asks Rhino each time, so an "Always" answered mid-conversation needs no restart.
+    private IEnumerable<string> AllowedTools()
     {
         foreach (Mcp mcp in Mcps.Values)
         {
-            if (!mcp.Enabled) continue;
-
-            if (mcp is MemoryMcp)
-            {
+            if (mcp.Enabled && mcp is MemoryMcp)
                 yield return $"{WirePrefix(mcp.Name)}*";
-                continue;
-            }
-
-            foreach (string tool in PermissionSet.ToolsAllowedForAnyArguments(agent.Definition, mcp.Name))
-                yield return WirePrefix(mcp.Name) + tool;
         }
     }
 
@@ -243,36 +274,12 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
         _ => throw new NotSupportedException($"The Claude harness cannot send {content.GetType().Name}."),
     };
 
-    private async IAsyncEnumerable<ITurn> StreamLoopAsync(ChildProcess process, Agent agent, Guid launchedSessionId, ClaudeControlChannel channel, [EnumeratorCancellation] CancellationToken token)
-    {
-        ClaudeStreamParser parser = new(this, launchedSessionId, reported => agent.Config.SessionId = reported, channel.Answer);
-        try
-        {
-            string? line;
-            while ((line = await process.StandardOutput.ReadLineAsync().ConfigureAwait(false)) is not null)
-            {
-                foreach (ITurn turn in parser.Parse(line))
-                {
-                    if (turn is TurnEnd)
-                        await channel.CloseAsync().ConfigureAwait(false);
-
-                    yield return turn;
-                }
-            }
-        }
-        finally
-        {
-            DisposeLeases();
-        }
-    }
-
     // TODO : Pin the MCP protocol era via env var (MCP_PROTOCOL_NEGOTIATION=legacy, undocumented) instead of relying on the discover probe falling back
-    internal string GetMcpJsons(Agent agent)
+    private string McpJson(Func<MemoryMcp, string> memoryMcpUrl)
     {
         JsonObject array = new();
 
         // NOTE : Do the MCP configs need to be done? Can turns not just be run?
-        string mcpJson = string.Empty;
         foreach (Mcp mcp in Mcps.Values)
         {
             if (!mcp.Enabled) continue;
@@ -299,13 +306,10 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
             }
             else if (mcp is MemoryMcp memoryMcp)
             {
-                Mcps.MemoryMcpManager.McpLease lease = AI.Mcps.MemoryMcpManager.RegisterMemoryMcp(agent, this, memoryMcp);
-                Leases.Add(lease);
-
                 array[mcp.Name] = new JsonObject()
                 {
                     ["type"] = "http",
-                    ["url"] = lease.Uri.AbsoluteUri
+                    ["url"] = memoryMcpUrl(memoryMcp)
                     // "headers": {
                     //     "Authorization": "Bearer ${MCP_TOKEN}",
                     //     "X-Tenant": "mcneel"
@@ -337,16 +341,6 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
             if (JsonValue.Create(kvp.Value) is not JsonNode node) continue;
             yield return new KeyValuePair<string, JsonNode?>(kvp.Key, node);
         }
-    }
-
-    private List<Mcps.MemoryMcpManager.McpLease> Leases { get; } = [];
-    private void DisposeLeases()
-    {
-        foreach (Mcps.MemoryMcpManager.McpLease lease in Leases)
-        {
-            lease.Dispose();
-        }
-        Leases.Clear();
     }
 
 }

@@ -10,22 +10,19 @@ using Rhino.AI.Models;
 
 namespace Rhino.AI;
 
-// Under --permission-prompt-tool stdio the CLI blocks on stdin for each answer, so stdin stays open until the turn ends.
-internal sealed class ClaudeControlChannel(Harness harness, Agent agent, StreamWriter input, CancellationToken token)
+// Under --permission-prompt-tool stdio the CLI asks on stdout and blocks on stdin for each answer, so every write shares one gate.
+internal sealed class ClaudeControlChannel(Harness harness, StreamWriter input)
 {
 
     private const string BuiltInSource = "Claude Code";
 
     private SemaphoreSlim WriteGate { get; } = new(1, 1);
 
-    private bool IsClosed { get; set; }
-
     public async Task SendAsync(string line)
     {
         await WriteGate.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (IsClosed) return;
             await input.WriteLineAsync(line).ConfigureAwait(false);
             await input.FlushAsync().ConfigureAwait(false);
         }
@@ -35,25 +32,9 @@ internal sealed class ClaudeControlChannel(Harness harness, Agent agent, StreamW
         }
     }
 
-    public async Task CloseAsync()
-    {
-        await WriteGate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            if (IsClosed) return;
-            IsClosed = true;
-            input.Close();
-        }
-        catch (IOException) { }
-        finally
-        {
-            WriteGate.Release();
-        }
-    }
+    public void Answer(ClaudePermissionAsk ask, CliTurn? turn) => _ = AnswerAsync(ask, turn);
 
-    public void Answer(ClaudePermissionAsk ask) => _ = AnswerAsync(ask);
-
-    private async Task AnswerAsync(ClaudePermissionAsk ask)
+    private async Task AnswerAsync(ClaudePermissionAsk ask, CliTurn? turn)
     {
         JsonObject reply = new()
         {
@@ -62,7 +43,7 @@ internal sealed class ClaudeControlChannel(Harness harness, Agent agent, StreamW
             {
                 ["subtype"] = "success",
                 ["request_id"] = ask.RequestId,
-                ["response"] = await DecideAsync(ask).ConfigureAwait(false),
+                ["response"] = await DecideAsync(ask, turn).ConfigureAwait(false),
             },
         };
 
@@ -70,16 +51,21 @@ internal sealed class ClaudeControlChannel(Harness harness, Agent agent, StreamW
         {
             await SendAsync(reply.ToJsonString()).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
+        catch (Exception ex)
+        {
+            SdkTrace.Caught("Answering a Claude permission request", ex);
+        }
     }
 
-    private async Task<JsonObject> DecideAsync(ClaudePermissionAsk ask)
+    private async Task<JsonObject> DecideAsync(ClaudePermissionAsk ask, CliTurn? turn)
     {
+        if (turn is null) return Refuse(ask);
+
         try
         {
-            return Reply(await GrantAsync(ask).ConfigureAwait(false), ask, agent.UsesLocalSettings);
+            return Reply(await GrantAsync(ask, turn.Agent, turn.Token).ConfigureAwait(false), ask, turn.Agent.UsesLocalSettings);
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
+        catch (Exception ex)
         {
             return Deny(ex.Message);
         }
@@ -120,10 +106,10 @@ internal sealed class ClaudeControlChannel(Harness harness, Agent agent, StreamW
         return allow;
     }
 
-    private Task<PermissionReply> GrantAsync(ClaudePermissionAsk ask)
+    private Task<PermissionReply> GrantAsync(ClaudePermissionAsk ask, Agent agent, CancellationToken token)
     {
         if (ask.ToolName is null) return Task.FromResult(PermissionReply.Denied);
-        if (ask.ServerName is null) return GrantAsync(BuiltInSource, ask.ToolName, null, ask.Input, isRhinos: false);
+        if (ask.ServerName is null) return GrantAsync(agent, BuiltInSource, ask.ToolName, null, ask.Input, isRhinos: false, token);
 
         Mcp? mcp = harness.Mcps.GetValueOrDefault(ask.ServerName);
         string mcpName = mcp?.Name ?? ask.ServerName;
@@ -132,10 +118,10 @@ internal sealed class ClaudeControlChannel(Harness harness, Agent agent, StreamW
         if (!ask.ToolName.StartsWith(prefix, StringComparison.Ordinal)) return Task.FromResult(PermissionReply.Denied);
         string toolName = ask.ToolName[prefix.Length..];
 
-        return GrantAsync(mcpName, toolName, mcp?.Tools.GetValueOrDefault(toolName), ask.Input, isRhinos: mcp is not null);
+        return GrantAsync(agent, mcpName, toolName, mcp?.Tools.GetValueOrDefault(toolName), ask.Input, isRhinos: mcp is not null, token);
     }
 
-    private async Task<PermissionReply> GrantAsync(string source, string toolName, ITool? tool, JsonNode? input, bool isRhinos)
+    private async Task<PermissionReply> GrantAsync(Agent agent, string source, string toolName, ITool? tool, JsonNode? input, bool isRhinos, CancellationToken token)
     {
         IReadOnlyList<IToolArg> args = ToolArgs.FromJson(tool, input);
 

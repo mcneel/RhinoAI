@@ -168,6 +168,11 @@ public class Harness
     internal void RaiseStandardErrorReceived(string line) => StandardErrorReceived?.Invoke(this, line);
     public event EventHandler<string>? StandardErrorReceived;
 
+    internal void RaisePlanUsageRead(IReadOnlyList<RateLimitTurn> limits) => PlanUsageRead?.Invoke(this, limits);
+
+    /// <summary>Plan usage that arrives outside a turn: a check that finished after its turn ended, or an update a CLI sent between turns.</summary>
+    public event EventHandler<IReadOnlyList<RateLimitTurn>>? PlanUsageRead;
+
     // Stdout lines can carry base64 images and whole tool results, so only the start is reported.
     private const int UnreadableLineLength = 300;
 

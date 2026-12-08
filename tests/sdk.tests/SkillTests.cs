@@ -14,6 +14,8 @@ public class SkillTests
 
         public string Vendor => "test";
 
+        public string? Effort => null;
+
         public bool Available => true;
 
         public List<IReadOnlyList<ITurn>> Received { get; } = [];
@@ -28,6 +30,8 @@ public class SkillTests
             Received.Add(turn.ToList());
             return Task.FromResult<IEnumerable<ITurn>>([new MessageTurn("ok", RoleType.Assistant)]);
         }
+
+        public void Dispose() { }
     }
 
     [Test, CancelAfter(5000)]

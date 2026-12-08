@@ -387,7 +387,7 @@ internal partial class AIPanelViewModel : IDisposable
         RhinoApp.InvokeOnUiThread(new Action(() => Bridge.Post(usage)));
     }
 
-    // Harnesses read the effort when each turn starts, so the change lands on the next prompt without a restart.
+    // An agent rebuilds its model when the effort no longer matches at the start of a turn, so the change lands on the next prompt.
     private bool SetEffort(string effort)
     {
         if (AgentHost.ActiveDefinition(Document) is not AgentDefinition active

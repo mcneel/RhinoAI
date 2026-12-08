@@ -47,6 +47,8 @@ internal sealed class AgentRunner : IDisposable
         Conversation = conversation;
         SignIn = new CliSignInRunner(conversation);
         UsageSteps = usageSteps;
+
+        Agent.Harness.PlanUsageRead += OnPlanUsageRead;
     }
 
     public static AgentRunner Start(IAgentDefinition definition, Agent agent, string docTitle, UsageSteps usageSteps) =>
@@ -194,6 +196,40 @@ internal sealed class AgentRunner : IDisposable
             UsageSteps.Cross(window, used, limit.ResetsAt);
     }
 
+    // A /usage check can finish after its turn, and Codex reports usage between turns, so the notice joins the latest turn.
+    private void OnPlanUsageRead(object? sender, IReadOnlyList<RateLimitTurn> limits)
+    {
+        bool isTurnRunning;
+        lock (Gate)
+        {
+            if (IsDisposed) return;
+            isTurnRunning = TurnCancellation is not null;
+        }
+
+        bool isNoted = false;
+        foreach (RateLimitTurn limit in limits)
+        {
+            if (LateNotice(limit) is not string notice) continue;
+
+            Conversation.RecordNotice(notice);
+            isNoted = true;
+        }
+
+        if (isNoted && !isTurnRunning)
+            PersistTurn();
+    }
+
+    private string? LateNotice(RateLimitTurn limit)
+    {
+        UsageWindow window = new(DefinitionId, limit.Window, limit.Scope);
+        if (limit.LimitReached)
+            return UsageSteps.Reach(window, limit.ResetsAt) ? UsageLimitText.Reached(limit) : null;
+
+        return limit.UsedPercent is int used && UsageSteps.Cross(window, used, limit.ResetsAt) is not null
+            ? UsageLimitText.Step(limit, used)
+            : null;
+    }
+
     private string? CodexHome => Agent.UsesLocalSettings ? null : CodexDesktopModel.IsolatedCodexHome;
 
     private ICliSignIn? SignInFor(IModel? model) => model switch
@@ -207,6 +243,12 @@ internal sealed class AgentRunner : IDisposable
     {
         lock (Gate)
             TurnCancellation?.Cancel();
+    }
+
+    public void ReleaseCli()
+    {
+        if (Agent.Model is DesktopModel desktop)
+            desktop.Release();
     }
 
     // A turn in flight may be mid tool call on the harness, so it disposes the harness itself once it unwinds.
@@ -229,6 +271,9 @@ internal sealed class AgentRunner : IDisposable
 
     private void DisposeHarness()
     {
+        Agent.Harness.PlanUsageRead -= OnPlanUsageRead;
+        ReleaseCli();
+
         if (Agent.Harness is IDisposable harness)
             harness.Dispose();
 

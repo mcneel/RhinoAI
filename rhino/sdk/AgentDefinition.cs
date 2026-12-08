@@ -39,7 +39,7 @@ public interface IAgentDefinition
 
     public string? CurrentModelId { get; internal set; }
 
-    internal IModel? CurrentModel { get; }
+    internal string ModelId { get; }
 
     public PermissionSet Permissions { get; }
 
@@ -109,17 +109,7 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
     [JsonInclude]
     public IReadOnlyList<string> AvailableEfforts { get; internal set; } = [];
 
-    private string PrivateCurrentEffort { get; set; } = DefaultEffort;
-
-    public string CurrentEffort
-    {
-        get => PrivateCurrentEffort;
-        set
-        {
-            PrivateCurrentEffort = value;
-            CachedModel = null;
-        }
-    }
+    public string CurrentEffort { get; set; } = DefaultEffort;
 
     public string? ExplicitEffort =>
         string.IsNullOrEmpty(CurrentEffort) || string.Equals(CurrentEffort, DefaultEffort, StringComparison.OrdinalIgnoreCase)
@@ -171,14 +161,13 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
     }
 
     [JsonIgnore]
-    protected IModel? CachedModel { get; set; }
+    public string ModelId => CurrentModelId ?? DefaultModelId ?? "";
 
-    [JsonIgnore]
-    public IModel? CurrentModel => CachedModel switch
+    protected Agent? GetValidAgentOrNull(PlugIns.PlugInToken token, Harness harness, string? modelId = null)
     {
-        { } cached when string.Equals(cached.Name, CurrentModelId ?? DefaultModelId ?? "", StringComparison.OrdinalIgnoreCase) => cached,
-        _ => CachedModel = GetModel(CurrentModelId ?? DefaultModelId ?? ""),
-    };
+        Agent agent = new(this, token, harness, modelId ?? ModelId);
+        return agent.Model is null ? null : agent;
+    }
 
     public abstract IModel? GetModel(string modelName);
 
@@ -252,12 +241,12 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
         ModelDefinition? def = AvailableModels.FirstOrDefault(pd => string.Equals(pd.ModelId, modelName, StringComparison.OrdinalIgnoreCase));
         if (def is null) return null;
 
-        IEnumerable<string> searchPaths = ValidPaths();
+        string? exePath = ValidPaths().FirstOrDefault();
 
         IModel? model = Vendor.ToLowerInvariant() switch
         {
-            "anthropic" => new ClaudeDesktopModel(def.ModelId, searchPaths),
-            "openai" => new CodexDesktopModel(def.ModelId, searchPaths),
+            "anthropic" => new ClaudeDesktopModel(def.ModelId, exePath, ExplicitEffort),
+            "openai" => new CodexDesktopModel(def.ModelId, exePath, ExplicitEffort),
             // "google" => (n) => new GeminiDesktopModel(n),
             // "deepseek" => (n) => new DeepSeekDesktopModel(n),
 
@@ -268,45 +257,23 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
     }
 
     public override Agent? WithModel(PlugIns.PlugInToken token, string modelName)
-    {
-        AgentDefinition definition = new CliAgentDefinition(Vendor, DisplayName)
-        {
-            CurrentModelId = modelName,
-            WinSearchPaths = this.WinSearchPaths,
-            MacSearchPaths = this.MacSearchPaths,
-            UseLocalSettings = this.UseLocalSettings,
-            Platforms = this.Platforms,
-            AvailableEfforts = this.AvailableEfforts,
-            CurrentEffort = this.CurrentEffort,
-        };
-
-        return definition.GetAgent(token);
-    }
+        => NewHarness(token) is Harness harness ? GetValidAgentOrNull(token, harness, modelName) : null;
 
     public override Agent? GetAgent(PlugIns.PlugInToken token)
+        => NewHarness(token) is Harness harness ? GetAgent(token, harness) : null;
+
+    private Harness? NewHarness(PlugIns.PlugInToken token) => Vendor.ToLowerInvariant() switch
     {
-        IModel? model = CurrentModel;
-        if (model is null) return null;
+        "anthropic" => new ClaudeHarness(token),
+        "openai" => new CodexHarness(token),
+        // "google" => (n) => new GeminiHarness(n),
+        // "deepseek" => (n) => new DeepSeekHarness(n),
 
-        Harness? harness = Vendor.ToLowerInvariant() switch
-        {
-            "anthropic" => new ClaudeHarness(token),
-            "openai" => new CodexHarness(token),
-            // "google" => (n) => new GeminiHarness(n),
-            // "deepseek" => (n) => new DeepSeekHarness(n),
-
-            _ => null
-        };
-
-        if (harness is null) return null;
-
-        return GetAgent(token, harness);
-    }
+        _ => null
+    };
 
     public override Agent? GetAgent(PlugIns.PlugInToken token, Harness harness)
     {
-        if (CurrentModel is null) return null;
-
         bool isVendorHarness = Vendor.ToLowerInvariant() switch
         {
             "anthropic" => harness is ClaudeHarness,
@@ -317,7 +284,7 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
         if (!isVendorHarness)
             throw new ArgumentException($"{Vendor} CLI agents need their own CLI harness, not {harness.GetType().Name}.", nameof(harness));
 
-        return new Agent(this, token, harness);
+        return GetValidAgentOrNull(token, harness);
     }
 
 }
@@ -360,27 +327,11 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
             }
 
             PrivateApiKey = null;
-            CachedModel = null;
         }
     }
 
     public override Agent? WithModel(PlugIns.PlugInToken token, string modelName)
-    {
-        AgentDefinition definition = new HttpAgentDefinition(Vendor, DisplayName)
-        {
-            Host = this.Host,
-            Protocol = this.Protocol,
-            ModelsRoute = this.ModelsRoute,
-            ApiKeyEnvVar = this.ApiKeyEnvVar,
-            PrivateApiKey = this.PrivateApiKey,
-            Platforms = this.Platforms,
-            AvailableEfforts = this.AvailableEfforts,
-            CurrentEffort = this.CurrentEffort,
-            CurrentModelId = modelName
-        };
-
-        return definition.GetAgent(token);
-    }
+        => GetValidAgentOrNull(token, new Harness(token), modelName);
 
     public override IModel? GetModel(string modelName)
     {
@@ -408,7 +359,7 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
         if (model is ApiModel apiModel)
         {
             // Ensure various properties are injected
-            
+
             if (ApiKey is not null)
                 apiModel.ApiKey = ApiKey;
 
@@ -471,12 +422,7 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
         => GetAgent(token, new Harness(token));
 
     public override Agent? GetAgent(PlugIns.PlugInToken token, Harness harness)
-    {
-        IModel? model = GetModel(CurrentModelId ?? DefaultModelId ?? "") ?? CurrentModel;
-        if (model is null) return null;
-
-        return new Agent(this, token, harness);
-    }
+        => GetValidAgentOrNull(token, harness);
 
 }
 

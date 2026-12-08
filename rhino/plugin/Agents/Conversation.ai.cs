@@ -27,7 +27,7 @@ internal sealed record TurnEvent(
     bool Failed = false,
     bool Done = false);
 
-// Mutated only while it is the current turn; Complete() freezes it permanently.
+// Mutated only while it is the current turn, apart from a plan-usage notice that lands after its end; Complete() freezes the rest.
 internal sealed class Turn
 {
     private object Sync { get; }
@@ -192,6 +192,13 @@ internal sealed class Conversation
     {
         lock (Sync)
             Current?.SetToolResult(id, result, failed);
+        Changed?.Invoke();
+    }
+
+    public void RecordNotice(string text)
+    {
+        lock (Sync)
+            (Current ?? TurnList.LastOrDefault())?.Add(new TurnEvent(TurnEventKind.Notice, text, DateTimeOffset.UtcNow));
         Changed?.Invoke();
     }
 

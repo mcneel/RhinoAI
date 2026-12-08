@@ -15,6 +15,8 @@ public class LoopTests
 
         public string Vendor => "test";
 
+        public string? Effort => null;
+
         private int Requests { get; set; }
 
         public async IAsyncEnumerable<ITurn> StreamAsync(Harness harness, IEnumerable<ITurn> turns, [EnumeratorCancellation] CancellationToken token)
@@ -26,6 +28,8 @@ public class LoopTests
 
         public Task<IEnumerable<ITurn>> SendAsync(Harness harness, IEnumerable<ITurn> turns, CancellationToken token)
             => throw new NotSupportedException();
+
+        public void Dispose() { }
     }
 
     private static IReadOnlyList<ITurn> CallsATool() =>
