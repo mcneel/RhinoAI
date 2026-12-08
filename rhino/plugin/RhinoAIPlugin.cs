@@ -16,6 +16,8 @@ public class RhinoAIPlugin : PlugIn
 
     protected override LoadReturnCode OnLoad(ref string errorMessage)
     {
+        SdkTrace.Source.Listeners.Add(new DebugLogTraceListener());
+
         if (RouterStaging.EnsureStaged().StagingError is string stagingError)
         {
             HostUtils.LogDebugEvent($"RhinoAI: could not stage the MCP router ({stagingError}).\n");
