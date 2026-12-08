@@ -34,6 +34,17 @@ public class SkillTests
         public void Dispose() { }
     }
 
+    private List<Guid> RegisteredDefinitions { get; } = [];
+
+    [TearDown]
+    public void UnregisterDefinitions()
+    {
+        foreach (Guid id in RegisteredDefinitions)
+            AIInstances.Agents.Remove(id);
+
+        RegisteredDefinitions.Clear();
+    }
+
     [Test, CancelAfter(5000)]
     public async Task SkillsAreListedOnce(CancellationToken token)
     {
@@ -41,8 +52,9 @@ public class SkillTests
 
         TestDefinition definition = new ();
         definition.Add(model);
-        
+
         AIInstances.Agents.Add(definition);
+        RegisteredDefinitions.Add(definition.Id);
 
         Agent? agent = definition.GetAgent(Token);
         Assert.That(agent, Is.Not.Null);

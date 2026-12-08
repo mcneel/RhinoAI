@@ -39,11 +39,23 @@ public class LoopTests
         new TurnEnd(StopReason.ToolUse),
     ];
 
-    private static Agent AgentWith(IModel model)
+    private List<Guid> RegisteredDefinitions { get; } = [];
+
+    [TearDown]
+    public void UnregisterDefinitions()
+    {
+        foreach (Guid id in RegisteredDefinitions)
+            AIInstances.Agents.Remove(id);
+
+        RegisteredDefinitions.Clear();
+    }
+
+    private Agent AgentWith(IModel model)
     {
         TestDefinition definition = new();
         definition.Add(model);
         AIInstances.Agents.Add(definition);
+        RegisteredDefinitions.Add(definition.Id);
 
         return definition.GetAgent(PlugInToken.Invalid) ?? throw new InvalidOperationException("No agent.");
     }
