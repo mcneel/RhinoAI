@@ -63,13 +63,10 @@ public class Harness
     /// <param name="agent">An AI Agent to give access to the harness</param>
     /// <param name="start">Information to start the loop with</param>
     /// <param name="token">Cancellation Token</param>
-    /// <returns>Each turn new to the conversation as it arrives, never one of <paramref name="start"/>'s. The harness's own instructions are added to every request and never yielded.</returns>
+    /// <returns>Each turn new to the conversation as it arrives, never one of <paramref name="start"/>'s. Instructions a harness adds to its requests are never yielded.</returns>
     public virtual async IAsyncEnumerable<ITurn> StreamLoopAsync(Agent agent, IEnumerable<ITurn> start, [EnumeratorCancellation] CancellationToken token)
     {
-        List<ITurn> turns = [.. start];
-        InsertRhinoHarnessPrompt(turns);
-
-        await foreach (ITurn turn in Loop.StreamAsync(agent, turns, token))
+        await foreach (ITurn turn in Loop.StreamAsync(agent, start, token))
             yield return turn;
     }
 
