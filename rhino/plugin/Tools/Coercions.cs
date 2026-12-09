@@ -22,7 +22,7 @@ internal sealed class Coercions
             return min;
         }
 
-        double clamped = Math.Clamp(value, min, max);
+        double clamped = MathCompat.Clamp(value, min, max);
         if (clamped != value)
             Note($"{name} {Text(value)} was clamped to {Text(clamped)}");
 
@@ -31,7 +31,7 @@ internal sealed class Coercions
 
     public int Clamp(string name, int value, int min, int max)
     {
-        int clamped = Math.Clamp(value, min, max);
+        int clamped = MathCompat.Clamp(value, min, max);
         if (clamped != value)
             Note($"{name} {value} was clamped to {clamped}");
 
@@ -40,7 +40,7 @@ internal sealed class Coercions
 
     public decimal Clamp(string name, decimal value, decimal min, decimal max)
     {
-        decimal clamped = Math.Clamp(value, min, max);
+        decimal clamped = MathCompat.Clamp(value, min, max);
         if (clamped != value)
             Note($"{name} {Text(value)} was clamped to {Text(clamped)}");
 

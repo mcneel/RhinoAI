@@ -2,6 +2,7 @@ using System;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Net.Http;
 using System.Collections.Generic;
 
 namespace Rhino.AI.Models;
@@ -31,15 +32,20 @@ internal sealed class ChatGptSerializationConverter(string vendor = "OpenAI") : 
                 input.Add(item);
         }
 
+        JsonObject reasoning = new() { ["summary"] = "auto" };
+        if (settings.Effort is string effort)
+            reasoning["effort"] = effort;
+
         JsonObject body = new()
         {
             ["model"] = settings.Model,
             ["max_output_tokens"] = settings.MaxOutputTokens,
             ["input"] = input,
-            ["reasoning"] = new JsonObject { ["summary"] = "auto" },
+            ["reasoning"] = reasoning,
             // The transcript lives here, not on OpenAI's servers, so reasoning has to come back encrypted to be replayable.
             ["store"] = false,
             ["include"] = new JsonArray("reasoning.encrypted_content"),
+            ["stream"] = settings.IsStreaming,
         };
 
         if (instructions.Length > 0)
@@ -69,18 +75,49 @@ internal sealed class ChatGptSerializationConverter(string vendor = "OpenAI") : 
         }
 
         StopReason reason = Stop((string?)payload["status"], (string?)payload["incomplete_details"]?["reason"], calling);
-        turns.Add(new TurnEnd(reason, tokenCount: (int?)payload["usage"]?["total_tokens"]));
+        if (payload["usage"] is JsonObject usage)
+            turns.Add(new UsageTurn((int?)usage["input_tokens"] ?? 0, (int?)usage["output_tokens"] ?? 0));
+
+        turns.Add(new TurnEnd(reason, Failure(payload)));
 
         return turns;
     }
 
+    private static string? Failure(JsonObject payload)
+        => payload["error"] is JsonObject error ? (string?)error["message"] ?? (string?)error["code"] : null;
+
+    // The closing event carries the whole response, so the deltas before it only matter for display.
+    public JsonNode Merge(IEnumerable<JsonNode> events)
+    {
+        foreach (JsonNode streamed in events)
+        {
+            switch ((string?)streamed["type"])
+            {
+                case "response.completed" or "response.incomplete" or "response.failed" when streamed["response"] is JsonObject response:
+                    return response.DeepClone();
+
+                case "error":
+                    throw new HttpRequestException($"{Vendor} failed mid-reply: {(string?)streamed["message"] ?? streamed.ToJsonString()}");
+            }
+        }
+
+        throw new HttpRequestException($"{Vendor} ended the stream before the reply finished.");
+    }
+
     private JsonObject? ToItem(ITurn turn) => turn switch
     {
+        MessageTurn { Role: RoleType.System } => null,
         MessageTurn message => new JsonObject
         {
             ["type"] = "message",
             ["role"] = RoleName(message.Role),
-            ["content"] = message.Message,
+            ["content"] = Content(message.Content, message.Data),
+        },
+        ContextTurn context => new JsonObject
+        {
+            ["type"] = "message",
+            ["role"] = RoleName(context.Role),
+            ["content"] = ContextMarker.Mark(context),
         },
         ThinkingTurn thinking when Replayable(thinking.Signature) is ThoughtSignature signature => new JsonObject
         {
@@ -100,11 +137,19 @@ internal sealed class ChatGptSerializationConverter(string vendor = "OpenAI") : 
         {
             ["type"] = "function_call_output",
             ["call_id"] = result.Id,
-            ["output"] = result.Data,
+            ["output"] = Content(MessageParts.ToolResultContent(result), result.Data),
         },
 
         _ => null,
     };
+
+    private JsonNode Content(IReadOnlyList<IMessageContent> content, string text) => MessageParts.IsTextOnly(content)
+        ? JsonValue.Create(text)
+        : new JsonArray([.. MessageParts.Map(Vendor, content, InputText, InputImage)]);
+
+    private static JsonObject InputText(string text) => new() { ["type"] = "input_text", ["text"] = text };
+
+    private static JsonObject InputImage(ImageContent image) => new() { ["type"] = "input_image", ["image_url"] = MessageParts.DataUrl(image) };
 
     private ThoughtSignature? Replayable(ThoughtSignature? signature)
         => signature is not null && signature.Vendor == Vendor && signature.Id is not null ? signature : null;

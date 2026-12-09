@@ -1,4 +1,5 @@
 using Rhino.Commands;
+using Rhino.UI;
 
 namespace Rhino.AI;
 
@@ -13,7 +14,7 @@ public class MCPSpawnCommand : Command
 
     public override string EnglishName => "MCPSpawn";
 
-    protected override string CommandContextHelpUrl => DocsLinks.Homepage;
+    protected override void OnHelp() => RhinoHelp.Show("commands/mcpstart.htm");
 
     protected override Result RunCommand(RhinoDoc doc, RunMode mode)
     {

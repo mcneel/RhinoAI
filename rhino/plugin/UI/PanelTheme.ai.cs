@@ -194,7 +194,7 @@ internal static class PanelTheme
 
     private static Rgb Mix(Rgb from, Rgb to, float amount)
     {
-        float t = Math.Clamp(amount, 0f, 1f);
+        float t = MathCompat.Clamp(amount, 0f, 1f);
         return new Rgb(
             from.R + ((to.R - from.R) * t),
             from.G + ((to.G - from.G) * t),
@@ -213,7 +213,7 @@ internal static class PanelTheme
             Channel(colour.R),
             Channel(colour.G),
             Channel(colour.B),
-            Math.Clamp(alpha, 0f, 1f));
+            MathCompat.Clamp(alpha, 0f, 1f));
 
-    private static int Channel(float value) => (int)Math.Round(Math.Clamp(value, 0f, 1f) * 255f);
+    private static int Channel(float value) => (int)Math.Round(MathCompat.Clamp(value, 0f, 1f) * 255f);
 }

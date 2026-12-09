@@ -36,12 +36,18 @@ internal static class ToolSchema
         return true;
     }
 
-    public static JsonObject Parameters(ITool tool, Func<ToolArgType, string> typeName)
+    public static JsonObject Parameters(ITool tool, Func<ToolArgType, string> typeName) => tool switch
+    {
+        IDeclaredSchema declared => JsonObject.Create(declared.InputSchema) ?? throw new InvalidOperationException($"{tool.Name}'s declared input schema is not a JSON object."),
+        _ => Built(tool.Args, typeName),
+    };
+
+    private static JsonObject Built(ToolParameter[] args, Func<ToolArgType, string> typeName)
     {
         JsonObject properties = [];
         JsonArray required = [];
 
-        foreach (ToolParameter arg in tool.Args)
+        foreach (ToolParameter arg in args)
         {
             properties[arg.Name] = new JsonObject
             {
@@ -61,5 +67,40 @@ internal static class ToolSchema
             ["required"] = required,
         };
     }
+
+    public static ToolParameter[] ParseParameters(JsonNode? inputSchema)
+    {
+        if (inputSchema?["properties"] is not JsonObject properties)
+            return [];
+
+        HashSet<string> required = [];
+        foreach (JsonNode? name in inputSchema["required"]?.AsArray() ?? [])
+        {
+            if (name?.ToString() is string value)
+                required.Add(value);
+        }
+
+        List<ToolParameter> args = new(properties.Count);
+        foreach (KeyValuePair<string, JsonNode?> property in properties)
+        {
+            args.Add(new(
+                property.Key,
+                property.Value?["description"]?.ToString() ?? "",
+                ParseType(property.Value?["type"]?.ToString()),
+                required.Contains(property.Key)));
+        }
+
+        return [.. args];
+    }
+
+    private static ToolArgType ParseType(string? type) => type switch
+    {
+        "number" => ToolArgType.Number,
+        "integer" => ToolArgType.Integer,
+        "boolean" => ToolArgType.Boolean,
+        "array" => ToolArgType.Array,
+        "object" => ToolArgType.Object,
+        _ => ToolArgType.String,
+    };
 
 }

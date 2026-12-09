@@ -5,34 +5,40 @@
       "kind": "cli",
       "name": "Claude",
       "company": "Anthropic",
+      "enabled": true,
       "searchPaths": {
         "win": [
-          "%LOCALAPPDATA%/Packages/*laude*/LocalCache/Roaming/Claude/claude-code/**/claude.exe",
-          "%APPDATA%/Claude/claude-code/**/claude.exe",
-          "%USERPROFILE%/.local/bin/claude.exe",
-          "%APPDATA%/npm/claude.cmd",
-          "%LOCALAPPDATA%/Claude-Data/claude_*/claude-code/**/**/claude.exe",
-          "%LOCALAPPDATA%/Microsoft/WinGet/Packages/Anthropic.ClaudeCode_*/claude.exe"
+          { "path" : "%LOCALAPPDATA%/Packages/*laude*/LocalCache/Roaming/Claude/claude-code/**/claude.exe", "enabled" : true },
+          { "path" : "%APPDATA%/Claude/claude-code/**/claude.exe", "enabled" : true },
+          { "path" : "%USERPROFILE%/.local/bin/claude.exe", "enabled" : true },
+          { "path" : "%LOCALAPPDATA%/Claude-Data/claude_*/claude-code/**/**/claude.exe", "enabled" : true },
+          { "path" : "%LOCALAPPDATA%/Microsoft/WinGet/Packages/Anthropic.ClaudeCode_*/claude.exe", "enabled" : true }
         ],
         "mac": [
-          "%USERPROFILE%/.local/bin/claude",
-          "%USERPROFILE%/.local/share/claude/versions/*",
-          "%USERPROFILE%/Library/Application Support/Claude/claude-code/**/claude.app/Contents/MacOS/claude",
-          "/opt/homebrew/bin/claude",
-          "/usr/local/bin/claude"
+          { "path" : "%USERPROFILE%/.local/bin/claude", "enabled" : true },
+          { "path" : "%USERPROFILE%/.local/share/claude/versions/*", "enabled" : true },
+          { "path" : "%USERPROFILE%/Library/Application Support/Claude/claude-code/**/claude.app/Contents/MacOS/claude", "enabled" : true },
+          { "path" : "/opt/homebrew/bin/claude", "enabled" : true },
+          { "path" : "/usr/local/bin/claude", "enabled" : true }
         ]
       },
       "efforts": [ "default", "low", "medium", "high", "xhigh", "max" ],
+      "defaultModel": "default",
       "models": [
+        { "display": "Default", "id": "default" },
         { "display": "Opus (latest)", "id": "opus" },
         { "display": "Sonnet (latest)", "id": "sonnet" },
         { "display": "Haiku (latest)", "id": "haiku" },
         { "display": "Fable (latest)", "id": "fable" },
+        { "display": "Fable 5.2", "id": "claude-fable-5-2" },
         { "display": "Fable 5.1", "id": "claude-fable-5-1" },
         { "display": "Fable 5.1 (1M context)", "id": "claude-fable-5-1[1m]" },
         { "display": "Fable 5", "id": "claude-fable-5" },
+        { "display": "Mythos 5.2", "id": "claude-mythos-5-2" },
         { "display": "Mythos 5.1", "id": "claude-mythos-5-1" },
         { "display": "Mythos 5", "id": "claude-mythos-5" },
+        { "display": "Opus 5.5", "id": "claude-opus-5-5" },
+        { "display": "Opus 5.5 (1M context)", "id": "claude-opus-5-5[1m]" },
         { "display": "Opus 5", "id": "claude-opus-5" },
         { "display": "Opus 5 (1M context)", "id": "claude-opus-5[1m]" },
         { "display": "Opus 4.8", "id": "claude-opus-4-8" },
@@ -40,13 +46,12 @@
         { "display": "Opus 4.7", "id": "claude-opus-4-7" },
         { "display": "Opus 4.6", "id": "claude-opus-4-6" },
         { "display": "Opus 4.5", "id": "claude-opus-4-5" },
-        { "display": "Opus 4.1", "id": "claude-opus-4-1" },
-        { "display": "Opus 4", "id": "claude-opus-4" },
+        { "display": "Sonnet 5.5", "id": "claude-sonnet-5-5" },
+        { "display": "Sonnet 5.5 (1M context)", "id": "claude-sonnet-5-5[1m]" },
         { "display": "Sonnet 5", "id": "claude-sonnet-5" },
         { "display": "Sonnet 5 (1M context)", "id": "claude-sonnet-5[1m]" },
         { "display": "Sonnet 4.6", "id": "claude-sonnet-4-6" },
-        { "display": "Sonnet 4.5", "id": "claude-sonnet-4-5" },
-        { "display": "Sonnet 4", "id": "claude-sonnet-4" },
+        { "display": "Haiku 5.5", "id": "claude-haiku-5-5" },
         { "display": "Haiku 4.5", "id": "claude-haiku-4-5" }
       ]
     },
@@ -55,26 +60,35 @@
       "kind": "cli",
       "name": "Codex",
       "company": "OpenAI",
-      "searchPaths": {
+      "enabled": true,
+      "searchpaths": {
         "win": [
-          "%LOCALAPPDATA%/OpenAI/Codex/bin/**/codex.exe",
-          "%APPDATA%/npm/codex.cmd"
+          { "path" : "%WINAPP:OpenAI.Codex_2p2nqsd0c76g0%/app/resources/codex.exe", "enabled" : true },
+          { "path" : "%LOCALAPPDATA%/OpenAI/Codex/bin/**/codex.exe", "enabled" : true },
+          { "path" : "%LOCALAPPDATA%/Programs/OpenAI/Codex/bin/codex.exe", "enabled" : true }
         ],
         "mac": [
-          "/Applications/ChatGPT.app/Contents/Resources/codex",
-          "/Applications/ChatGPT.app/Contents/Resources/**/codex",
-          "%USERPROFILE%/.nvm/versions/node/**/bin/codex",
-          "/opt/homebrew/bin/codex",
-          "/usr/local/bin/codex"
+          { "path" : "/Applications/ChatGPT.app/Contents/Resources/codex", "enabled" : true },
+          { "path" : "/Applications/ChatGPT.app/Contents/Resources/**/codex", "enabled" : true },
+          { "path" : "%USERPROFILE%/.nvm/versions/node/**/bin/codex", "enabled" : true },
+          { "path" : "/opt/homebrew/bin/codex", "enabled" : true },
+          { "path" : "/usr/local/bin/codex", "enabled" : true }
         ]
       },
-      "efforts": [ "default", "minimal", "low", "medium", "high", "xhigh", "max", "ultra" ],
+      "efforts": [ "default", "low", "medium", "high", "xhigh", "max", "ultra" ],
+      "defaultModel": "default",
       "models": [
+        { "display": "Default", "id": "default" },
+        { "display": "GPT 6.2 Astra", "id": "gpt-6.2-astra" },
         { "display": "GPT 6 Astra", "id": "gpt-6-astra" },
+        { "display": "GPT 6.2 Sol", "id": "gpt-6.2-sol" },
+        { "display": "GPT 6.1 Sol", "id": "gpt-6.1-sol" },
+        { "display": "GPT 6.1 Terra", "id": "gpt-6.1-terra" },
+        { "display": "GPT 6 Sol", "id": "gpt-6-sol" },
+        { "display": "GPT 6 Luna", "id": "gpt-6-luna" },
         { "display": "GPT 5.6 Sol", "id": "gpt-5.6-sol" },
         { "display": "GPT 5.6 Terra", "id": "gpt-5.6-terra" },
-        { "display": "GPT 5.6 Luna", "id": "gpt-5.6-luna" },
-        { "display": "GPT 5.5", "id": "gpt-5.5" }
+        { "display": "GPT 5.6 Luna", "id": "gpt-5.6-luna" }
       ]
     },
     {
@@ -82,27 +96,28 @@
       "kind": "api",
       "name": "Claude API",
       "company": "Anthropic",
+      "enabled": false,
       "host": "https://api.anthropic.com",
       "protocol": "messages",
       "EnvVar" : "ANTHROPIC_API_KEY",
       "efforts": [ "default", "low", "medium", "high", "xhigh", "max" ],
       "models": [
-        { "display": "Fable 5.1", "id": "claude-fable-5-1" },
-        { "display": "Fable 5", "id": "claude-fable-5" },
+        { "display": "Fable 5.2", "id": "claude-fable-5-2", "maxOutputTokens": 128000 },
+        { "display": "Fable 5.1", "id": "claude-fable-5-1", "maxOutputTokens": 128000 },
+        { "display": "Fable 5", "id": "claude-fable-5", "maxOutputTokens": 128000 },
         { "display": "Mythos 5.1", "id": "claude-mythos-5-1" },
         { "display": "Mythos 5", "id": "claude-mythos-5" },
-        { "display": "Opus 5", "id": "claude-opus-5" },
-        { "display": "Opus 4.8", "id": "claude-opus-4-8" },
-        { "display": "Opus 4.7", "id": "claude-opus-4-7" },
-        { "display": "Opus 4.6", "id": "claude-opus-4-6" },
-        { "display": "Opus 4.5", "id": "claude-opus-4-5" },
-        { "display": "Opus 4.1", "id": "claude-opus-4-1" },
-        { "display": "Opus 4", "id": "claude-opus-4" },
-        { "display": "Sonnet 5", "id": "claude-sonnet-5" },
-        { "display": "Sonnet 4.6", "id": "claude-sonnet-4-6" },
-        { "display": "Sonnet 4.5", "id": "claude-sonnet-4-5" },
-        { "display": "Sonnet 4", "id": "claude-sonnet-4" },
-        { "display": "Haiku 4.5", "id": "claude-haiku-4-5" }
+        { "display": "Opus 5.5", "id": "claude-opus-5-5", "maxOutputTokens": 128000 },
+        { "display": "Opus 5", "id": "claude-opus-5", "maxOutputTokens": 128000 },
+        { "display": "Opus 4.8", "id": "claude-opus-4-8", "maxOutputTokens": 128000 },
+        { "display": "Opus 4.7", "id": "claude-opus-4-7", "maxOutputTokens": 128000 },
+        { "display": "Opus 4.6", "id": "claude-opus-4-6", "maxOutputTokens": 128000 },
+        { "display": "Opus 4.5", "id": "claude-opus-4-5", "maxOutputTokens": 64000 },
+        { "display": "Sonnet 5.5", "id": "claude-sonnet-5-5", "maxOutputTokens": 128000 },
+        { "display": "Sonnet 5", "id": "claude-sonnet-5", "maxOutputTokens": 128000 },
+        { "display": "Sonnet 4.6", "id": "claude-sonnet-4-6", "maxOutputTokens": 128000 },
+        { "display": "Haiku 5.5", "id": "claude-haiku-5-5", "maxOutputTokens": 128000 },
+        { "display": "Haiku 4.5", "id": "claude-haiku-4-5", "maxOutputTokens": 64000 }
       ]
     },
     {
@@ -110,16 +125,17 @@
       "kind": "api",
       "name": "OpenAI API",
       "company": "OpenAI",
+      "enabled": false,
       "host": "https://api.openai.com",
       "protocol": "responses",
       "EnvVar" : "OPENAI_API_KEY",
       "efforts": [ "default", "none", "minimal", "low", "medium", "high", "xhigh", "max" ],
       "models": [
-        { "display": "GPT 6 Astra", "id": "gpt-6-astra" },
-        { "display": "GPT 5.6 Sol", "id": "gpt-5.6-sol" },
-        { "display": "GPT 5.6 Terra", "id": "gpt-5.6-terra" },
-        { "display": "GPT 5.6 Luna", "id": "gpt-5.6-luna" },
-        { "display": "GPT 5.5", "id": "gpt-5.5" }
+        { "display": "GPT 6 Astra", "id": "gpt-6-astra", "maxOutputTokens": 25000 },
+        { "display": "GPT 5.6 Sol", "id": "gpt-5.6-sol", "maxOutputTokens": 25000 },
+        { "display": "GPT 5.6 Terra", "id": "gpt-5.6-terra", "maxOutputTokens": 25000 },
+        { "display": "GPT 5.6 Luna", "id": "gpt-5.6-luna", "maxOutputTokens": 25000 },
+        { "display": "GPT 5.5", "id": "gpt-5.5", "maxOutputTokens": 25000 }
       ]
     },
     {
@@ -127,14 +143,15 @@
       "kind": "api",
       "name": "Gemini API",
       "company": "Google",
+      "enabled": false,
       "host": "https://generativelanguage.googleapis.com",
       "protocol": "generateContent",
       "EnvVar" : "GEMINI_API_KEY",
       "efforts": [ "default" ],
       "models": [
-        { "display": "Gemini 2.5 Pro", "id": "gemini-2.5-pro" },
-        { "display": "Gemini 2.5 Flash", "id": "gemini-2.5-flash" },
-        { "display": "Gemini 2.5 Flash Lite", "id": "gemini-2.5-flash-lite" }
+        { "display": "Gemini 4 Carbon", "id": "gemini-4-carbon" },
+        { "display": "Gemini 4 Hydrogen", "id": "gemini-4-hydrogen" },
+        { "display": "Gemini 3.5 Flash Lite", "id": "gemini-3.5-flash-lite" }
       ]
     },
     {
@@ -142,12 +159,13 @@
       "kind": "api",
       "name": "DeepSeek API",
       "company": "DeepSeek",
+      "enabled": false,
       "host": "https://api.deepseek.com",
       "protocol": "chatCompletions",
       "EnvVar" : "DEEPSEEK_API_KEY",
       "efforts": [ "default", "none", "low", "high", "max" ],
       "models": [
-        { "display": "DeepSeek Flash", "id": "deepseek-flash" }
+        { "display": "DeepSeek Flash", "id": "deepseek-flash", "maxOutputTokens": 64000 }
       ]
     },
     {
@@ -155,10 +173,14 @@
       "kind": "api",
       "name": "OpenRouter API",
       "company": "OpenRouter",
+      "enabled": false,
       "host": "https://openrouter.ai/api",
       "protocol": "chatCompletions",
       "EnvVar" : "OPENROUTER_API_KEY",
+      "efforts": [ "default", "none", "minimal", "low", "medium", "high", "xhigh", "max" ],
+      "defaultModel": "default",
       "models": [
+        { "display": "Default", "id": "default" },
         { "display": "Auto", "id": "openrouter/auto" }
       ]
     },
@@ -167,6 +189,7 @@
       "kind": "local",
       "name": "LM Studio",
       "company": "LM Studio",
+      "enabled": false,
       "host": "http://localhost:1234",
       "protocol": "chatCompletions",
       "modelsRoute": "/v1/models",
@@ -180,6 +203,7 @@
       "kind": "local",
       "name": "Ollama",
       "company": "Ollama",
+      "enabled": false,
       "host": "http://localhost:11434",
       "protocol": "chatCompletions",
       "modelsRoute": "/v1/models",
@@ -191,6 +215,7 @@
       "kind": "local",
       "name": "Apple Intelligence",
       "company": "Apple",
+      "enabled": false,
       "platforms": [ "mac" ],
       "host": "http://127.0.0.1:1976",
       "protocol": "chatCompletions",

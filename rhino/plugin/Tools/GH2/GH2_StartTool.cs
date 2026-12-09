@@ -9,7 +9,7 @@ internal static class GH2_StartTool
     private static Guid GH2_PlugInId { get; } = new("8307876d-a461-4daa-bb77-eb3715925513");
 
     [McpServerTool("g2_start", "Start Grasshopper 2", false, false)]
-    [Description("Starts GH2")]
+    [Description("Opens the Grasshopper 2 editor (the G2 command). The g2_ tools work on Grasshopper 2; Grasshopper 1 has its own g1_ tools.")]
     public static IToolResult Launch(RhinoDoc doc)
     {
         bool result = false;

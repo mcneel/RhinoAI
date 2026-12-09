@@ -25,4 +25,4 @@ Files whose name is load-bearing keep their conventional spelling, since tooling
 
 Every project here is SDK-style and uses the default compile globs, so `*.ai.cs` is picked up automatically by the project that owns it. No csproj change is needed to add one.
 
-The exception is the test projects that link plugin sources in by path. `tests/Server.Tests/Server.Tests.csproj` and `tests/StreamJson.Tests/StreamJson.Tests.csproj` carry explicit `<Compile Include="../../rhino/plugin/..." />` lists, so a linked source file that is named `.ai.cs` must be spelled that way in the csproj too.
+The exception is the test project that links plugin sources in by path. `tests/Server.Tests/Server.Tests.csproj` carries an explicit `<Compile Include="../../rhino/plugin/..." />` list, so a linked source file that is named `.ai.cs` must be spelled that way in the csproj too.
