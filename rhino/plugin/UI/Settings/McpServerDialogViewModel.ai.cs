@@ -38,7 +38,7 @@ internal sealed class McpServerDialogViewModel : SimpleViewModel
         }
         else
         {
-            formNote = LOC.STR("This server has settings the form cannot show. Edit it in JSON.");
+            formNote = Localization.LocalizeString("This server has settings the form cannot show. Edit it in JSON.", 407);
             selectedTab = JsonTab;
         }
     }
@@ -49,9 +49,9 @@ internal sealed class McpServerDialogViewModel : SimpleViewModel
 
     public bool IsEditing { get; }
 
-    public string Title => IsEditing ? LOC.STR("Edit MCP Server") : LOC.STR("Add MCP Server");
+    public string Title => IsEditing ? Localization.LocalizeString("Edit MCP Server", 408) : Localization.LocalizeString("Add MCP Server", 409);
 
-    public string ConfirmText => IsEditing ? LOC.STR("Save") : LOC.STR("Add");
+    public string ConfirmText => IsEditing ? Localization.LocalizeString("Save", 410) : Localization.LocalizeString("Add", 411);
 
     public string Name
     {
@@ -132,7 +132,7 @@ internal sealed class McpServerDialogViewModel : SimpleViewModel
 
     public bool HasExtraNote => extra.Count > 0;
 
-    public string ExtraNote => string.Format(LOC.STR("These settings are not supported: {0}. Remove them on the JSON tab to save."), string.Join(", ", extra.Select(pair => pair.Key)));
+    public string ExtraNote => string.Format(Localization.LocalizeString("These settings are not supported: {0}. Remove them on the JSON tab to save.", 412), string.Join(", ", extra.Select(pair => pair.Key)));
 
     public bool HasError => error is not null;
 
@@ -240,7 +240,7 @@ internal sealed class McpServerDialogViewModel : SimpleViewModel
                 break;
 
             case ServerResult<IReadOnlyList<NamedServer>>.Ok:
-                SetFormNote(LOC.STR("This server has settings the form cannot show. Edit it in JSON."));
+                SetFormNote(Localization.LocalizeString("This server has settings the form cannot show. Edit it in JSON.", 413));
                 break;
 
             default:
@@ -294,22 +294,22 @@ internal sealed class McpServerDialogViewModel : SimpleViewModel
 
     private static string Describe(ServerProblem problem) => problem switch
     {
-        ServerProblem.NameMissing => LOC.STR("Enter a name for the server."),
-        ServerProblem.NameTaken taken => string.Format(LOC.STR("There is already a server named \"{0}\"."), taken.Name),
-        ServerProblem.NameInvalid invalid => string.Format(LOC.STR("\"{0}\" can only use letters, digits, - and _, and cannot contain __."), invalid.Name),
-        ServerProblem.CommandMissing { Name.Length: 0 } => LOC.STR("Enter the command that starts the server."),
-        ServerProblem.CommandMissing missing => string.Format(LOC.STR("\"{0}\" needs a command."), missing.Name),
-        ServerProblem.UrlInvalid { Name.Length: 0 } => LOC.STR("Enter a URL that starts with http or https."),
-        ServerProblem.UrlInvalid invalid => string.Format(LOC.STR("\"{0}\" needs a URL that starts with http or https."), invalid.Name),
+        ServerProblem.NameMissing => Localization.LocalizeString("Enter a name for the server.", 414),
+        ServerProblem.NameTaken taken => string.Format(Localization.LocalizeString("There is already a server named \"{0}\".", 415), taken.Name),
+        ServerProblem.NameInvalid invalid => string.Format(Localization.LocalizeString("\"{0}\" can only use letters, digits, - and _, and cannot contain __.", 416), invalid.Name),
+        ServerProblem.CommandMissing { Name.Length: 0 } => Localization.LocalizeString("Enter the command that starts the server.", 417),
+        ServerProblem.CommandMissing missing => string.Format(Localization.LocalizeString("\"{0}\" needs a command.", 418), missing.Name),
+        ServerProblem.UrlInvalid { Name.Length: 0 } => Localization.LocalizeString("Enter a URL that starts with http or https.", 419),
+        ServerProblem.UrlInvalid invalid => string.Format(Localization.LocalizeString("\"{0}\" needs a URL that starts with http or https.", 420), invalid.Name),
         ServerProblem.ValueInvalid invalid => $"\"{invalid.Name}\" has a \"{invalid.Key}\" value that cannot be read.",
-        ServerProblem.TypeUnsupported unsupported => string.Format(LOC.STR("\"{0}\" has the type \"{1}\". Only \"stdio\" and \"http\" servers are supported."), unsupported.Name, unsupported.Type),
-        ServerProblem.SettingsUnused unused => string.Format(LOC.STR("\"{0}\" has settings that are not supported: {1}. Remove them to save."), unused.Name, string.Join(", ", unused.Keys)),
-        ServerProblem.BadLine { Field: McpServerField.Environment } line => string.Format(LOC.STR("Environment line {0} needs the form KEY=value."), line.Line),
-        ServerProblem.BadLine line => string.Format(LOC.STR("Headers line {0} needs the form Name: value."), line.Line),
-        ServerProblem.JsonInvalid invalid => string.Format(LOC.STR("The JSON is not valid: {0}"), invalid.Message),
+        ServerProblem.TypeUnsupported unsupported => string.Format(Localization.LocalizeString("\"{0}\" has the type \"{1}\". Only \"stdio\" and \"http\" servers are supported.", 421), unsupported.Name, unsupported.Type),
+        ServerProblem.SettingsUnused unused => string.Format(Localization.LocalizeString("\"{0}\" has settings that are not supported: {1}. Remove them to save.", 422), unused.Name, string.Join(", ", unused.Keys)),
+        ServerProblem.BadLine { Field: McpServerField.Environment } line => string.Format(Localization.LocalizeString("Environment line {0} needs the form KEY=value.", 423), line.Line),
+        ServerProblem.BadLine line => string.Format(Localization.LocalizeString("Headers line {0} needs the form Name: value.", 424), line.Line),
+        ServerProblem.JsonInvalid invalid => string.Format(Localization.LocalizeString("The JSON is not valid: {0}", 425), invalid.Message),
         ServerProblem.JsonNotObject => "The JSON needs to be an object.",
-        ServerProblem.NoServers => LOC.STR("The JSON has no servers."),
-        ServerProblem.Unnamed => LOC.STR("Give the server a name by putting its settings inside a named key."),
+        ServerProblem.NoServers => Localization.LocalizeString("The JSON has no servers.", 426),
+        ServerProblem.Unnamed => Localization.LocalizeString("Give the server a name by putting its settings inside a named key.", 427),
         ServerProblem.NotAnObject notObject => $"\"{notObject.Name}\" needs to be a JSON object.",
         _ => throw new InvalidOperationException("Unknown server problem."),
     };

@@ -29,7 +29,7 @@ internal static class ModelsFetcher
         {
             using HttpResponseMessage response = await Client.GetAsync(uri, deadline.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
-                return Failed(LOC.STR("{0} answered with status {1}."), address, (int)response.StatusCode);
+                return Failed(Localization.LocalizeString("{0} answered with status {1}.", 429), address, (int)response.StatusCode);
 
             using Stream body = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
             using JsonDocument document = await JsonDocument.ParseAsync(body, default, deadline.Token).ConfigureAwait(false);
@@ -37,11 +37,11 @@ internal static class ModelsFetcher
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         {
-            return Failed(LOC.STR("{0} did not answer in time. Check that the server is running."), address);
+            return Failed(Localization.LocalizeString("{0} did not answer in time. Check that the server is running.", 430), address);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException)
         {
-            return Failed(LOC.STR("Could not reach {0}. Check that the server is running."), address);
+            return Failed(Localization.LocalizeString("Could not reach {0}. Check that the server is running.", 431), address);
         }
         catch (JsonException)
         {

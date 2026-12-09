@@ -31,7 +31,7 @@ internal sealed class CliSignInRunner(Conversation conversation) : IDisposable
             return;
         }
 
-        Conversation.NoteSystem(string.Format(LOC.STR("Opening your browser to sign in to {0}…"), agentName));
+        Conversation.NoteSystem(string.Format(Localization.LocalizeString("Opening your browser to sign in to {0}…", 15), agentName));
         _ = SignInAsync(signIn, agentName);
     }
 
@@ -61,9 +61,9 @@ internal sealed class CliSignInRunner(Conversation conversation) : IDisposable
 
     private static string? Note(CliSignInResult result, ICliSignIn signIn, string agentName) => result switch
     {
-        CliSignInResult.SignedIn => string.Format(LOC.STR("Signed in to {0}."), agentName),
+        CliSignInResult.SignedIn => string.Format(Localization.LocalizeString("Signed in to {0}.", 16), agentName),
         CliSignInResult.TimedOut timedOut => $"Sign-in to {agentName} did not finish within {(int)timedOut.Limit.TotalMinutes} minutes. Use /login to try again.",
-        CliSignInResult.Failed => string.Format(LOC.STR("Could not sign in to {0}. Use /login to try again."), agentName),
+        CliSignInResult.Failed => string.Format(Localization.LocalizeString("Could not sign in to {0}. Use /login to try again.", 17), agentName),
         CliSignInResult.CouldNotStart => $"Could not start {agentName} to sign in.",
         CliSignInResult.CouldNotOpenBrowser => $"Could not open a browser to sign in to {agentName}.",
         

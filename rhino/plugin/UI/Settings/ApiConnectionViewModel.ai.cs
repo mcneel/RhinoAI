@@ -63,7 +63,7 @@ internal sealed class ApiConnectionViewModel : AgentConnectionViewModel
 
     public bool HasSavedKey => savedSource != KeySource.None && !isClearing;
 
-    public string KeyButtonText => Key is KeepKey ? LOC.STR("Remove") : LOC.STR("Undo");
+    public string KeyButtonText => Key is KeepKey ? Localization.LocalizeString("Remove", 347) : Localization.LocalizeString("Undo", 348);
 
     public bool IsKeyButtonEnabled => Key is not KeepKey || savedSource == KeySource.Vault;
 

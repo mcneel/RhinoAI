@@ -27,9 +27,9 @@ internal sealed class AgentsPage : Panel
         Detail = new Panel();
         Adding = AddMenu();
 
-        Button add = new() { Text = LOC.STR("Add Agent…") };
+        Button add = new() { Text = Localization.LocalizeString("Add Agent…", 319) };
         add.Click += (_, _) => Adding.Show(add, new PointF(0, add.Height));
-        Button reset = new() { Text = LOC.STR("Reset") };
+        Button reset = new() { Text = Localization.LocalizeString("Reset", 320) };
         reset.Click += (_, _) => ConfirmReset();
 
         TableLayout left = new()
@@ -47,7 +47,7 @@ internal sealed class AgentsPage : Panel
         {
             Rows =
             {
-                new TableRow(Banner(Note(LOC.STR("Internet access is disabled."), Palette.Warning), model.IsOffline)),
+                new TableRow(Banner(Note(Localization.LocalizeString("Internet access is disabled.", 321), Palette.Warning), model.IsOffline)),
                 new TableRow(PageProblem()),
                 new TableRow(new TableLayout
                 {
@@ -100,7 +100,7 @@ internal sealed class AgentsPage : Panel
         {
             Detail.Content = new Label
             {
-                Text = Model.IsEmpty ? LOC.STR("No agents.") : string.Empty,
+                Text = Model.IsEmpty ? Localization.LocalizeString("No agents.", 322) : string.Empty,
                 TextColor = Palette.Secondary,
                 TextAlignment = TextAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -123,8 +123,8 @@ internal sealed class AgentsPage : Panel
     {
         DialogResult answer = Eto.Forms.MessageBox.Show(
             this,
-            LOC.STR("Removes all agents and restores the built-in ones. Saved API keys are kept."),
-            LOC.STR("Reset Agents?"),
+            Localization.LocalizeString("Removes all agents and restores the built-in ones. Saved API keys are kept.", 323),
+            Localization.LocalizeString("Reset Agents?", 324),
             MessageBoxButtons.YesNo,
             MessageBoxType.Warning,
             MessageBoxDefaultButton.No);
@@ -137,8 +137,8 @@ internal sealed class AgentsPage : Panel
     {
         DialogResult answer = Eto.Forms.MessageBox.Show(
             this,
-            LOC.STR("Reverts the agent back to its original settings. Saved API keys are kept."),
-            string.Format(LOC.STR("Restore {0} to Defaults?"), agent.DisplayName),
+            Localization.LocalizeString("Reverts the agent back to its original settings. Saved API keys are kept.", 325),
+            string.Format(Localization.LocalizeString("Restore {0} to Defaults?", 326), agent.DisplayName),
             MessageBoxButtons.YesNo,
             MessageBoxType.Question,
             MessageBoxDefaultButton.No);
@@ -220,11 +220,11 @@ internal sealed class AgentsPage : Panel
     private ContextMenu AgentMenu(GridView grid)
     {
         AgentItemViewModel? target = null;
-        CheckMenuItem isDefault = new() { Text = LOC.STR("Default Agent") };
-        CheckMenuItem enabled = new() { Text = LOC.STR("Enabled") };
-        ButtonMenuItem duplicate = new() { Text = LOC.STR("Duplicate") };
-        ButtonMenuItem restore = new() { Text = LOC.STR("Restore Defaults") };
-        ButtonMenuItem remove = new() { Text = LOC.STR("Remove") };
+        CheckMenuItem isDefault = new() { Text = Localization.LocalizeString("Default Agent", 327) };
+        CheckMenuItem enabled = new() { Text = Localization.LocalizeString("Enabled", 328) };
+        ButtonMenuItem duplicate = new() { Text = Localization.LocalizeString("Duplicate", 329) };
+        ButtonMenuItem restore = new() { Text = Localization.LocalizeString("Restore Defaults", 330) };
+        ButtonMenuItem remove = new() { Text = Localization.LocalizeString("Remove", 331) };
 
         isDefault.Click += (_, _) =>
         {
@@ -285,9 +285,9 @@ internal sealed class AgentsPage : Panel
         if (menu.Items.Count > 0)
             menu.Items.Add(new SeparatorMenuItem());
 
-        ButtonMenuItem api = new() { Text = LOC.STR("Custom API Endpoint") };
+        ButtonMenuItem api = new() { Text = Localization.LocalizeString("Custom API Endpoint", 332) };
         api.Click += (_, _) => Model.AddCustom(AgentKind.Api);
-        ButtonMenuItem local = new() { Text = LOC.STR("Custom Local Server") };
+        ButtonMenuItem local = new() { Text = Localization.LocalizeString("Custom Local Server", 333) };
         local.Click += (_, _) => Model.AddCustom(AgentKind.Local);
         menu.Items.Add(api);
         menu.Items.Add(local);

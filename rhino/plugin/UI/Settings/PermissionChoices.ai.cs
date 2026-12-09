@@ -19,9 +19,9 @@ internal static class PermissionChoices
 
     public static string Label(Permissability choice) => choice switch
     {
-        Permissability.Always => LOC.STR("Allow"),
-        Permissability.Ask => LOC.STR("Ask"),
-        Permissability.Deny => LOC.STR("Block"),
+        Permissability.Always => Localization.LocalizeString("Allow", 432),
+        Permissability.Ask => Localization.LocalizeString("Ask", 433),
+        Permissability.Deny => Localization.LocalizeString("Block", 434),
         
         _ => "Unknown"
     };

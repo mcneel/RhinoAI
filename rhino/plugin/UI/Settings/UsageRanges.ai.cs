@@ -8,10 +8,10 @@ internal static class UsageRanges
 {
     public static IReadOnlyList<Segment<UsageRange>> Segments { get; } =
     [
-        Segment(UsageRange.Today, LOC.STR("Today")),
-        Segment(UsageRange.Week, LOC.STR("Week")),
-        Segment(UsageRange.Month, LOC.STR("Month")),
-        Segment(UsageRange.AllTime, LOC.STR("All time")),
+        Segment(UsageRange.Today, Localization.LocalizeString("Today", 494)),
+        Segment(UsageRange.Week, Localization.LocalizeString("Week", 495)),
+        Segment(UsageRange.Month, Localization.LocalizeString("Month", 496)),
+        Segment(UsageRange.AllTime, Localization.LocalizeString("All time", 497)),
     ];
 
     public static SegmentedPicker<UsageRange> Picker() => new(Segments, UsageRange.Week);

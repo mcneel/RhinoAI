@@ -54,10 +54,10 @@ internal sealed class ServerItemViewModel : SimpleViewModel, ITreeGridItem<ITree
 
     private string Detail => Origin switch
     {
-        ServerOrigin.BuiltIn => Phrase.Count(Tools.Count, LOC.STR("Built into Rhino, 1 tool"), LOC.STR("Built into Rhino, {0} tools")),
-        ServerOrigin.PlugIn { Owner.IsTrusted: false } plugIn => string.Format(LOC.STR("From {0}. Not enabled."), plugIn.Owner.Name),
-        ServerOrigin.PlugIn plugIn => string.Format(Tools.Count == 1 ? LOC.STR("From {0}, 1 tool") : LOC.STR("From {0}, {1} tools"), plugIn.Owner.Name, Tools.Count),
-        ServerOrigin.Custom custom => string.Format(LOC.STR("Custom · {0}"), Launch(custom.Definition)),
+        ServerOrigin.BuiltIn => Phrase.Count(Tools.Count, Localization.LocalizeString("Built into Rhino, 1 tool", 462), Localization.LocalizeString("Built into Rhino, {0} tools", 463)),
+        ServerOrigin.PlugIn { Owner.IsTrusted: false } plugIn => string.Format(Localization.LocalizeString("From {0}. Not enabled.", 464), plugIn.Owner.Name),
+        ServerOrigin.PlugIn plugIn => string.Format(Tools.Count == 1 ? Localization.LocalizeString("From {0}, 1 tool", 465) : Localization.LocalizeString("From {0}, {1} tools", 466), plugIn.Owner.Name, Tools.Count),
+        ServerOrigin.Custom custom => string.Format(Localization.LocalizeString("Custom · {0}", 467), Launch(custom.Definition)),
         _ => throw new InvalidOperationException("Unknown server origin."),
     };
 

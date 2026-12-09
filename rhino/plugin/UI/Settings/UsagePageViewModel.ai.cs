@@ -75,7 +75,7 @@ internal sealed class UsagePageViewModel : SimpleViewModel
 
     public UsageChartData Chart => IsFiltered ? view.PlugInChart : view.Agents.Chart;
 
-    public string EmptyText => LOC.STR("No usage in this timeframe");
+    public string EmptyText => Localization.LocalizeString("No usage in this timeframe", 493);
 
     private bool IsFiltered => view.SelectedPlugIns.Count > 0;
 
