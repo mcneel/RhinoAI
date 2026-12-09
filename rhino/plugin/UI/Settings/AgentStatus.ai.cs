@@ -22,13 +22,13 @@ internal static class AgentStatuses
 
     public static string Label(AgentStatusKind kind) => kind switch
     {
-        AgentStatusKind.Ready => LOC.STR("Ready"),
-        AgentStatusKind.NotFound => LOC.STR("Not found"),
-        AgentStatusKind.NeedsKey => LOC.STR("Needs a key"),
-        AgentStatusKind.NeedsUrl => LOC.STR("Needs a URL"),
-        AgentStatusKind.NeedsModel => LOC.STR("Needs a model"),
-        AgentStatusKind.Disabled => LOC.STR("Disabled"),
-        AgentStatusKind.Offline => LOC.STR("Offline"),
+        AgentStatusKind.Ready => Localization.LocalizeString("Ready", 340),
+        AgentStatusKind.NotFound => Localization.LocalizeString("Not found", 341),
+        AgentStatusKind.NeedsKey => Localization.LocalizeString("Needs a key", 342),
+        AgentStatusKind.NeedsUrl => Localization.LocalizeString("Needs a URL", 343),
+        AgentStatusKind.NeedsModel => Localization.LocalizeString("Needs a model", 344),
+        AgentStatusKind.Disabled => Localization.LocalizeString("Disabled", 345),
+        AgentStatusKind.Offline => Localization.LocalizeString("Offline", 346),
         AgentStatusKind.MacOnly => "Mac only",
         AgentStatusKind.WindowsOnly => "Windows only",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),

@@ -106,7 +106,7 @@ internal sealed class AgentsPageViewModel : SimpleViewModel
 
     public void AddCustom(AgentKind kind)
     {
-        string name = AgentNames.Unique(kind == AgentKind.Api ? LOC.STR("Custom API") : LOC.STR("Local server"), TakenNames());
+        string name = AgentNames.Unique(kind == AgentKind.Api ? Localization.LocalizeString("Custom API", 334) : Localization.LocalizeString("Local server", 335), TakenNames());
         AgentConnection connection = kind switch
         {
             AgentKind.Api => new ApiConnection(string.Empty, ProtocolKind.Completions, AgentNames.KeyNameFor(name), KeySource.None),
@@ -118,7 +118,7 @@ internal sealed class AgentsPageViewModel : SimpleViewModel
     }
 
     public void Duplicate(AgentItemViewModel agent)
-        => Insert(agent.ToSettings(NewId(), AgentNames.Unique(string.Format(LOC.STR("{0} copy"), agent.DisplayName), TakenNames())), agent);
+        => Insert(agent.ToSettings(NewId(), AgentNames.Unique(string.Format(Localization.LocalizeString("{0} copy", 336), agent.DisplayName), TakenNames())), agent);
 
     public bool CanRestore(AgentItemViewModel agent) => TemplateOf(agent) is not null;
 
@@ -247,9 +247,9 @@ internal sealed class AgentsPageViewModel : SimpleViewModel
 
     private static string GroupLabel(AgentKind kind) => kind switch
     {
-        AgentKind.Cli => LOC.STR("Command-Line Apps"),
-        AgentKind.Api => LOC.STR("Cloud APIs"),
-        AgentKind.Local => LOC.STR("Local Servers"),
+        AgentKind.Cli => Localization.LocalizeString("Command-Line Apps", 337),
+        AgentKind.Api => Localization.LocalizeString("Cloud APIs", 338),
+        AgentKind.Local => Localization.LocalizeString("Local Servers", 339),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 

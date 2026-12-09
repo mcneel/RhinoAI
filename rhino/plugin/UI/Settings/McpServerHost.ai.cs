@@ -27,7 +27,7 @@ internal static class McpServerHost
         if (RhinoDoc.ActiveDoc is not RhinoDoc doc)
             return new McpServerStatus.NoDocument();
 
-        string title = string.IsNullOrEmpty(doc.Name) ? LOC.STR("Untitled") : doc.Name;
+        string title = string.IsNullOrEmpty(doc.Name) ? Localization.LocalizeString("Untitled", 428) : doc.Name;
         return RhinoAIHost.TryGetPortFor(doc, out int port)
             ? new McpServerStatus.Running(title, port)
             : new McpServerStatus.Stopped(title);

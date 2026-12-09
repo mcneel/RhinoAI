@@ -7,22 +7,22 @@ namespace Rhino.AI;
 internal static class UsageLimitText
 {
     public static string Step(RateLimitTurn limit, int used)
-        => WithReset(string.Format(LOC.STR("{0}% of your {1} used."), used, LimitName(limit)), limit);
+        => WithReset(string.Format(Localization.LocalizeString("{0}% of your {1} used.", 31), used, LimitName(limit)), limit);
 
     public static string Reached(RateLimitTurn limit)
-        => WithReset(string.Format(LOC.STR("You've reached your {0}."), LimitName(limit)), limit);
+        => WithReset(string.Format(Localization.LocalizeString("You've reached your {0}.", 32), LimitName(limit)), limit);
 
     public static string Heading(RateLimitTurn limit)
     {
-        if (limit.Window == TimeSpan.FromHours(5)) return LOC.STR("5-hour limit");
-        if (limit.Window != TimeSpan.FromDays(7)) return LOC.STR("Usage limit");
+        if (limit.Window == TimeSpan.FromHours(5)) return Localization.LocalizeString("5-hour limit", 33);
+        if (limit.Window != TimeSpan.FromDays(7)) return Localization.LocalizeString("Usage limit", 34);
 
-        return limit.Scope is string scope ? string.Format(LOC.STR("Weekly {0} limit"), scope) : LOC.STR("Weekly limit");
+        return limit.Scope is string scope ? string.Format(Localization.LocalizeString("Weekly {0} limit", 35), scope) : Localization.LocalizeString("Weekly limit", 36);
     }
 
     private static string WithReset(string text, RateLimitTurn limit)
         => limit.ResetsAt is DateTimeOffset resetsAt
-            ? text + " " + string.Format(LOC.STR("Resets {0}."), ResetTime(resetsAt))
+            ? text + " " + string.Format(Localization.LocalizeString("Resets {0}.", 37), ResetTime(resetsAt))
             : text;
 
     public static string ResetTime(DateTimeOffset resetsAt)
@@ -34,9 +34,9 @@ internal static class UsageLimitText
 
     private static string LimitName(RateLimitTurn limit)
     {
-        if (limit.Window == TimeSpan.FromHours(5)) return LOC.STR("5-hour limit");
-        if (limit.Window != TimeSpan.FromDays(7)) return LOC.STR("usage limit");
+        if (limit.Window == TimeSpan.FromHours(5)) return Localization.LocalizeString("5-hour limit", 38);
+        if (limit.Window != TimeSpan.FromDays(7)) return Localization.LocalizeString("usage limit", 39);
 
-        return limit.Scope is string scope ? string.Format(LOC.STR("weekly {0} limit"), scope) : LOC.STR("weekly limit");
+        return limit.Scope is string scope ? string.Format(Localization.LocalizeString("weekly {0} limit", 40), scope) : Localization.LocalizeString("weekly limit", 41);
     }
 }

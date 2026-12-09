@@ -50,20 +50,20 @@ internal sealed class PlugInItemViewModel : SimpleViewModel, IRowItem
 
     public string? ToolTip => Skills.Count == 0
         ? null
-        : string.Format(LOC.STR("Skills: {0}"), string.Join(", ", Skills.Select(skill => skill.Name)));
+        : string.Format(Localization.LocalizeString("Skills: {0}", 448), string.Join(", ", Skills.Select(skill => skill.Name)));
 
     private string Detail
     {
         get
         {
             if (!IsLoaded)
-                return LOC.STR("Not loaded in this session");
+                return Localization.LocalizeString("Not loaded in this session", 449);
 
-            string tools = Phrase.Count(ToolCount, LOC.STR("1 tool"), LOC.STR("{0} tools"));
-            string skills = Phrase.Count(Skills.Count, LOC.STR("1 skill"), LOC.STR("{0} skills"));
+            string tools = Phrase.Count(ToolCount, Localization.LocalizeString("1 tool", 450), Localization.LocalizeString("{0} tools", 451));
+            string skills = Phrase.Count(Skills.Count, Localization.LocalizeString("1 skill", 452), Localization.LocalizeString("{0} skills", 453));
             return (ToolCount, Skills.Count) switch
             {
-                (0, 0) => LOC.STR("No tools or skills"),
+                (0, 0) => Localization.LocalizeString("No tools or skills", 454),
                 (_, 0) => tools,
                 (0, _) => skills,
                 _ => tools + ", " + skills,

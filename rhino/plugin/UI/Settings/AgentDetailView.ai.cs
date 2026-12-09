@@ -43,7 +43,7 @@ internal sealed class AgentDetailView : Panel
     private TextBox NameBox { get; } = new()
     {
         Font = SystemFonts.Bold(SystemFonts.Default().Size + NameGrowth),
-        PlaceholderText = LOC.STR("Untitled agent"),
+        PlaceholderText = Localization.LocalizeString("Untitled agent", 285),
     };
 
     public void FocusName()
@@ -59,7 +59,7 @@ internal sealed class AgentDetailView : Panel
 
         CheckBox enabled = new()
         {
-            Text = LOC.STR("Enabled"),
+            Text = Localization.LocalizeString("Enabled", 286),
         };
         enabled.CheckedBinding
             .Convert(isChecked => isChecked ?? false, isOn => (bool?)isOn)
@@ -119,7 +119,7 @@ internal sealed class AgentDetailView : Panel
             ? new StackLayout { Orientation = Orientation.Horizontal, Spacing = PickerGap, Items = { choices, EffortChoices() } }
             : choices;
 
-        SectionBox box = new(LOC.STR("Models"), null, Centred(pickers), ModelsEditor());
+        SectionBox box = new(Localization.LocalizeString("Models", 287), null, Centred(pickers), ModelsEditor());
         box.IsExpandedBinding.Bind(Page, (AgentsPageViewModel m) => m.IsModelExpanded);
         return box;
     }
@@ -151,7 +151,7 @@ internal sealed class AgentDetailView : Panel
             foreach ((ModelItemViewModel model, RemoveGlyphButton remove) in removes)
             {
                 remove.CanRemove = Agent.CanRemoveModel(model);
-                remove.ToolTip = remove.CanRemove ? null : LOC.STR("This is the default model. Choose another default to remove it.");
+                remove.ToolTip = remove.CanRemove ? null : Localization.LocalizeString("This is the default model. Choose another default to remove it.", 288);
             }
         }
         void Rebuild()
@@ -168,7 +168,7 @@ internal sealed class AgentDetailView : Panel
                 ShowRemovable();
         };
 
-        Button add = new() { Text = LOC.STR("Add Model") };
+        Button add = new() { Text = Localization.LocalizeString("Add Model", 289) };
         add.Click += (_, _) =>
         {
             Agent.AddModel();
@@ -201,12 +201,12 @@ internal sealed class AgentDetailView : Panel
     {
         lastId = null;
         if (Agent.Models.Count == 0)
-            return Note(LOC.STR("No models yet."));
+            return Note(Localization.LocalizeString("No models yet.", 290));
 
         TableLayout table = new() { Spacing = new Size(6, 6) };
-        TableRow header = new(new TableCell(Heading(LOC.STR("Name")), true), new TableCell(Heading(LOC.STR("ID")), true));
+        TableRow header = new(new TableCell(Heading(Localization.LocalizeString("Name", 291)), true), new TableCell(Heading(Localization.LocalizeString("ID", 292)), true));
         if (Agent.CanLimitOutput)
-            header.Cells.Add(new TableCell(Heading(LOC.STR("Max output"))));
+            header.Cells.Add(new TableCell(Heading(Localization.LocalizeString("Max output", 293))));
         header.Cells.Add(new TableCell(null, false));
         table.Rows.Add(header);
         foreach (ModelItemViewModel model in Agent.Models)
@@ -236,7 +236,7 @@ internal sealed class AgentDetailView : Panel
         {
             DataContext = model,
             Width = OutputLimitWidth,
-            PlaceholderText = LOC.STR("Default")
+            PlaceholderText = Localization.LocalizeString("Default", 294)
         };
         limit.TextBinding.BindDataContext((ModelItemViewModel m) => m.MaxOutputTokens);
         return limit;
@@ -244,7 +244,7 @@ internal sealed class AgentDetailView : Panel
 
     private Button LoadModelsButton()
     {
-        Button load = new() { Text = LOC.STR("Load from Server") };
+        Button load = new() { Text = Localization.LocalizeString("Load from Server", 295) };
         load.BindDataContext(control => control.Enabled, (AgentItemViewModel m) => m.CanLoadModels, DualBindingMode.OneWay);
         CancellationTokenSource? inFlight = null;
         load.UnLoad += (_, _) => inFlight?.Cancel();
@@ -292,7 +292,7 @@ internal sealed class AgentDetailView : Panel
         };
         body.DataContext = Agent.Connection;
 
-        SectionBox box = new(LOC.STR("Connection"), null, Centred(glyph), body);
+        SectionBox box = new(Localization.LocalizeString("Connection", 296), null, Centred(glyph), body);
         box.IsExpandedBinding.Bind(Page, (AgentsPageViewModel m) => m.IsConnectionExpanded);
         return box;
     }
@@ -304,23 +304,23 @@ internal sealed class AgentDetailView : Panel
         Rebuild();
         cli.Paths.CollectionChanged += (_, _) => Rebuild();
 
-        Button add = new() { Text = LOC.STR("Add Path") };
+        Button add = new() { Text = Localization.LocalizeString("Add Path", 297) };
         add.Click += (_, _) =>
         {
             cli.Add(string.Empty);
             Application.Instance.AsyncInvoke(() => LastTextBox(rows)?.Focus());
         };
-        Button browse = new() { Text = LOC.STR("Browse…") };
+        Button browse = new() { Text = Localization.LocalizeString("Browse…", 298) };
         browse.Click += (_, _) =>
         {
-            using Eto.Forms.OpenFileDialog dialog = new() { Title = LOC.STR("Choose the App") };
+            using Eto.Forms.OpenFileDialog dialog = new() { Title = Localization.LocalizeString("Choose the App", 299) };
             if (dialog.ShowDialog(this) == DialogResult.Ok)
                 cli.Add(dialog.FileName);
         };
 
         CheckBox ownSettings = new()
         {
-            Text = LOC.STR("Use local settings"),
+            Text = Localization.LocalizeString("Use local settings", 300),
         };
         ownSettings.CheckedBinding
             .Convert(isChecked => isChecked ?? false, isOn => (bool?)isOn)
@@ -341,7 +341,7 @@ internal sealed class AgentDetailView : Panel
     private static Control PathRows(CliConnectionViewModel cli)
     {
         if (cli.Paths.Count == 0)
-            return Note(LOC.STR("No search paths yet."));
+            return Note(Localization.LocalizeString("No search paths yet.", 301));
 
         TableLayout table = new() { Spacing = new Size(6, 6) };
         foreach (SearchPathItemViewModel path in cli.Paths)
@@ -376,11 +376,11 @@ internal sealed class AgentDetailView : Panel
             Spacing = new Size(0, 6),
             Rows =
             {
-                new TableRow(Heading(LOC.STR("Endpoint"))),
+                new TableRow(Heading(Localization.LocalizeString("Endpoint", 302))),
                 new TableRow(host),
-                new TableRow(new Panel { Padding = new Padding(0, 6, 0, 0), Content = Heading(LOC.STR("Protocol")) }),
+                new TableRow(new Panel { Padding = new Padding(0, 6, 0, 0), Content = Heading(Localization.LocalizeString("Protocol", 303)) }),
                 new TableRow(Centred(protocol)),
-                new TableRow(new Panel { Padding = new Padding(0, 6, 0, 0), Content = Heading(LOC.STR("API key")) }),
+                new TableRow(new Panel { Padding = new Padding(0, 6, 0, 0), Content = Heading(Localization.LocalizeString("API key", 304)) }),
                 new TableRow(new TableLayout { Spacing = new Size(6, 0), Rows = { new TableRow(new TableCell(key, true), new TableCell(Centred(keyButton))) } }),
             },
         };
@@ -399,9 +399,9 @@ internal sealed class AgentDetailView : Panel
             Spacing = new Size(0, 6),
             Rows =
             {
-                new TableRow(Heading(LOC.STR("Server URL"))),
+                new TableRow(Heading(Localization.LocalizeString("Server URL", 305))),
                 new TableRow(host),
-                new TableRow(new Panel { Padding = new Padding(0, 6, 0, 0), Content = Heading(LOC.STR("Protocol")) }),
+                new TableRow(new Panel { Padding = new Padding(0, 6, 0, 0), Content = Heading(Localization.LocalizeString("Protocol", 306)) }),
                 new TableRow(Centred(protocol)),
             },
         };
@@ -414,7 +414,7 @@ internal sealed class AgentDetailView : Panel
 
     private static string ProtocolLabel(ProtocolKind protocol) => protocol switch
     {
-        ProtocolKind.Default => LOC.STR("Default"),
+        ProtocolKind.Default => Localization.LocalizeString("Default", 307),
         ProtocolKind.Messages => "Anthropic Messages",
         ProtocolKind.Completions => "OpenAI Chat Completions",
         ProtocolKind.Responses => "OpenAI Responses",
@@ -467,14 +467,14 @@ internal sealed class AgentDetailView : Panel
         };
         prompt.TextBinding.BindDataContext((AgentItemViewModel m) => m.Prompt);
 
-        SectionBox box = new(LOC.STR("Prompt"), null, null, prompt);
+        SectionBox box = new(Localization.LocalizeString("Prompt", 308), null, null, prompt);
         box.IsExpandedBinding.Bind(Page, (AgentsPageViewModel m) => m.IsPromptExpanded);
         return box;
     }
 
     private Control RemoveRow()
     {
-        Button remove = new() { Text = LOC.STR("Remove") };
+        Button remove = new() { Text = Localization.LocalizeString("Remove", 309) };
         remove.Click += (_, _) => AgentRemoval.Confirm(this, Page, Agent);
         return new TableLayout(new TableRow(new TableCell(null, true), new TableCell(remove)));
     }

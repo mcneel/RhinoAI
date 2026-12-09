@@ -21,7 +21,7 @@ internal sealed class PermissionsPage : Panel
         layout.Rows.Add(new TableRow(DefaultPermissionBox()));
         layout.Rows.Add(new TableRow(ServersHeader()));
         layout.Rows.Add(new TableRow(ServersList()) { ScaleHeight = true });
-        layout.Rows.Add(new TableRow(new Panel { Padding = new Padding(0, HeadingGap, 0, 0), Content = Heading(LOC.STR("Plug-ins")) }));
+        layout.Rows.Add(new TableRow(new Panel { Padding = new Padding(0, HeadingGap, 0, 0), Content = Heading(Localization.LocalizeString("Plug-ins", 435)) }));
         layout.Rows.Add(new TableRow(PlugInsList()));
         Content = layout;
     }
@@ -39,7 +39,7 @@ internal sealed class PermissionsPage : Panel
         {
             Spacing = 2,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Items = { Heading(LOC.STR("Default permission")) },
+            Items = { Heading(Localization.LocalizeString("Default permission", 436)) },
         };
 
         return new TableLayout
@@ -53,11 +53,11 @@ internal sealed class PermissionsPage : Panel
     {
         Button add = new()
         {
-            Text = LOC.STR("Add MCP"),
+            Text = Localization.LocalizeString("Add MCP", 437),
         };
         add.Click += (_, _) => ShowServerDialog(null);
 
-        SearchBox search = new() { PlaceholderText = LOC.STR("Search tools"), Width = 220 };
+        SearchBox search = new() { PlaceholderText = Localization.LocalizeString("Search tools", 438), Width = 220 };
         search.TextBinding.BindDataContext((PermissionsPageViewModel m) => m.SearchText);
         search.KeyDown += (_, e) =>
         {
@@ -71,7 +71,7 @@ internal sealed class PermissionsPage : Panel
             VerticalContentAlignment = VerticalAlignment.Center,
             Padding = new Padding(0, HeadingGap, 0, 0),
             Spacing = 5,
-            Items = { new StackLayoutItem(Heading(LOC.STR("MCP servers")), true), add, search },
+            Items = { new StackLayoutItem(Heading(Localization.LocalizeString("MCP servers", 439)), true), add, search },
         };
     }
 
@@ -127,7 +127,7 @@ internal sealed class PermissionsPage : Panel
     private Control PlugInsList()
     {
         if (Model.PlugIns.Count == 0)
-            return new Label { Text = LOC.STR("No plug-ins."), TextColor = Palette.Secondary };
+            return new Label { Text = Localization.LocalizeString("No plug-ins.", 440), TextColor = Palette.Secondary };
 
         GridView grid = new()
         {
@@ -149,11 +149,11 @@ internal sealed class PermissionsPage : Panel
     {
         ITreeGridItem? target = null;
         ButtonMenuItem useDefault = new();
-        ButtonMenuItem copyTool = new() { Text = LOC.STR("Copy Tool Name") };
-        ButtonMenuItem edit = new() { Text = LOC.STR("Edit…") };
-        ButtonMenuItem remove = new() { Text = LOC.STR("Remove") };
+        ButtonMenuItem copyTool = new() { Text = Localization.LocalizeString("Copy Tool Name", 441) };
+        ButtonMenuItem edit = new() { Text = Localization.LocalizeString("Edit…", 442) };
+        ButtonMenuItem remove = new() { Text = Localization.LocalizeString("Remove", 443) };
         SeparatorMenuItem separator = new();
-        ButtonMenuItem copyServer = new() { Text = LOC.STR("Copy Server Name") };
+        ButtonMenuItem copyServer = new() { Text = Localization.LocalizeString("Copy Server Name", 444) };
 
         useDefault.Click += (_, _) =>
         {
@@ -191,7 +191,7 @@ internal sealed class PermissionsPage : Panel
 
             useDefault.Visible = tool is not null;
             useDefault.Enabled = tool is { Permission: not Permissability.Unset };
-            useDefault.Text = tool is null ? string.Empty : string.Format(LOC.STR("Use Default ({0})"), PermissionChoices.Label(tool.Fallback));
+            useDefault.Text = tool is null ? string.Empty : string.Format(Localization.LocalizeString("Use Default ({0})", 445), PermissionChoices.Label(tool.Fallback));
             copyTool.Visible = tool is not null;
             edit.Visible = isCustom;
             remove.Visible = isCustom;
@@ -257,7 +257,7 @@ internal sealed class PermissionsPage : Panel
         {
             CheckBox box = new()
             {
-                Text = LOC.STR("Enabled"),
+                Text = Localization.LocalizeString("Enabled", 446),
             };
             box.CheckedBinding
                 .Convert(isChecked => isChecked ?? false, isTrusted => (bool?)isTrusted)

@@ -62,7 +62,7 @@ internal sealed class AgentRunner : IDisposable
         if (definition is CliAgentDefinition)
             agent.Config.SessionId = restored.AgentSessionId;
         else
-            restored.NoteSystem(LOC.STR("This agent cannot resume prior context; the turns above are shown for reference only."));
+            restored.NoteSystem(Localization.LocalizeString("This agent cannot resume prior context; the turns above are shown for reference only.", 9));
 
         return runner;
     }
@@ -141,10 +141,10 @@ internal sealed class AgentRunner : IDisposable
 
     private string NotReadyText(AgentNotReadyReason reason) => reason switch
     {
-        AgentNotReadyReason.Removed => LOC.STR("This agent has been removed. Choose another agent to keep working."),
-        AgentNotReadyReason.Disabled => string.Format(LOC.STR("{0} is disabled. Enable it in AI settings to keep working."), Name),
-        AgentNotReadyReason.Unavailable when Definition is CliAgentDefinition => string.Format(LOC.STR("Could not find the {0} CLI."), Name),
-        AgentNotReadyReason.Unavailable => string.Format(LOC.STR("{0} is not set up. Check it in AI settings."), Name),
+        AgentNotReadyReason.Removed => Localization.LocalizeString("This agent has been removed. Choose another agent to keep working.", 10),
+        AgentNotReadyReason.Disabled => string.Format(Localization.LocalizeString("{0} is disabled. Enable it in AI settings to keep working.", 11), Name),
+        AgentNotReadyReason.Unavailable when Definition is CliAgentDefinition => string.Format(Localization.LocalizeString("Could not find the {0} CLI.", 12), Name),
+        AgentNotReadyReason.Unavailable => string.Format(Localization.LocalizeString("{0} is not set up. Check it in AI settings.", 13), Name),
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
     };
 
@@ -161,7 +161,7 @@ internal sealed class AgentRunner : IDisposable
         if (SignInFor(model) is ICliSignIn signIn)
             SignIn.Start(signIn, Name);
         else if (model is DesktopModel)
-            Conversation.NoteSystem(string.Format(LOC.STR("Could not find the {0} CLI."), Name));
+            Conversation.NoteSystem(string.Format(Localization.LocalizeString("Could not find the {0} CLI.", 14), Name));
         else
             Conversation.NoteSystem($"{Name} does not need a sign-in. API keys are set in AI settings.");
     }

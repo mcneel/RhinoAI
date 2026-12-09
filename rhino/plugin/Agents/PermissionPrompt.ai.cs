@@ -71,8 +71,8 @@ internal static class PermissionPrompt
     {
         DialogResult result = MessageBox.Show(
             RhinoEtoApp.MainWindow,
-            string.Format(LOC.STR("Allow the agent to use \"{0}\" from \"{1}\"?"), pending.ToolName, pending.McpName),
-            LOC.STR("Tool Permission"),
+            string.Format(Localization.LocalizeString("Allow the agent to use \"{0}\" from \"{1}\"?", 18), pending.ToolName, pending.McpName),
+            Localization.LocalizeString("Tool Permission", 19),
             MessageBoxButtons.YesNo,
             MessageBoxType.Question);
         return result == DialogResult.Yes;
