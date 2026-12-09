@@ -16,7 +16,7 @@ internal static class GetViewportImageTool
 {
 
     [McpServerTool("get_viewport_image", "Capture Viewport Image", false, false)]
-    [Description("Capture the active Rhino viewport as JPG. Returns the image plus a JSON metadata block describing the resulting camera, display mode, framed scene bounds, and on-screen object count — use the metadata to diagnose empty/off-screen captures without re-shooting.")]
+    [Description("Capture the active Rhino viewport as JPG. The view, display mode and camera options apply to this capture only: every capture starts from the user's current view and leaves it unchanged (use set_camera to change what the user sees). Returns the image plus a JSON metadata block describing the camera used, display mode, framed scene bounds, and on-screen object count; use the metadata to diagnose empty/off-screen captures without re-shooting.")]
     public static IToolResult GetViewportImage(
         RhinoDoc doc,
         [Description("Image width pixels (default 480) (max 1280) increase sparingly")] int width = 480,
@@ -53,6 +53,8 @@ internal static class GetViewportImageTool
         CaptureMetadata? meta = null;
 
         RhinoViewport vp = activeView.ActiveViewport;
+        DisplayModeDescription? userMode = vp.DisplayMode;
+        vp.PushViewProjection();
 
         try
         {
@@ -62,7 +64,7 @@ internal static class GetViewportImageTool
                 if (proj == DefinedViewportProjection.None)
                     return Failure(ToolError.BadArgument, $"Unknown view: {view}");
 
-                vp.SetProjection(proj, null, true);
+                vp.SetProjection(proj, null, false);
             }
 
             if (!String.IsNullOrEmpty(displayMode))
@@ -127,6 +129,14 @@ internal static class GetViewportImageTool
         catch (Exception ex)
         {
             return Failure(ToolError.Exception, ContentBlock.CreateText(SerializeResult(meta)), $"Capture failed: {ex.Message}");
+        }
+        finally
+        {
+            // A capture is a look, not a move: changing the view the user is looking at is set_camera's job.
+            vp.PopViewProjection();
+            if (userMode is not null && vp.DisplayMode?.Id != userMode.Id)
+                vp.DisplayMode = userMode;
+            activeView.Redraw();
         }
 
         if (bitmap is null)

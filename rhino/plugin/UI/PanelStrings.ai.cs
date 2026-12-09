@@ -85,6 +85,8 @@ internal static class PanelStrings
         ["review.backToLive"] = Localization.LocalizeString("Back to live", 127),
         ["review.resumeTitle"] = Localization.LocalizeString("Continue this conversation with its agent", 128),
         ["review.resume"] = Localization.LocalizeString("Resume", 129),
+        ["ended.text"] = LOC.STR("This conversation can't be continued"),
+        ["ended.newConversation"] = LOC.STR("New conversation"),
 
         ["history.title"] = Localization.LocalizeString("Conversations", 130),
         ["history.close"] = Localization.LocalizeString("Close", 131),
@@ -113,11 +115,35 @@ internal static class PanelStrings
         ["composer.stop"] = Localization.LocalizeString("Stop  (Esc)", 152),
         ["composer.send"] = Localization.LocalizeString("Send  (Enter)", 153),
         ["composer.overAttachmentLimit"] = Localization.LocalizeString("{0} is {1}, over the {2} attachment limit.", 154),
+        ["composer.mcps"] = LOC.STR("MCPs attached to this agent"),
+        ["composer.mcpsOwnSettings"] = LOC.STR("MCPs come from this agent's own settings"),
+
+        ["mcp.menuHead"] = LOC.STR("MCPs"),
+        ["mcp.loading"] = LOC.STR("Loading…"),
+        ["mcp.none"] = LOC.STR("No MCPs attached"),
+        ["mcp.kindStdio"] = LOC.STR("Local process"),
+        ["mcp.kindHttp"] = LOC.STR("HTTP"),
+        ["mcp.kindMemory"] = LOC.STR("Built in"),
+        ["mcp.toolCountOne"] = LOC.STR("1 tool"),
+        ["mcp.toolCountMany"] = LOC.STR("{0} tools"),
+
+        ["usage.title"] = LOC.STR("Plan usage"),
+        ["usage.loading"] = LOC.STR("Checking usage…"),
+        ["usage.percent"] = LOC.STR("{0}% used"),
+        ["usage.reached"] = LOC.STR("Limit reached"),
+        ["usage.resets"] = LOC.STR("Resets {0}"),
+        ["usage.close"] = LOC.STR("Close"),
+
+        ["effort.menuHead"] = LOC.STR("Effort"),
+        ["effort.noAgent"] = LOC.STR("No agent selected"),
+        ["effort.none"] = LOC.STR("{0} has no effort levels to choose from"),
 
         ["cmd.newHint"] = Localization.LocalizeString("Start a fresh conversation", 155),
         ["cmd.historyHint"] = Localization.LocalizeString("Browse past conversations", 156),
         ["cmd.agentHint"] = Localization.LocalizeString("Switch agent or model", 157),
+        ["cmd.effortHint"] = LOC.STR("Set how much effort the agent puts into each reply"),
         ["cmd.loginHint"] = Localization.LocalizeString("Sign in to the selected CLI agent", 158),
+        ["cmd.usageHint"] = LOC.STR("Show plan usage for the selected CLI agent"),
         ["cmd.stopHint"] = Localization.LocalizeString("Cancel the running turn", 159),
         ["cmd.settingsHint"] = Localization.LocalizeString("Open AI settings", 160),
 
@@ -130,6 +156,12 @@ internal static class PanelStrings
         ["ask.somethingElse"] = Localization.LocalizeString("Something else…", 167),
         ["ask.yourAnswer"] = Localization.LocalizeString("Your answer…", 168),
         ["ask.progress"] = Localization.LocalizeString("Question {0} of {1}", 169),
+
+        ["permission.title"] = LOC.STR("Allow {0}?"),
+        ["permission.from"] = LOC.STR("From {0}"),
+        ["permission.allow"] = LOC.STR("Allow"),
+        ["permission.always"] = LOC.STR("Always allow"),
+        ["permission.deny"] = LOC.STR("Deny"),
 
         ["notice.dismiss"] = Localization.LocalizeString("Dismiss", 170),
 

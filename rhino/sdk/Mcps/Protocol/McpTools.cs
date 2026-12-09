@@ -13,7 +13,7 @@ internal static class McpTools
     public static JsonArray List(McpSession session)
     {
         HashSet<string> denied = new(AIInstances.Preferences.Permissions.ProhibitedTools()
-            .Where(permission => permission.McpName == session.Mcp.Name)
+            .Where(permission => string.Equals(permission.McpName, session.Mcp.Name, StringComparison.OrdinalIgnoreCase))
             .Select(permission => permission.ToolName), StringComparer.OrdinalIgnoreCase);
 
         JsonArray tools = [];

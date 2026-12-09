@@ -15,6 +15,7 @@ namespace Rhino.AI.Internal;
 internal static class RouterControlTool
 {
     [McpServerTool("_router_spawn_listener")]
+    [ExternalOnly]
     [Description("Router-internal: create a new RhinoDoc and start an MCP listener bound to it. Returns { port }.")]
     public static IToolResult SpawnListener()
     {
@@ -131,6 +132,7 @@ internal static class RouterControlTool
     }
 
     [McpServerTool("_router_close_listener")]
+    [ExternalOnly]
     [Description("Router-internal: stop the MCP listener on the given port and close its associated doc without saving.")]
     public static IToolResult CloseListener(int port)
     {
@@ -144,6 +146,7 @@ internal static class RouterControlTool
     // on every doc first, then fire _Exit on a delayed background task so this
     // HTTP response can unwind before Rhino starts tearing itself down.
     [McpServerTool("_router_quit_app")]
+    [ExternalOnly]
     [Description("Router-internal: schedule a graceful Rhino exit via _Exit. Returns immediately; the actual quit fires shortly after on the UI thread.")]
     public static IToolResult QuitApp()
     {

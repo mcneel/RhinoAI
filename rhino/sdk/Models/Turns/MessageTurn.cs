@@ -12,8 +12,7 @@ namespace Rhino.AI;
 public sealed record MessageTurn : Turn
 {
 
-    // TODO : Improve!
-    public override string Data => string.Concat(Content.OfType<TextContent>().Select(p => p.Text));
+    public override string Data => string.Join("\n\n", Content.OfType<TextContent>().Select(p => p.Text));
 
     // [Obsolete("REMOVE THIS")] // TODO : Remove ALL usages of this
     public string Message => Data;

@@ -7,9 +7,6 @@ using System.Collections.Generic;
 using FuzzySharp;
 using FuzzySharp.PreProcess;
 
-using Rhino.AI.Models;
-using System.Diagnostics.CodeAnalysis;
-
 namespace Rhino.AI.Tools;
 
 /// <summary>
@@ -34,8 +31,6 @@ public sealed record DelegateTool(PlugIns.PlugInToken token) : Tool("delegate",
 
     public override async Task<ToolReturn> UseAsync(IReadOnlyList<IToolArg> args, CancellationToken token)
     {
-        string context = string.Empty;
-
         if (!args.TryGetString(Args[0].Name, out string modelName))
             return ToolReturn.MissingArgument(Name, Args[0].Name, "the model the sub agent should run on");
 
@@ -47,29 +42,28 @@ public sealed record DelegateTool(PlugIns.PlugInToken token) : Tool("delegate",
             return ToolReturn.Failure("This session cannot create sub agents.", "Do the work yourself instead of delegating it.");
         }
 
-        IEnumerable<(IAgentDefinition, IModel)> filteredModels = AvailableModels(modelName);
-        if (filteredModels is null || !filteredModels.Any())
+        List<(IAgentDefinition Definition, ModelDefinition Model)> filteredModels = AvailableModels(modelName);
+        if (filteredModels.Count == 0)
         {
-            IEnumerable<IModel> availableModels = AvailableModels()
-                                                    .Select(i => i.Item2).ToHashSet(new ModelComparer());
-            IEnumerable<IModel> likelyModels = availableModels
-                                                    .OrderByDescending(m => Fuzz.WeightedRatio(modelName, m.Name, PreprocessMode.Full))
+            IEnumerable<string> likelyModelNames = AvailableModels()
+                                                    .Select(pair => pair.Model.ModelId)
+                                                    .Distinct(System.StringComparer.OrdinalIgnoreCase)
+                                                    .OrderByDescending(modelId => Fuzz.WeightedRatio(modelName, modelId, PreprocessMode.Full))
                                                     .Take(3);
-            IEnumerable<string> likelyModelNames = likelyModels.Select(t => t.Name);
             string likelyModelString = string.Join(" or ", likelyModelNames);
             return ToolReturn.Failure($"{modelName} is not available", $"Did you mean {likelyModelString}?");
         }
 
         // TODO : Choose model
-        IAgentDefinition definition = filteredModels.First().Item1;
+        IAgentDefinition definition = filteredModels[0].Definition;
         Agent? agent = definition.WithModel(Token, modelName);
         if (agent is null)
         {
             // TODO : Improve this message. Why it this ever happen?
-            return ToolReturn.Failure($"{modelName} is not available", $"Try one of {string.Join(", ", filteredModels.Select(m => m.Item2.Name))}");
+            return ToolReturn.Failure($"{modelName} is not available", $"Try one of {string.Join(", ", filteredModels.Select(m => m.Model.ModelId))}");
         }
 
-        IEnumerable<ITurn> turns = await agent.SendAsync(context, token).ConfigureAwait(false);
+        IEnumerable<ITurn> turns = await agent.SendAsync(prompt, token).ConfigureAwait(false);
 
         StringBuilder report = new();
         foreach (ITurn turn in turns)
@@ -85,38 +79,21 @@ public sealed record DelegateTool(PlugIns.PlugInToken token) : Tool("delegate",
             : ToolReturn.Success(report.ToString().TrimEnd());
     }
 
-    private class ModelComparer : IEqualityComparer<IModel>
-    {
-        public bool Equals(IModel? x, IModel? y)
-        {
-            if (x is null && y is null) return true;
-            if (x is null && y is not null) return false;
-            if (y is null && x is not null) return false;
-            
-            return string.Equals(x!.Name, y!.Name, System.StringComparison.OrdinalIgnoreCase);
-        }
-
-        public int GetHashCode([DisallowNull] IModel obj) => obj.Name.GetHashCode();
-        
-    }
-
-    private static List<(IAgentDefinition, IModel)> AvailableModels(string? modelName = null)
+    private static List<(IAgentDefinition Definition, ModelDefinition Model)> AvailableModels(string? modelName = null)
     {
         // TODO : Put the preferred agent _first_
 
-        List<(IAgentDefinition, IModel)> pairs = new ();
+        List<(IAgentDefinition Definition, ModelDefinition Model)> pairs = new ();
         foreach(IAgentDefinition agentDef in AIInstances.Agents.Definitions)
         {
             if (!agentDef.Available) continue;
             foreach(ModelDefinition modelDef in agentDef.AvailableModels)
             {
-                IModel? model = agentDef.GetModel(modelDef.ModelId);
-                if (model is null) continue;
                 if (!string.IsNullOrEmpty(modelName))
                 {
-                    if (!string.Equals(model.Name, modelName, System.StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!string.Equals(modelDef.ModelId, modelName, System.StringComparison.OrdinalIgnoreCase)) continue;
                 }
-                pairs.Add((agentDef, model));
+                pairs.Add((agentDef, modelDef));
             }
         }
 

@@ -10,7 +10,7 @@ internal static class GH1_SolveTool
 {
 
     [McpServerTool("g1_solve_graph", "Solve GH1 Graph", false, false)]
-    [Description("Solves the active GH canvas. zoom_views controls whether Rhino viewports zoom to the new preview: true=always, false=never, null=auto (zoom only when nothing was previewed before the solve).")]
+    [Description("Solves the active Grasshopper 1 canvas and reads back {Solved, Objects, Reported, Statuses[]}: every component that raised a warning or error, with its messages. Solved is true only when no component raised either. zoom_views controls whether Rhino viewports zoom to the new preview: true=always, false=never, null=auto (zoom only when nothing was previewed before the solve).")]
     public static IToolResult Solve(
         RhinoDoc rhinoDoc,
         [Description("Auto-zoom every Rhino viewport to the GH preview after solving. true=always, false=never, null=zoom only when nothing was visible pre-solve.")] bool? zoom_views = null)

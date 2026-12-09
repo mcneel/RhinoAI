@@ -4,6 +4,8 @@ using Microsoft.Extensions.Logging;
 
 using StdioTestServer;
 
+if (await ChildModes.TryRunAsync(args)) return;
+
 HostApplicationBuilder builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 {
     Args = args,

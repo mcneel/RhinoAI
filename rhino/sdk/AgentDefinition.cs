@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 using Rhino.AI.Models;
+using Rhino.AI.Paths;
 using System.Text.Json.Serialization;
 
 namespace Rhino.AI;
@@ -16,6 +17,8 @@ namespace Rhino.AI;
 /// <summary>
 /// A Definition of an Agent, all the information required to correctly construct it.
 /// </summary>
+[JsonDerivedType(typeof(CliAgentDefinition), "cli")]
+[JsonDerivedType(typeof(HttpAgentDefinition), "http")]
 public interface IAgentDefinition
 {
 
@@ -34,16 +37,23 @@ public interface IAgentDefinition
 
     public string DefaultModelId { get; set; }
 
-    // Looks like a dev could currently change this?
     public string? CurrentModelId { get; internal set; }
 
-    internal IModel? CurrentModel { get; }
+    internal string ModelId { get; }
 
     public PermissionSet Permissions { get; }
 
     public bool Enabled { get; set; }
 
+    public bool Deleted { get; internal set; }
+
     public IReadOnlyCollection<ModelDefinition> AvailableModels { get; }
+
+    public IReadOnlyList<string> AvailableEfforts { get; }
+
+    public string CurrentEffort { get; }
+
+    internal string? ExplicitEffort { get; }
 
     internal IEnumerable<Agent> RegisteredAgents { get; }
 
@@ -52,6 +62,8 @@ public interface IAgentDefinition
     internal IModel? GetModel(string modelName);
 
     public Agent? GetAgent(PlugIns.PlugInToken token);
+
+    public Agent? GetAgent(PlugIns.PlugInToken token, Harness harness);
 
     internal Agent? WithModel(PlugIns.PlugInToken token, string modelName);
 
@@ -76,15 +88,46 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
 
     public bool Enabled { get; set; } = true;
 
+    public bool Deleted { get; set; }
+
     // TODO : Document WHY this exists, I've forgotten
     public Platform Platforms { get; init; } = Platform.All;
 
-    public PermissionSet Permissions { get; } = new();
+    [JsonInclude]
+    public PermissionSet Permissions { get; private set; } = new();
 
+    [JsonInclude]
+    [JsonPropertyName("Models")]
     protected HashSet<ModelDefinition> PrivateAvailableModels { get; init; } = [];
-    public IReadOnlyCollection<ModelDefinition> AvailableModels => PrivateAvailableModels;
+    [JsonIgnore]
+    public IReadOnlyCollection<ModelDefinition> AvailableModels => PrivateAvailableModels.Where(model => !model.Deleted).ToList();
+
+    internal IReadOnlyCollection<ModelDefinition> AllModels => PrivateAvailableModels;
+
+    public const string DefaultEffort = "default";
+
+    [JsonInclude]
+    public IReadOnlyList<string> AvailableEfforts { get; internal set; } = [];
+
+    public string CurrentEffort { get; set; } = DefaultEffort;
+
+    public string? ExplicitEffort =>
+        string.IsNullOrEmpty(CurrentEffort) || string.Equals(CurrentEffort, DefaultEffort, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : CurrentEffort;
 
     public bool Add(ModelDefinition definition) => PrivateAvailableModels.Add(definition);
+
+    internal void AddMissingModels(IEnumerable<ModelDefinition> defaults)
+    {
+        foreach (ModelDefinition model in defaults)
+        {
+            if (!PrivateAvailableModels.Any(known => string.Equals(known.ModelId, model.ModelId, StringComparison.OrdinalIgnoreCase)))
+            {
+                PrivateAvailableModels.Add(model);
+            }
+        }
+    }
 
     public bool Add(IModel definition)
     {
@@ -94,9 +137,11 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
         return true;
     }
 
+    [JsonIgnore]
     public abstract bool Available { get; }
 
     protected List<WeakReference<Agent>> PrivateRegisteredAgents { get; } = [];
+    [JsonIgnore]
     public IEnumerable<Agent> RegisteredAgents
     {
         get
@@ -115,48 +160,95 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
         PrivateRegisteredAgents.Add(new(agent));
     }
 
-    public IModel? CurrentModel => GetModel(CurrentModelId ?? DefaultModelId ?? "");
+    [JsonIgnore]
+    public string ModelId => CurrentModelId ?? DefaultModelId ?? "";
+
+    protected Agent? GetValidAgentOrNull(PlugIns.PlugInToken token, Harness harness, string? modelId = null)
+    {
+        Agent agent = new(this, token, harness, modelId ?? ModelId);
+        return agent.Model is null ? null : agent;
+    }
 
     public abstract IModel? GetModel(string modelName);
 
     public abstract Agent? WithModel(PlugIns.PlugInToken token, string modelName);
 
     public abstract Agent? GetAgent(PlugIns.PlugInToken token);
+    
+    public abstract Agent? GetAgent(PlugIns.PlugInToken token, Harness harness);
 
+}
+
+internal sealed record SearchPath(string Path, bool Enabled)
+{
+    public static bool IsEquals(SearchPath left, SearchPath right)
+        => string.Equals(left.Path.Trim().Replace('\\', '/'), right.Path.Trim().Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
 }
 
 internal sealed class CliAgentDefinition(string vendor, string displayName) : AgentDefinition(vendor, displayName)
 {
 
-    public List<string> WinSearchPaths { get; init; } = [];
-    public List<string> MacSearchPaths { get; init; } = [];
+    public List<SearchPath> WinSearchPaths { get; init; } = [];
+    public List<SearchPath> MacSearchPaths { get; init; } = [];
 
-    public override bool Available
+    public bool UseLocalSettings { get; set; }
+
+    internal void AddMissingPaths(CliAgentDefinition defaults)
     {
-        get
-        {
-            IEnumerable<string> paths = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? WinSearchPaths : MacSearchPaths;
-            foreach (string path in paths)
-            {
-                // TODO : Glob
-                if (System.IO.File.Exists(path)) return true;
-            }
+        AddMissing(WinSearchPaths, defaults.WinSearchPaths);
+        AddMissing(MacSearchPaths, defaults.MacSearchPaths);
+        CachedPaths = null;
+    }
 
-            return false;
+    private static void AddMissing(List<SearchPath> saved, IEnumerable<SearchPath> defaults)
+    {
+        foreach (SearchPath defaultPath in defaults)
+        {
+            if (!saved.Any(existing => SearchPath.IsEquals(existing, defaultPath)))
+                saved.Add(defaultPath);
         }
     }
 
+    private List<string>? CachedPaths { get; set; }
+
+    public IReadOnlyList<string> ValidPaths()
+    {
+        if (CachedPaths is null)
+        {
+            List<string> tempPaths = [];
+
+            List<SearchPath> paths = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? WinSearchPaths : MacSearchPaths;
+            foreach (SearchPath path in paths)
+            {
+                if (!path.Enabled) continue;
+                foreach (string match in new Glob(path.Path, IncludeDirs: false).TruePaths)
+                {
+                    tempPaths.Add(match);
+                }
+            }
+
+            CachedPaths = tempPaths;
+        }
+
+        return CachedPaths;
+    }
+
+    [JsonIgnore]
+    public override bool Available => ValidPaths().Any();
+
     public override IModel? GetModel(string modelName)
     {
-        ModelDefinition? def = PrivateAvailableModels.FirstOrDefault(pd => string.Equals(pd.ModelId, modelName, StringComparison.OrdinalIgnoreCase));
+        ModelDefinition? def = AvailableModels.FirstOrDefault(pd => string.Equals(pd.ModelId, modelName, StringComparison.OrdinalIgnoreCase));
         if (def is null) return null;
 
-        IEnumerable<string> searchPaths = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? WinSearchPaths : MacSearchPaths;
+        string? exePath = Vendor.Equals("openai", StringComparison.OrdinalIgnoreCase)
+            ? FirstAtLeast(ValidPaths(), CodexVersion.Minimum, CodexVersion.Of)
+            : ValidPaths().FirstOrDefault();
 
         IModel? model = Vendor.ToLowerInvariant() switch
         {
-            "anthropic" => new ClaudeDesktopModel(def.ModelId, searchPaths),
-            "openai" => new CodexDesktopModel(def.ModelId, searchPaths),
+            "anthropic" => new ClaudeDesktopModel(def.ModelId, exePath, ExplicitEffort),
+            "openai" => new CodexDesktopModel(def.ModelId, exePath, ExplicitEffort),
             // "google" => (n) => new GeminiDesktopModel(n),
             // "deepseek" => (n) => new DeepSeekDesktopModel(n),
 
@@ -166,37 +258,39 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
         return model;
     }
 
-    public override Agent? WithModel(PlugIns.PlugInToken token, string modelName)
-    {
-        AgentDefinition definition = new CliAgentDefinition(Vendor, DisplayName)
-        {
-            CurrentModelId = modelName,
-            WinSearchPaths = this.WinSearchPaths,
-            MacSearchPaths = this.MacSearchPaths,
-            Platforms = this.Platforms,
-        };
+    // With none new enough the first is kept, so the handshake can name the stale copy instead of reporting nothing found.
+    internal static string? FirstAtLeast(IReadOnlyList<string> paths, Version minimum, Func<string, Version?> versionOf)
+        => paths.FirstOrDefault(path => versionOf(path) is Version version && version >= minimum) ?? paths.FirstOrDefault();
 
-        return definition.GetAgent(token);
-    }
+    public override Agent? WithModel(PlugIns.PlugInToken token, string modelName)
+        => NewHarness(token) is Harness harness ? GetValidAgentOrNull(token, harness, modelName) : null;
 
     public override Agent? GetAgent(PlugIns.PlugInToken token)
+        => NewHarness(token) is Harness harness ? GetAgent(token, harness) : null;
+
+    private Harness? NewHarness(PlugIns.PlugInToken token) => Vendor.ToLowerInvariant() switch
     {
-        IModel? model = CurrentModel;
-        if (model is null) return null;
+        "anthropic" => new ClaudeHarness(token),
+        "openai" => new CodexHarness(token),
+        // "google" => (n) => new GeminiHarness(n),
+        // "deepseek" => (n) => new DeepSeekHarness(n),
 
-        Harness? harness = Vendor.ToLowerInvariant() switch
+        _ => null
+    };
+
+    public override Agent? GetAgent(PlugIns.PlugInToken token, Harness harness)
+    {
+        bool isVendorHarness = Vendor.ToLowerInvariant() switch
         {
-            "anthropic" => new ClaudeHarness(token),
-            "openai" => new CodexHarness(token),
-            // "google" => (n) => new GeminiHarness(n),
-            // "deepseek" => (n) => new DeepSeekHarness(n),
-
-            _ => null
+            "anthropic" => harness is ClaudeHarness,
+            "openai" => harness is CodexHarness,
+            _ => false
         };
 
-        if (harness is null) return null;
+        if (!isVendorHarness)
+            throw new ArgumentException($"{Vendor} CLI agents need their own CLI harness, not {harness.GetType().Name}.", nameof(harness));
 
-        return new Agent(this, token, harness);
+        return GetValidAgentOrNull(token, harness);
     }
 
 }
@@ -204,6 +298,7 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
 internal sealed class HttpAgentDefinition(string vendor, string displayName) : AgentDefinition(vendor, displayName)
 {
 
+    [JsonIgnore]
     public override bool Available => ModelsRoute is not null || !string.IsNullOrEmpty(ApiKey);
 
     public string? Host { get; init; }
@@ -217,8 +312,8 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
     public string? ApiKeyEnvVar { get; init; }
 
     private string? PrivateApiKey { get; set; }
-    
-    [JsonPropertyName("apiKey")]
+
+    [JsonIgnore]
     public string? ApiKey
     {
         get => PrivateApiKey ??=
@@ -236,28 +331,17 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
             {
                 Secrets.Stasher.TrySetSecret(ApiKeyEnvVar, value);
             }
+
+            PrivateApiKey = null;
         }
     }
 
     public override Agent? WithModel(PlugIns.PlugInToken token, string modelName)
-    {
-        AgentDefinition definition = new HttpAgentDefinition(Vendor, DisplayName)
-        {
-            Host = this.Host,
-            Protocol = this.Protocol,
-            ModelsRoute = this.ModelsRoute,
-            ApiKeyEnvVar = this.ApiKeyEnvVar,
-            PrivateApiKey = this.PrivateApiKey,
-            Platforms = this.Platforms,
-            CurrentModelId = modelName
-        };
-
-        return definition.GetAgent(token);
-    }
+        => GetValidAgentOrNull(token, new Harness(token), modelName);
 
     public override IModel? GetModel(string modelName)
     {
-        ModelDefinition? def = PrivateAvailableModels.FirstOrDefault(pd => string.Equals(pd.ModelId, modelName, StringComparison.OrdinalIgnoreCase));
+        ModelDefinition? def = AvailableModels.FirstOrDefault(pd => string.Equals(pd.ModelId, modelName, StringComparison.OrdinalIgnoreCase));
         if (def is null) return null;
 
         Func<string, IModel>? modelFactory = Vendor.ToLowerInvariant() switch
@@ -271,17 +355,24 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
             // "Ollama" => Protocols(null),
             "apple" => Protocols(LocalModel.Default, null, LocalModel.Completions, null),
 
-            _ => Protocols(null, UnknownModel.Anthropic, UnknownModel.Completions, UnknownModel.Completions),
+            _ => Protocols(null, UnknownModel.Anthropic, UnknownModel.Completions, UnknownModel.Responses),
         };
 
         if (modelFactory is null) return null;
 
         IModel model = modelFactory.Invoke(def.ModelId);
 
-        // Ensure the API Key is injected
         if (model is ApiModel apiModel)
         {
-            apiModel.ApiKey = ApiKey;
+            // Ensure various properties are injected
+
+            if (ApiKey is not null)
+                apiModel.ApiKey = ApiKey;
+
+            if (def.MaxOutputTokens is int maxOutputTokens)
+                apiModel.MaxOutputTokens = maxOutputTokens;
+
+            apiModel.Effort = ExplicitEffort;
         }
 
         return model;
@@ -334,16 +425,36 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
         };
 
     public override Agent? GetAgent(PlugIns.PlugInToken token)
-    {
-        IModel? model = GetModel(CurrentModelId ?? DefaultModelId ?? "") ?? CurrentModel;
-        if (model is null) return null;
+        => GetAgent(token, new Harness(token));
 
-        return new Agent(this, token, new Harness(token));
-    }
+    public override Agent? GetAgent(PlugIns.PlugInToken token, Harness harness)
+        => GetValidAgentOrNull(token, harness);
 
 }
 
 [Flags]
 internal enum Platform { None = 0, Windows = 1, OSX = 2, All = Windows | OSX }
 
-public sealed record ModelDefinition(string Vendor, string DisplayName, string ModelId);
+public sealed record ModelDefinition(string Vendor, string DisplayName, string ModelId)
+{
+
+    // Never sent: the CLI or API falls back to whatever model it is configured to use.
+    public const string DefaultId = "default";
+
+    [JsonInclude]
+    public bool Deleted { get; internal init; }
+
+    private int? PrivateMaxOutputTokens { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxOutputTokens
+    {
+        get => PrivateMaxOutputTokens;
+        init => PrivateMaxOutputTokens = value is null or > 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxOutputTokens), value, "The output token limit must be above zero.");
+    }
+
+    public static bool IsDefault(string? modelId) => string.Equals(modelId, DefaultId, StringComparison.OrdinalIgnoreCase);
+
+}

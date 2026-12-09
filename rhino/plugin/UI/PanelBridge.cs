@@ -26,15 +26,26 @@ internal class PanelBridge
 
     private void HandleReceived(object? _, WebViewMessageEventArgs e)
     {
+        PanelCommand? command;
         try
         {
-            PanelCommand? command = PanelJson.Deserialize(e.Message);
-            CommandReceiver?.Invoke(command);
+            command = PanelJson.Deserialize(e.Message);
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             HostUtils.LogDebugEvent($"[rhino-ai] panel sent a command this build does not handle: {ex.Message}.\n");
             return;
+        }
+
+        // An exception that escapes a WebKit script message handler terminates Rhino on Mac.
+        try
+        {
+            CommandReceiver.Invoke(command);
+        }
+        catch (Exception ex)
+        {
+            HostUtils.ExceptionReport("rhino-ai: handling a panel command", ex);
+            Post(new NoticeEvent("error", $"Rhino AI could not complete that action: {ex.Message}"));
         }
     }
 

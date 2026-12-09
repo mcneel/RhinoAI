@@ -26,25 +26,25 @@ internal static partial class GetContextTool
 
     public sealed record ViewportSummary(string Name, string DisplayMode, CameraSummary Camera);
 
-    public sealed record DocSummary(int ObjectCount, int LayerCount);
+    public sealed record DocSummary(int ObjectCount, int LayerCount, string Units, double Tolerance);
 
     public sealed record ContextSnapshot(
         IEnumerable<SelectedObject> Selection,
         ViewportSummary? ActiveViewport,
-        DocSummary Document,
+        DocSummary? Document,
         IEnumerable<GrasshopperSummary> Grasshopper,
         // Per-section failures, so one throwing section never nukes the snapshot.
         string[]? Warnings);
 
     [McpServerTool("get_context", "Get Context Snapshot", true, false)]
-    [Description("One round-trip grounding snapshot of current state: the active-doc selection (ids/types/layers), the active viewport (name + camera summary), a doc summary (object/layer counts), and one Grasshopper summary per version (Version 'GH1' or 'GH2', each with component/wire counts when that canvas is open). Read-only; pulls everything you need to orient before acting, and never opens a canvas that is not already open.")]
+    [Description("One round-trip grounding snapshot of current state: the active-doc selection (ids/types/layers), the active viewport (name + camera summary), a doc summary (object and layer counts, model units, absolute tolerance), and one Grasshopper summary per version (Version 'GH1' or 'GH2', each with component/wire counts when that canvas is open). Read-only; pulls everything you need to orient before acting, and never opens a canvas that is not already open.")]
     public static IToolResult GetContext(RhinoDoc doc)
     {
         List<string> warnings = [];
 
         SelectedObject[] selection = Try(() => SelectionOf(doc), [], "selection", warnings);
         ViewportSummary? viewport = Try(() => SummarizeViewport(doc), null, "viewport", warnings);
-        DocSummary document = Try(() => SummarizeDocument(doc), new DocSummary(0, 0), "document", warnings);
+        DocSummary? document = Try<DocSummary?>(() => SummarizeDocument(doc), null, "document", warnings);
         List<GrasshopperSummary> grasshopper =
         [Try(SummarizeGrasshopper1, new GrasshopperSummary("GH1", false, 0, 0), "grasshopper1", warnings)];
         grasshopper.Add(SummarizeGrasshopper2());
@@ -124,7 +124,7 @@ internal static partial class GetContextTool
         };
 
         int objectCount = doc.Objects.GetObjectList(settings).Count();
-        return new DocSummary(objectCount, doc.Layers.Count);
+        return new DocSummary(objectCount, doc.Layers.ActiveCount, doc.ModelUnitSystem.ToString(), doc.ModelAbsoluteTolerance);
     }
 
     // A one-line component/wire count, no per-object detail.
