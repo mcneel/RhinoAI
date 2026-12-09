@@ -109,10 +109,11 @@ internal sealed class ClaudeControlChannel(Harness harness, StreamWriter input)
     private Task<PermissionReply> GrantAsync(ClaudePermissionAsk ask, Agent agent, CancellationToken token)
     {
         if (ask.ToolName is null) return Task.FromResult(PermissionReply.Denied);
-        if (ask.ServerName is null) return GrantAsync(agent, BuiltInSource, ask.ToolName, null, ask.Input, isRhinos: false, token);
+        string? serverName = ask.ServerName ?? ServerFromWireName(harness.Mcps.Keys, ask.ToolName);
+        if (serverName is null) return GrantAsync(agent, BuiltInSource, ask.ToolName, null, ask.Input, isRhinos: false, token);
 
-        Mcp? mcp = harness.Mcps.GetValueOrDefault(ask.ServerName);
-        string mcpName = mcp?.Name ?? ask.ServerName;
+        Mcp? mcp = harness.Mcps.GetValueOrDefault(serverName);
+        string mcpName = mcp?.Name ?? serverName;
 
         string prefix = ClaudeHarness.WirePrefix(mcpName);
         if (!ask.ToolName.StartsWith(prefix, StringComparison.Ordinal)) return Task.FromResult(PermissionReply.Denied);
@@ -120,6 +121,14 @@ internal sealed class ClaudeControlChannel(Harness harness, StreamWriter input)
 
         return GrantAsync(agent, mcpName, toolName, mcp?.Tools.GetValueOrDefault(toolName), ask.Input, isRhinos: mcp is not null, token);
     }
+
+    // Claude Code before 2.1.330 leaves mcp_server out of can_use_tool, so the server has to be read back off the wire name.
+    // The longest prefix wins, so "a" cannot claim a tool that belongs to "a__b".
+    internal static string? ServerFromWireName(IEnumerable<string> mcpNames, string toolName)
+        => mcpNames
+            .Where(name => toolName.StartsWith(ClaudeHarness.WirePrefix(name), StringComparison.Ordinal))
+            .OrderByDescending(name => ClaudeHarness.WirePrefix(name).Length)
+            .FirstOrDefault();
 
     private async Task<PermissionReply> GrantAsync(Agent agent, string source, string toolName, ITool? tool, JsonNode? input, bool isRhinos, CancellationToken token)
     {
