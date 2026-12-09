@@ -2,7 +2,7 @@
 // Locate the rhino-mcp-router binary inside an installed Rhino-MCP-Platform yak
 // and spawn it with our stdio passed through. Yak layout:
 //   <packages>/<rhino-ver>/Rhino-MCP-Platform/<pkg-ver>/router/<rid>/rhino-mcp-router[.exe]
-// Canonical copy: cc-plugin/ carries a committed duplicate (tested byte-equal), connector/build.mjs stages one at pack time.
+// Canonical copy: connectors/claude/ carries a committed duplicate (tested byte-equal), connector/build.mjs stages one at pack time.
 
 import { statSync, readdirSync, mkdirSync, copyFileSync, renameSync, unlinkSync, utimesSync, chmodSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";

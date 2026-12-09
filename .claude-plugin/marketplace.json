@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "rhino-mcp",
-      "source": "./cc-plugin",
+      "source": "./connectors/claude",
       "description": "Drive Rhino 3D from Claude Code via the Rhino MCP server."
     }
   ]
