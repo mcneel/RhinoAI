@@ -241,7 +241,9 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
         ModelDefinition? def = AvailableModels.FirstOrDefault(pd => string.Equals(pd.ModelId, modelName, StringComparison.OrdinalIgnoreCase));
         if (def is null) return null;
 
-        string? exePath = ValidPaths().FirstOrDefault();
+        string? exePath = Vendor.Equals("openai", StringComparison.OrdinalIgnoreCase)
+            ? FirstAtLeast(ValidPaths(), CodexVersion.Minimum, CodexVersion.Of)
+            : ValidPaths().FirstOrDefault();
 
         IModel? model = Vendor.ToLowerInvariant() switch
         {
@@ -255,6 +257,10 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
 
         return model;
     }
+
+    // With none new enough the first is kept, so the handshake can name the stale copy instead of reporting nothing found.
+    internal static string? FirstAtLeast(IReadOnlyList<string> paths, Version minimum, Func<string, Version?> versionOf)
+        => paths.FirstOrDefault(path => versionOf(path) is Version version && version >= minimum) ?? paths.FirstOrDefault();
 
     public override Agent? WithModel(PlugIns.PlugInToken token, string modelName)
         => NewHarness(token) is Harness harness ? GetValidAgentOrNull(token, harness, modelName) : null;

@@ -37,6 +37,8 @@ internal sealed class CodexProtocol : ICliProtocol
 
     private CliSession Session { get; }
 
+    private string ExePath { get; }
+
     private JsonObject ThreadParams { get; }
 
     private IReadOnlyDictionary<string, Mcp> Servers { get; }
@@ -57,10 +59,11 @@ internal sealed class CodexProtocol : ICliProtocol
 
     private long LastRequestId;
 
-    public CodexProtocol(CodexHarness owner, CliSession session, JsonObject threadParams, IReadOnlyDictionary<string, Mcp> servers)
+    public CodexProtocol(CodexHarness owner, CliSession session, string exePath, JsonObject threadParams, IReadOnlyDictionary<string, Mcp> servers)
     {
         Owner = owner;
         Session = session;
+        ExePath = exePath;
         ThreadParams = threadParams;
         Servers = servers;
         Parser = new CodexStreamParser(owner, servers);
@@ -122,9 +125,17 @@ internal sealed class CodexProtocol : ICliProtocol
         return errorTail is string tail ? $"{StoppedEarly}\n{tail}" : StoppedEarly;
     }
 
+    // An unreadable userAgent is let through rather than blocking a Codex that may be fine.
+    internal static string? TooOld(string? userAgent, string exePath)
+        => CodexVersion.FromUserAgent(userAgent) is Version version && version < CodexVersion.Minimum
+            ? string.Format("Codex found at {0} is outdated. Update or remove this search path.", exePath)
+            : null;
+
     private async Task<TurnEnd?> OpenThreadAsync(CliTurn turn)
     {
-        await CallAsync("initialize", new JsonObject { ["clientInfo"] = CodexHarness.ClientInfo() }, turn.Token).ConfigureAwait(false);
+        JsonNode? initialized = await CallAsync("initialize", new JsonObject { ["clientInfo"] = CodexHarness.ClientInfo() }, turn.Token).ConfigureAwait(false);
+        if (TooOld(initialized?["userAgent"]?.GetValue<string>(), ExePath) is string tooOld) return new TurnEnd(StopReason.Error, tooOld);
+
         await SendAsync(new JsonObject { ["method"] = "initialized" }).ConfigureAwait(false);
 
         JsonNode? account = await CallAsync("account/read", new JsonObject(), turn.Token).ConfigureAwait(false);

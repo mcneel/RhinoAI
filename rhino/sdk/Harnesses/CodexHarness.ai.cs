@@ -166,7 +166,7 @@ internal sealed class CodexHarness(PlugIns.PlugInToken token) : Harness(token)
 
             process = NewAppServer(exePath, workingDirectory, codexHome, RaiseStandardErrorReceived);
             process.Start();
-            return CliSession.Adopt(process, leases, launchSpec, agent.Config.SessionId, session => new CodexProtocol(this, session, threadParams, servers));
+            return CliSession.Adopt(process, leases, launchSpec, agent.Config.SessionId, session => new CodexProtocol(this, session, exePath, threadParams, servers));
         }
         catch
         {
