@@ -63,6 +63,7 @@
       "enabled": true,
       "searchpaths": {
         "win": [
+          { "path" : "%WINAPP:OpenAI.Codex_2p2nqsd0c76g0%/app/resources/codex.exe", "enabled" : true },
           { "path" : "%LOCALAPPDATA%/OpenAI/Codex/bin/**/codex.exe", "enabled" : true },
           { "path" : "%LOCALAPPDATA%/Programs/OpenAI/Codex/bin/codex.exe", "enabled" : true }
         ],

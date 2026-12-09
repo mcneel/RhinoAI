@@ -18,8 +18,8 @@ internal record struct Glob(string GlobPath, bool IncludeDirs = true)
         if (string.IsNullOrEmpty(GlobPath)) return [];
 
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        // macOS does not set USERPROFILE, which Definitions.json uses on both platforms.
-        string globPath = Environment.ExpandEnvironmentVariables(GlobPath.Replace("~", home).Replace("%USERPROFILE%", home));
+        if (WinAppPaths.Expand(GlobPath) is not string winAppExpanded) return [];
+        string globPath = Environment.ExpandEnvironmentVariables(winAppExpanded.Replace("~", home).Replace("%USERPROFILE%", home));
         string[] parts = globPath.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
 
         List<string> paths = OperatingSystem.IsWindows() ? [""] : [Path.DirectorySeparatorChar.ToString()];
