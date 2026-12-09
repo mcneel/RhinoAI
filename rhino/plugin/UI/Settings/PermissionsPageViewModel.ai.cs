@@ -69,7 +69,7 @@ internal sealed class PermissionsPageViewModel : SimpleViewModel
 
     public bool HasMatches => visibleServers.Count > 0;
 
-    public string EmptyText => string.Format(LOC.STR("No tools match \"{0}\"."), SearchText.Trim());
+    public string EmptyText => string.Format(Localization.LocalizeString("No tools match \"{0}\".", 447), SearchText.Trim());
 
     public static PermissionsPageViewModel Load()
     {

@@ -81,7 +81,7 @@ internal static class AgentDefinitionBuilder
     private static SettingsProblem? Store(HttpAgentDefinition definition, AgentDraft draft, string value)
     {
         if (definition.ApiKeyEnvVar is not string keyName)
-            return KeyProblem(draft, "keyName", LOC.STR("Enter a key name so Rhino can save this API key."));
+            return KeyProblem(draft, "keyName", Localization.LocalizeString("Enter a key name so Rhino can save this API key.", 284));
 
         definition.ApiKey = value;
         return Stasher.TryGetSecret(keyName, out string? stored) && string.Equals(stored, value, StringComparison.Ordinal)

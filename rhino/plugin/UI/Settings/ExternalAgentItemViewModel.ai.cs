@@ -25,13 +25,13 @@ internal sealed class ExternalAgentItemViewModel : SimpleViewModel
 
     public RowText Text => new(Name, string.Empty, true, Badge, null, state == InstallState.Missing);
 
-    public string ToolTip => state == InstallState.Missing ? string.Format(LOC.STR("Looked for {0}"), Client.AppPath) : ConfigPath;
+    public string ToolTip => state == InstallState.Missing ? string.Format(Localization.LocalizeString("Looked for {0}", 379), Client.AppPath) : ConfigPath;
 
     public bool HasAction => state != InstallState.Missing;
 
-    public string ActionText => state == InstallState.Installed ? LOC.STR("Remove") : LOC.STR("Add");
+    public string ActionText => state == InstallState.Installed ? Localization.LocalizeString("Remove", 380) : Localization.LocalizeString("Add", 381);
 
-    public string ActionMenuText => string.Format(state == InstallState.Installed ? LOC.STR("Remove Rhino from {0}") : LOC.STR("Add Rhino to {0}"), Name);
+    public string ActionMenuText => string.Format(state == InstallState.Installed ? Localization.LocalizeString("Remove Rhino from {0}", 382) : Localization.LocalizeString("Add Rhino to {0}", 383), Name);
 
     public AgentProblem? Problem
     {
@@ -53,8 +53,8 @@ internal sealed class ExternalAgentItemViewModel : SimpleViewModel
 
     public string ProblemAction => problem?.Change switch
     {
-        AgentChange.Add => LOC.STR("Set up by hand"),
-        AgentChange.Remove => LOC.STR("Copy config path"),
+        AgentChange.Add => Localization.LocalizeString("Set up by hand", 384),
+        AgentChange.Remove => Localization.LocalizeString("Copy config path", 385),
         null => string.Empty,
         _ => throw new InvalidOperationException("Unknown agent change."),
     };
@@ -69,8 +69,8 @@ internal sealed class ExternalAgentItemViewModel : SimpleViewModel
 
     private RowBadge? Badge => state switch
     {
-        InstallState.Installed => new RowBadge(LOC.STR("Added"), Palette.Allow),
-        InstallState.Missing => new RowBadge(LOC.STR("Not found"), Palette.SeriesOther),
+        InstallState.Installed => new RowBadge(Localization.LocalizeString("Added", 386), Palette.Allow),
+        InstallState.Missing => new RowBadge(Localization.LocalizeString("Not found", 387), Palette.SeriesOther),
         InstallState.Detected => null,
         _ => throw new InvalidOperationException("Unknown install state."),
     };
@@ -98,7 +98,7 @@ internal sealed class ExternalAgentItemViewModel : SimpleViewModel
 
     private string Describe(AgentProblem current) => (current.Change, current.Failure) switch
     {
-        (_, AgentFailure.NotFound) => string.Format(LOC.STR("{0} was not found. Looked for {1}."), Name, Client.AppPath),
+        (_, AgentFailure.NotFound) => string.Format(Localization.LocalizeString("{0} was not found. Looked for {1}.", 388), Name, Client.AppPath),
         (AgentChange.Add, AgentFailure.Unsupported) => $"Could not add Rhino to {Name}. Its config is in a shape that cannot be edited safely, so add the snippet by hand.",
         (AgentChange.Add, AgentFailure.Failed) => $"Could not add Rhino to {Name}. The command history has the details.",
         (AgentChange.Remove, AgentFailure.Unsupported) => $"Could not remove Rhino from {Name}. Its config is in a shape that cannot be edited safely, so remove the rhino entry by hand.",

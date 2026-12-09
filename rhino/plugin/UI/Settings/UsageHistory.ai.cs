@@ -22,6 +22,6 @@ internal static class UsageHistory
         if (AgentHost.Find(key) is IAgentDefinition definition)
             return (definition.Id.ToString(), definition.DisplayName, definition.Vendor);
 
-        return (key, Guid.TryParse(key, out _) ? LOC.STR("Removed agent") : key, null);
+        return (key, Guid.TryParse(key, out _) ? Localization.LocalizeString("Removed agent", 492) : key, null);
     }
 }

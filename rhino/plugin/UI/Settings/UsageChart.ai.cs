@@ -154,7 +154,7 @@ internal sealed class UsageChart : Drawable
             x += itemWidth + LegendItemGap;
         }
 
-        Item(null, LOC.STR("Total"), chart.Total);
+        Item(null, Localization.LocalizeString("Total", 483), chart.Total);
         foreach (UsageSeries series in chart.Series)
             Item(Colour(series), Name(chart.Split, series), series.Total);
 
@@ -227,7 +227,7 @@ internal sealed class UsageChart : Drawable
                 rows.Add((Colour(chart.Series[series]), Name(chart.Split, chart.Series[series]), UsageFormat.Compact(bucket.Values[series], Culture)));
         }
         if (rows.Count > 1)
-            rows.Add((null, LOC.STR("Total"), UsageFormat.Compact(bucket.Total, Culture)));
+            rows.Add((null, Localization.LocalizeString("Total", 484), UsageFormat.Compact(bucket.Total, Culture)));
 
         string title = CalloutTitle(chart.Grain, bucket.Start);
         float nameColumn = rows.Max(row => CalloutFont.MeasureString(row.Name).Width) + LegendDot + LegendInnerGap;
@@ -289,7 +289,7 @@ internal sealed class UsageChart : Drawable
         return chart.Grain switch
         {
             UsageGrain.Hour => start.ToString(Is24Hour ? "HH:mm" : "h tt", Culture),
-            UsageGrain.Day when isLast => LOC.STR("Today"),
+            UsageGrain.Day when isLast => Localization.LocalizeString("Today", 485),
             UsageGrain.Day when chart.Buckets.Count <= 7 => start.ToString("ddd", Culture),
             UsageGrain.Day => start.ToString("MMM d", Culture),
             UsageGrain.Week => start.ToString("MMM d", Culture),
@@ -301,9 +301,9 @@ internal sealed class UsageChart : Drawable
 
     private static string CalloutTitle(UsageGrain grain, DateTime start) => grain switch
     {
-        UsageGrain.Hour => string.Format(LOC.STR("{0} to {1}"), start.ToString("t", Culture), start.AddHours(1).ToString("t", Culture)),
+        UsageGrain.Hour => string.Format(Localization.LocalizeString("{0} to {1}", 486), start.ToString("t", Culture), start.AddHours(1).ToString("t", Culture)),
         UsageGrain.Day => start.ToString("ddd, MMM d", Culture),
-        UsageGrain.Week => string.Format(LOC.STR("Week of {0}"), start.ToString("MMM d", Culture)),
+        UsageGrain.Week => string.Format(Localization.LocalizeString("Week of {0}", 487), start.ToString("MMM d", Culture)),
         UsageGrain.Month => start.ToString("MMMM yyyy", Culture),
         _ => throw new ArgumentOutOfRangeException(nameof(grain), grain, null),
     };
@@ -313,8 +313,8 @@ internal sealed class UsageChart : Drawable
         UsageSeries.Named named => named.Name,
         UsageSeries.Others others => split switch
         {
-            UsageSplit.Agent => Phrase.Count(others.Count, LOC.STR("1 other agent"), LOC.STR("{0} other agents")),
-            UsageSplit.Model => Phrase.Count(others.Count, LOC.STR("1 other model"), LOC.STR("{0} other models")),
+            UsageSplit.Agent => Phrase.Count(others.Count, Localization.LocalizeString("1 other agent", 488), Localization.LocalizeString("{0} other agents", 489)),
+            UsageSplit.Model => Phrase.Count(others.Count, Localization.LocalizeString("1 other model", 490), Localization.LocalizeString("{0} other models", 491)),
             _ => throw new ArgumentOutOfRangeException(nameof(split), split, null),
         },
         _ => throw new InvalidOperationException("Unknown usage series."),

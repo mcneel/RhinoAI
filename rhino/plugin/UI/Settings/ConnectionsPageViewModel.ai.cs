@@ -43,19 +43,19 @@ internal sealed class ConnectionsPageViewModel : SimpleViewModel
 
     public string ServerStatus => server switch
     {
-        McpServerStatus.Running running => string.Format(LOC.STR("Running on port {0} for {1}"), running.Port, running.Document),
-        McpServerStatus.Stopped => LOC.STR("Not running"),
+        McpServerStatus.Running running => string.Format(Localization.LocalizeString("Running on port {0} for {1}", 362), running.Port, running.Document),
+        McpServerStatus.Stopped => Localization.LocalizeString("Not running", 363),
         _ => "Unknown server status.",
     };
 
-    public string ServerAction => IsServerRunning ? LOC.STR("Stop") : LOC.STR("Start");
+    public string ServerAction => IsServerRunning ? Localization.LocalizeString("Stop", 364) : Localization.LocalizeString("Start", 365);
 
     public bool HasServerProblem => serverProblem is not null;
 
     public string ServerProblemText => serverProblem switch
     {
         null => string.Empty,
-        HostProblem.NoDocument => LOC.STR("Open a document to start the MCP server."),
+        HostProblem.NoDocument => Localization.LocalizeString("Open a document to start the MCP server.", 366),
         HostProblem.NoFreePort => "No free port is available for the MCP server.",
         HostProblem.StartFailed failed => $"The MCP server could not start on port {failed.Port}.",
         _ => "Unknown server problem.",

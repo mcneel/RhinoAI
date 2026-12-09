@@ -12,7 +12,7 @@ internal static class HostCheck
             return null;
 
         return host.Trim().Length > 0
-            ? new AgentStatus(AgentStatusKind.NeedsUrl, LOC.STR("Use a full URL that starts with http:// or https://."))
+            ? new AgentStatus(AgentStatusKind.NeedsUrl, Localization.LocalizeString("Use a full URL that starts with http:// or https://.", 389))
             : new AgentStatus(AgentStatusKind.NeedsUrl, null);
     }
 }

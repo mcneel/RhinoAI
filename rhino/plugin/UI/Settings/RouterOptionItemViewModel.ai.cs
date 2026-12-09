@@ -32,11 +32,11 @@ internal sealed class RouterOptionItemViewModel : SimpleViewModel
 
     private static string? Wording(string variable) => variable switch
     {
-        "RHINO_MCP_DEFAULT_VERSION" => LOC.STR("Rhino version to start"),
-        "RHINO_MCP_STARTUP_TIMEOUT" => LOC.STR("Startup wait (seconds)"),
-        "RHINO_MCP_TOOL_TIMEOUT" => LOC.STR("Tool wait (seconds)"),
-        "RHINO_MCP_RHINO_EXE_8" => LOC.STR("Rhino 8 path"),
-        "RHINO_MCP_RHINO_EXE_9" => LOC.STR("Rhino 9 path"),
+        "RHINO_MCP_DEFAULT_VERSION" => Localization.LocalizeString("Rhino version to start", 455),
+        "RHINO_MCP_STARTUP_TIMEOUT" => Localization.LocalizeString("Startup wait (seconds)", 456),
+        "RHINO_MCP_TOOL_TIMEOUT" => Localization.LocalizeString("Tool wait (seconds)", 457),
+        "RHINO_MCP_RHINO_EXE_8" => Localization.LocalizeString("Rhino 8 path", 458),
+        "RHINO_MCP_RHINO_EXE_9" => Localization.LocalizeString("Rhino 9 path", 459),
         _ => null,
     };
 }

@@ -244,7 +244,7 @@ internal partial class AIPanelViewModel : IDisposable
     {
         if (IsTurnRunning)
         {
-            Bridge.Post(new NoticeEvent("warn", LOC.STR("Stop the running turn before starting another.")));
+            Bridge.Post(new NoticeEvent("warn", Localization.LocalizeString("Stop the running turn before starting another.", 218)));
             return false;
         }
 
@@ -307,7 +307,7 @@ internal partial class AIPanelViewModel : IDisposable
 
         if (dto.SessionLost)
         {
-            Bridge.Post(new NoticeEvent("warn", string.Format(LOC.STR("{0} no longer has this conversation, so it can't be resumed."), AgentLabel(dto.AgentName))));
+            Bridge.Post(new NoticeEvent("warn", string.Format(Localization.LocalizeString("{0} no longer has this conversation, so it can't be resumed.", 252), AgentLabel(dto.AgentName))));
             return false;
         }
 

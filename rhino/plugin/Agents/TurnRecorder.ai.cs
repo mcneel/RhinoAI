@@ -94,14 +94,14 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
         {
             case StopReason.InvalidSession:
                 ShowHeldNote();
-                Conversation.MarkSessionLost(string.Format(LOC.STR("{0} no longer has this conversation. Start a new conversation to keep working."), AgentName));
+                Conversation.MarkSessionLost(string.Format(Localization.LocalizeString("{0} no longer has this conversation. Start a new conversation to keep working.", 26), AgentName));
                 return;
 
             case StopReason.UnAuthenticated:
                 HasAuthFailure = true;
                 Fail(end.Data is { Length: > 0 } detail
-                    ? string.Format(LOC.STR("{0} could not authenticate: {1}"), AgentName, detail)
-                    : string.Format(LOC.STR("{0} is not signed in."), AgentName));
+                    ? string.Format(Localization.LocalizeString("{0} could not authenticate: {1}", 27), AgentName, detail)
+                    : string.Format(Localization.LocalizeString("{0} is not signed in.", 28), AgentName));
                 return;
 
             case StopReason.RanOutOfTokens:
@@ -147,13 +147,13 @@ internal sealed class TurnRecorder(Conversation conversation, string agentName, 
 
         Conversation.FailTurn(reason is { Length: > 0 }
             ? reason
-            : string.Format(LOC.STR("{0} stopped before finishing the turn."), AgentName));
+            : string.Format(Localization.LocalizeString("{0} stopped before finishing the turn.", 29), AgentName));
     }
 
     private void ShowHeldNote()
     {
         if (HeldSystemMessage is { Length: > 0 } note)
-            Conversation.NoteSystem(string.Format(LOC.STR("{0}: {1}"), AgentName, note));
+            Conversation.NoteSystem(string.Format(Localization.LocalizeString("{0}: {1}", 30), AgentName, note));
         HeldSystemMessage = null;
     }
 }

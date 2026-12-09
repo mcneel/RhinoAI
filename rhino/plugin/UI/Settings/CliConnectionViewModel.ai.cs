@@ -37,8 +37,8 @@ internal sealed class CliConnectionViewModel : AgentConnectionViewModel
     private string? ResolvedPath => Paths.Select(path => path.Match).FirstOrDefault(match => match is not null);
 
     public override AgentStatus Check => ResolvedPath is string path
-        ? new AgentStatus(AgentStatusKind.Ready, string.Format(LOC.STR("Found at {0}"), path))
-        : new AgentStatus(AgentStatusKind.NotFound, LOC.STR("Not found on this computer. Install the app, or add the path where it is installed."));
+        ? new AgentStatus(AgentStatusKind.Ready, string.Format(Localization.LocalizeString("Found at {0}", 349), path))
+        : new AgentStatus(AgentStatusKind.NotFound, Localization.LocalizeString("Not found on this computer. Install the app, or add the path where it is installed.", 350));
 
     public SearchPathItemViewModel Add(string text)
     {

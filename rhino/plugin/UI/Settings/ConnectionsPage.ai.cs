@@ -72,7 +72,7 @@ internal sealed class ConnectionsPage : Panel
         action.BindDataContext(control => control.Enabled, (ConnectionsPageViewModel m) => m.CanToggleServer, DualBindingMode.OneWay);
         action.Click += (_, _) => Model.ToggleServer();
 
-        SectionBox box = new(LOC.STR("Rhino MCP server"), description, Centred(action), StartupRows());
+        SectionBox box = new(Localization.LocalizeString("Rhino MCP server", 351), description, Centred(action), StartupRows());
         box.IsExpandedBinding.BindDataContext((ConnectionsPageViewModel m) => m.IsServerExpanded);
         return box;
     }
@@ -83,10 +83,10 @@ internal sealed class ConnectionsPage : Panel
         Items =
         {
             StartupBox(
-                LOC.STR("Start the MCP server when Rhino starts"),
+                Localization.LocalizeString("Start the MCP server when Rhino starts", 352),
                 m => m.AutoStart),
             StartupBox(
-                LOC.STR("Load AI-created commands when Rhino starts"),
+                Localization.LocalizeString("Load AI-created commands when Rhino starts", 353),
                 m => m.AutoLoadCommands),
         },
     };
@@ -110,7 +110,7 @@ internal sealed class ConnectionsPage : Panel
             rows.Items.Add(AgentRow(agent));
         }
 
-        SectionBox box = new(LOC.STR("External agents"), null, null, rows);
+        SectionBox box = new(Localization.LocalizeString("External agents", 354), null, null, rows);
         box.IsExpandedBinding.BindDataContext((ConnectionsPageViewModel m) => m.IsAgentsExpanded);
         return box;
     }
@@ -164,7 +164,7 @@ internal sealed class ConnectionsPage : Panel
         ButtonMenuItem change = new();
         change.Click += (_, _) => Model.ToggleAgent(agent);
         SeparatorMenuItem separator = new();
-        ButtonMenuItem copy = new() { Text = LOC.STR("Copy Config Path") };
+        ButtonMenuItem copy = new() { Text = Localization.LocalizeString("Copy Config Path", 355) };
         copy.Click += (_, _) => Clipboard.Instance.Text = agent.ConfigPath;
 
         ContextMenu menu = new() { Items = { change, separator, copy } };
@@ -211,18 +211,18 @@ internal sealed class ConnectionsPage : Panel
             Spacing = new Size(0, 6),
             Rows =
             {
-                new TableRow(CopyHeader(LOC.STR("Add this entry to the app's MCP settings."), snippet)),
+                new TableRow(CopyHeader(Localization.LocalizeString("Add this entry to the app's MCP settings.", 356), snippet)),
                 new TableRow(snippet),
                 new TableRow(new Panel
                 {
                     Padding = new Padding(0, 8, 0, 0),
-                    Content = CopyHeader(LOC.STR("Or paste this prompt into the app, and it adds the entry itself."), prompt),
+                    Content = CopyHeader(Localization.LocalizeString("Or paste this prompt into the app, and it adds the entry itself.", 357), prompt),
                 }),
                 new TableRow(prompt),
             },
         };
 
-        SectionBox box = new(LOC.STR("Set up another app"), null, null, body);
+        SectionBox box = new(Localization.LocalizeString("Set up another app", 358), null, null, body);
         box.IsExpandedBinding.BindDataContext((ConnectionsPageViewModel m) => m.IsSetupExpanded);
         return box;
     }
@@ -242,7 +242,7 @@ internal sealed class ConnectionsPage : Panel
             },
         };
 
-        SectionBox box = new(LOC.STR("Advanced"), null, null, body);
+        SectionBox box = new(Localization.LocalizeString("Advanced", 359), null, null, body);
         box.IsExpandedBinding.BindDataContext((ConnectionsPageViewModel m) => m.IsAdvancedExpanded);
         return box;
     }
@@ -263,7 +263,7 @@ internal sealed class ConnectionsPage : Panel
 
     private static Control CopyHeader(string text, TextArea source)
     {
-        string label = LOC.STR("Copy");
+        string label = Localization.LocalizeString("Copy", 360);
         Button copy = new() { Text = label, Width = ActionWidth };
         UITimer reset = new() { Interval = CopiedSeconds };
         reset.Elapsed += (_, _) =>
@@ -274,7 +274,7 @@ internal sealed class ConnectionsPage : Panel
         copy.Click += (_, _) =>
         {
             Clipboard.Instance.Text = source.Text;
-            copy.Text = LOC.STR("Copied");
+            copy.Text = Localization.LocalizeString("Copied", 361);
             reset.Start();
         };
         copy.UnLoad += (_, _) => reset.Stop();

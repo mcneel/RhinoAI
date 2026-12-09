@@ -85,7 +85,7 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         }
     }
 
-    public string DisplayName => name.Trim().Length > 0 ? name.Trim() : LOC.STR("Untitled agent");
+    public string DisplayName => name.Trim().Length > 0 ? name.Trim() : Localization.LocalizeString("Untitled agent", 310);
 
     public bool Enabled
     {
@@ -117,8 +117,8 @@ internal sealed class AgentItemViewModel : SimpleViewModel
     }
 
     public string RemoveNote => IsBuiltin
-        ? LOC.STR("Removed when you click OK. You can add it back from Add Agent.")
-        : LOC.STR("Removed when you click OK.");
+        ? Localization.LocalizeString("Removed when you click OK. You can add it back from Add Agent.", 311)
+        : Localization.LocalizeString("Removed when you click OK.", 312);
 
     public string Subtitle => Vendor.Trim();
 
@@ -177,7 +177,7 @@ internal sealed class AgentItemViewModel : SimpleViewModel
                     ? new AgentStatus(AgentStatusKind.MacOnly, "This agent only runs on a Mac.")
                     : new AgentStatus(AgentStatusKind.WindowsOnly, "This agent only runs on Windows.");
             if (!Context.InternetAllowed)
-                return new AgentStatus(AgentStatusKind.Offline, LOC.STR("Internet access is disabled."));
+                return new AgentStatus(AgentStatusKind.Offline, Localization.LocalizeString("Internet access is disabled.", 313));
 
             AgentStatus check = Connection.Check;
             if (check.Kind != AgentStatusKind.Ready)
@@ -197,7 +197,7 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         {
             AgentStatusKind kind = Status.Kind;
             RowBadge? badge = kind == AgentStatusKind.Ready ? null : new RowBadge(AgentStatuses.Label(kind), AgentStatuses.Colour(AgentStatuses.Tone(kind)));
-            string detail = EffectiveModel?.Label ?? LOC.STR("No model");
+            string detail = EffectiveModel?.Label ?? Localization.LocalizeString("No model", 314);
             return new RowText(DisplayName, detail, true, badge, null, !enabled);
         }
     }
@@ -233,9 +233,9 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         {
             ModelsFound found => new ModelsNote(Merge(found.Models) switch
             {
-                0 => LOC.STR("Every model on the server is already listed."),
-                1 => LOC.STR("Added 1 model from the server."),
-                int added => string.Format(LOC.STR("Added {0} models from the server."), added),
+                0 => Localization.LocalizeString("Every model on the server is already listed.", 315),
+                1 => Localization.LocalizeString("Added 1 model from the server.", 316),
+                int added => string.Format(Localization.LocalizeString("Added {0} models from the server.", 317), added),
             }, false),
             ModelsFailed failed => new ModelsNote(failed.Message, true),
             _ => throw new ArgumentOutOfRangeException(nameof(result), result, null),

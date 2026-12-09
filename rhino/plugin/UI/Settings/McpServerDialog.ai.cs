@@ -24,7 +24,7 @@ internal sealed class McpServerDialog : Dialog<IReadOnlyList<IMcpDefinition>?>
         this.UseRhinoStyle();
 
         Button confirm = new() { Text = model.ConfirmText };
-        Button cancel = new() { Text = LOC.STR("Cancel") };
+        Button cancel = new() { Text = Localization.LocalizeString("Cancel", 390) };
         confirm.Click += (_, _) =>
         {
             if (model.Confirm() is IReadOnlyList<IMcpDefinition> servers)
@@ -40,8 +40,8 @@ internal sealed class McpServerDialog : Dialog<IReadOnlyList<IMcpDefinition>?>
         {
             Pages =
             {
-                new TabPage { Text = LOC.STR("Form"), Content = FormPage() },
-                new TabPage { Text = LOC.STR("JSON"), Content = JsonPage() },
+                new TabPage { Text = Localization.LocalizeString("Form", 391), Content = FormPage() },
+                new TabPage { Text = Localization.LocalizeString("JSON", 392), Content = JsonPage() },
             },
         };
         tabs.SelectedIndexBinding.BindDataContext((McpServerDialogViewModel m) => m.SelectedTab);
@@ -70,11 +70,11 @@ internal sealed class McpServerDialog : Dialog<IReadOnlyList<IMcpDefinition>?>
         {
             Orientation = Orientation.Horizontal,
             Spacing = new Size(12, 0),
-            Items = { LOC.STR("Command"), LOC.STR("URL") },
+            Items = { Localization.LocalizeString("Command", 393), Localization.LocalizeString("URL", 394) },
         };
         type.SelectedIndexBinding.BindDataContext((McpServerDialogViewModel m) => m.TypeIndex);
 
-        TextBox command = new() { PlaceholderText = LOC.STR("For example, npx") };
+        TextBox command = new() { PlaceholderText = Localization.LocalizeString("For example, npx", 395) };
         command.TextBinding.BindDataContext((McpServerDialogViewModel m) => m.Command);
 
         TextArea arguments = Area();
@@ -83,7 +83,7 @@ internal sealed class McpServerDialog : Dialog<IReadOnlyList<IMcpDefinition>?>
         TextArea environment = Area();
         environment.TextBinding.BindDataContext((McpServerDialogViewModel m) => m.Environment);
 
-        TextBox url = new() { PlaceholderText = LOC.STR("For example, https://example.com/mcp") };
+        TextBox url = new() { PlaceholderText = Localization.LocalizeString("For example, https://example.com/mcp", 396) };
         url.TextBinding.BindDataContext((McpServerDialogViewModel m) => m.Url);
 
         TextArea headers = Area();
@@ -106,14 +106,14 @@ internal sealed class McpServerDialog : Dialog<IReadOnlyList<IMcpDefinition>?>
             Rows =
             {
                 new TableRow(formNoteRow),
-                new TableRow(Group(0, null, Row(LOC.STR("Name"), name), Row(LOC.STR("Type"), type))),
+                new TableRow(Group(0, null, Row(Localization.LocalizeString("Name", 397), name), Row(Localization.LocalizeString("Type", 398), type))),
                 new TableRow(Group(GroupGap, m => m.IsCommand,
-                    Row(LOC.STR("Command"), command),
-                    Row(LOC.STR("Arguments"), Hinted(arguments, LOC.STR("One per line"))),
-                    Row(LOC.STR("Environment"), Hinted(environment, LOC.STR("KEY=value, one per line"))))),
+                    Row(Localization.LocalizeString("Command", 399), command),
+                    Row(Localization.LocalizeString("Arguments", 400), Hinted(arguments, Localization.LocalizeString("One per line", 401))),
+                    Row(Localization.LocalizeString("Environment", 402), Hinted(environment, Localization.LocalizeString("KEY=value, one per line", 403))))),
                 new TableRow(Group(GroupGap, m => m.IsUrl,
-                    Row(LOC.STR("URL"), url),
-                    Row(LOC.STR("Headers"), Hinted(headers, LOC.STR("Name: value, one per line"))))),
+                    Row(Localization.LocalizeString("URL", 404), url),
+                    Row(Localization.LocalizeString("Headers", 405), Hinted(headers, Localization.LocalizeString("Name: value, one per line", 406))))),
                 new TableRow(Group(GroupGap * 2, m => m.HasExtraNote, new TableRow(new Panel { Width = LabelWidth }, new TableCell(extraNote, true)))),
                 new TableRow { ScaleHeight = true },
             },
