@@ -8,9 +8,7 @@ public record RouterConfig(
 {
     public const int DefaultStartupTimeoutSeconds = 120;
 
-    // Per tool call, router -> Rhino. Matches McpTimeouts.ToolCall (10 min) in
-    // rhino/sdk, which the agent harnesses already give their clients. Env var
-    // fallback; the `--tool-timeout` CLI arg wins.
+    // Per tool call, router -> Rhino. Env var fallback; `--tool-timeout` wins.
     public const int DefaultToolCallTimeoutSeconds = 600;
     public const string ToolCallTimeoutEnvVar = "RHINO_MCP_TOOL_TIMEOUT";
 

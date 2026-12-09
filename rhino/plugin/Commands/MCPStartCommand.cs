@@ -10,8 +10,6 @@ public class MCPStartCommand : Command
 
     public override string EnglishName => LOC.COMMANDNAME("MCPStart");
 
-    protected override string CommandContextHelpUrl => DocsLinks.Homepage;
-
     protected override Result RunCommand(RhinoDoc doc, RunMode mode)
     {
         GetInteger go = new ();

@@ -14,6 +14,8 @@ public class SkillTests
 
         public string Vendor => "test";
 
+        public string? Effort => null;
+
         public bool Available => true;
 
         public List<IReadOnlyList<ITurn>> Received { get; } = [];
@@ -28,6 +30,19 @@ public class SkillTests
             Received.Add(turn.ToList());
             return Task.FromResult<IEnumerable<ITurn>>([new MessageTurn("ok", RoleType.Assistant)]);
         }
+
+        public void Dispose() { }
+    }
+
+    private List<Guid> RegisteredDefinitions { get; } = [];
+
+    [TearDown]
+    public void UnregisterDefinitions()
+    {
+        foreach (Guid id in RegisteredDefinitions)
+            AIInstances.Agents.Remove(id);
+
+        RegisteredDefinitions.Clear();
     }
 
     [Test, CancelAfter(5000)]
@@ -37,8 +52,9 @@ public class SkillTests
 
         TestDefinition definition = new ();
         definition.Add(model);
-        
+
         AIInstances.Agents.Add(definition);
+        RegisteredDefinitions.Add(definition.Id);
 
         Agent? agent = definition.GetAgent(Token);
         Assert.That(agent, Is.Not.Null);
@@ -47,9 +63,8 @@ public class SkillTests
         await agent.SendAsync("first", token);
         await agent.SendAsync("second", token);
 
-        List<SystemTurn> systemTurns = model.Received[1].OfType<SystemTurn>().ToList();
-        Assert.That(systemTurns, Has.Count.EqualTo(1));
-        Assert.That(systemTurns[0].Prompt, Does.Contain("- boxes: How to draw boxes"));
+        List<SystemTurn> skillListings = model.Received[1].OfType<SystemTurn>().Where(s => s.Prompt.Contains("- boxes: How to draw boxes")).ToList();
+        Assert.That(skillListings, Has.Count.EqualTo(1));
     }
 
     [Test, CancelAfter(5000)]

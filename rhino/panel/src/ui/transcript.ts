@@ -1,6 +1,7 @@
 import { bind, each, el, onCleanup, when } from '../core/dom.js';
 import type { Child } from '../core/dom.js';
 import { clockTime, formatTokens, relativeTime } from '../state/format.js';
+import { replyText } from '../state/reply.js';
 import { t } from '../i18n/t.js';
 import type { BlockView, TurnView } from '../state/store.js';
 import type { Attachment, ContextItem, PlanStep } from '../protocol/events.js';
@@ -97,17 +98,15 @@ function block(ctx: PanelContext, turn: TurnView, view: BlockView): Child {
     case 'image':
       return imageBlock(ctx, view.image);
     case 'notice':
-      return el('div', { class: 'lifecycle', text: view.text });
+      return el(
+        'span',
+        { class: `chip turn-notice${NOTICE_TONE[view.level]}`, title: view.text },
+        el('span', { text: view.text }),
+      );
   }
 }
 
-function replyText(turn: TurnView): string {
-  return turn
-    .blocks()
-    .filter((view) => view.kind === 'text')
-    .map((view) => view.text.peek())
-    .join('\n\n');
-}
+const NOTICE_TONE = { info: '', warn: ' warn', error: ' err' } as const;
 
 function turnFooter(ctx: PanelContext, turn: TurnView): Child {
   const usage = () => turn.usage();

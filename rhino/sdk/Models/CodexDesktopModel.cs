@@ -5,24 +5,22 @@ using System.Collections.Generic;
 namespace Rhino.AI.Models;
 
 /// <summary>A Codex Desktop Model</summary>
-internal sealed class CodexDesktopModel(string name, IEnumerable<string> searchPaths) : DesktopModel(name, "OpenAI", searchPaths)
+internal sealed class CodexDesktopModel(string name, string? exePath, string? effort) : DesktopModel(name, "OpenAI", exePath, effort)
 {
 
-    public override bool Available => File.Exists(ExePath);
+    // app-server has no --ignore-user-config, so a separate CODEX_HOME is the only clean way to keep ~/.codex out of Rhino sessions.
+    internal static string IsolatedCodexHome { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RhinoAI", "Codex");
 
-    internal string ExePath
-    {
-        get
-        {
-            foreach (string path in SearchPaths)
-            {
-                // TODO : Globs!
-                if (File.Exists(path)) return path;
-            }
+    internal static string UserCodexHome =>
+        Environment.GetEnvironmentVariable("CODEX_HOME") is { Length: > 0 } configured
+            ? configured
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
 
-            // TODO : Add better win default
-            return Path.Combine("/Applications", "ChatGPT.app", "Contents", "Resources", "codex");
-        }
-    }
+    internal static IReadOnlyList<string> GeneratedImageFolders(Guid threadId) =>
+    [
+        Path.Combine(UserCodexHome, "generated_images", threadId.ToString()),
+        Path.Combine(IsolatedCodexHome, "generated_images", threadId.ToString()),
+    ];
 
 }

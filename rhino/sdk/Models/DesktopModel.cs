@@ -6,16 +6,19 @@ using System.Runtime.CompilerServices;
 
 namespace Rhino.AI.Models;
 
-internal abstract class DesktopModel(string name, string vendor, IEnumerable<string> searchPaths) : IModel
+internal abstract class DesktopModel(string name, string vendor, string? exePath, string? effort) : IModel
 {
 
     public string Name { get; } = name;
     public string Vendor { get; } = vendor;
+    public string? Effort { get; } = effort;
 
-    public abstract bool Available { get; }
+    internal string? ExePath { get; } = exePath;
 
-    protected IEnumerable<string> SearchPaths { get; } = searchPaths;
-    
+    public bool Available => ExePath is not null;
+
+    internal CliSession? Cli { get; private set; }
+
     public async IAsyncEnumerable<ITurn> StreamAsync(Harness harness, IEnumerable<ITurn> turns, [EnumeratorCancellation]CancellationToken token)
     {
         throw new NotImplementedException($"Do not call {nameof(StreamAsync)} on desktop Models. Use the Agent.");
@@ -25,10 +28,29 @@ internal abstract class DesktopModel(string name, string vendor, IEnumerable<str
         yield break;
 #pragma warning restore CS0162 // Unreachable code detected
     }
-    
+
     public async Task<IEnumerable<ITurn>> SendAsync(Harness harness, IEnumerable<ITurn> turns, CancellationToken token)
     {
         throw new NotImplementedException($"Do not call {nameof(SendAsync)} on desktop Models. Use the Agent.");
     }
-    
+
+    internal void UseCli(CliSession cli)
+    {
+        Cli?.Dispose();
+        Cli = cli;
+    }
+
+    internal void Release() => Cli?.Release();
+
+    public void Dispose()
+    {
+        Cli?.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    ~DesktopModel()
+    {
+        Cli?.Kill();
+    }
+
 }

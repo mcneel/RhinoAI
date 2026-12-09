@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Collections.Generic;
@@ -10,7 +11,7 @@ namespace Rhino.AI.Models;
 /// <summary>
 /// An AI Model
 /// </summary>
-internal interface IModel
+internal interface IModel : IDisposable
 {
     
     /// <summary>The Name of the Model</summary>
@@ -20,7 +21,10 @@ internal interface IModel
 
     /// <summary>The Vendor of the Model</summary>
     public string Vendor { get; }
-    
+
+    /// <summary>The effort the Model was built with, or null for the vendor's default</summary>
+    public string? Effort { get; }
+
     /// <summary>Send a series of messages to the Model</summary>
     /// <param name="harness">The Harness to use with the model</param>
     /// <param name="turns">The messages to start the conversation with</param>

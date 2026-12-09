@@ -9,6 +9,7 @@ namespace Rhino.AI.Tools;
 internal static class SetLayerMaterialTool
 {
     [McpServerTool("set_layer_material", "Set Layer Material", false, true)]
+    [UndoRecord]
     [Description("Set the render material on a layer. Accepts diffuse color, transparency, and gloss. Optionally also sets the layer display color.")]
     public static IToolResult SetLayerMaterial(
         RhinoDoc doc,

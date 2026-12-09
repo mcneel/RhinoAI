@@ -28,59 +28,6 @@ namespace Rhino.AI
         public static float Min(float x, float y) => System.Math.Min(x, y);
     }
 
-    internal static class Math
-    {
-        
-        public static float Clamp(float input, float min, float max)
-            => input switch
-            {
-                _ when input > max => max,
-                _ when input < min => min,
-                
-                _ => input
-            };
-        
-        public static double Clamp(double input, double min, double max)
-            => input switch
-            {
-                _ when input > max => max,
-                _ when input < min => min,
-                
-                _ => input
-            };
-            
-        public static decimal Clamp(decimal input, decimal min, decimal max)
-            => input switch
-            {
-                _ when input > max => max,
-                _ when input < min => min,
-                
-                _ => input
-            };
-            
-        public static int Clamp(int input, int min, int max)
-            => input switch
-            {
-                _ when input > max => max,
-                _ when input < min => min,
-                
-                _ => input
-            };
-
-        public static int Max(int one, int two) => one > two ? one : two;
-
-        public static float Max(float one, float two) => System.Math.Max(one, two);
-
-        public static int Min(int one, int two) => System.Math.Min(one, two);
-
-        public static float Min(float one, float two) => System.Math.Min(one, two);
-
-        public static float Abs(float value) => System.Math.Abs(value);
-
-        public static double Round(double input) => System.Math.Round(input);
-
-    }
-
     internal static class Double
     {
         public static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
@@ -216,12 +163,10 @@ namespace Rhino.AI
 
         public static void Kill(this Process proc, bool entireProcessTree)
         {
-            
-#if NET48
-                    proc.Kill();
-#else
-                    proc.Kill(entireProcessTree);
-#endif
+            if (entireProcessTree)
+                ProcessTree.Kill(proc.Id);
+            else
+                proc.Kill();
         }
 
         public static TValue? GetValueOrDefault<TKey, TValue>(this IReadOnlyDictionary<TKey, TValue> dictionary, TKey key)
@@ -272,8 +217,41 @@ namespace Rhino.AI
             return content.ReadAsStringAsync();
         }
 
+        public static Task<Stream> ReadAsStreamAsync(this System.Net.Http.HttpContent content, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            return content.ReadAsStreamAsync();
+        }
+
     }
 
 }
 
 #endif
+
+namespace Rhino.AI
+{
+
+    // net48 has no Math.Clamp. Deliberately not named Math: a Rhino.AI.Math would hide System.Math from every Rhino.AI.* namespace.
+    internal static class MathCompat
+    {
+#if NETFRAMEWORK
+        public static float Clamp(float value, float min, float max) => value > max ? max : value < min ? min : value;
+
+        public static double Clamp(double value, double min, double max) => value > max ? max : value < min ? min : value;
+
+        public static decimal Clamp(decimal value, decimal min, decimal max) => value > max ? max : value < min ? min : value;
+
+        public static int Clamp(int value, int min, int max) => value > max ? max : value < min ? min : value;
+#else
+        public static float Clamp(float value, float min, float max) => System.Math.Clamp(value, min, max);
+
+        public static double Clamp(double value, double min, double max) => System.Math.Clamp(value, min, max);
+
+        public static decimal Clamp(decimal value, decimal min, decimal max) => System.Math.Clamp(value, min, max);
+
+        public static int Clamp(int value, int min, int max) => System.Math.Clamp(value, min, max);
+#endif
+    }
+
+}

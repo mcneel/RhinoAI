@@ -11,11 +11,7 @@ namespace Rhino.AI;
 // active agent, ensures an MCP listener for the doc, then fires the turn off-thread.
 internal static class AgentDispatch
 {
-    // One slot per doc, taken for the full Open..run..Close of a turn. It serializes the undo-record
-    // bracket itself (BeginUndoRecord must never run while another turn's record is open, or Rhino
-    // declines it and that turn's mutations land in the wrong record), and it is the funnel-level
-    // one-turn-at-a-time guard the panel's Send/Stop button only enforces at the UI: the interceptor
-    // and AgentCommand reach PromptActive directly, so the guard has to live here, not on the button.
+    // One turn per doc at a time, enforced here because the interceptor and AgentCommand bypass the panel's Send button.
     private static Dictionary<uint, SemaphoreSlim> DocGates { get; } = new();
 
     // At most one held ask_user answer per doc. ask_user is non-blocking (W11): the question card and
@@ -129,14 +125,20 @@ internal static class AgentDispatch
     //     stale-cleared after RunTurnAsync, and never double-dispatched), then fire. A busy gate leaves
     //     the answer parked and is silent (it flushes on the next turn completion).
     //
-    // A busy gate is never otherwise queued (or two users' intent would merge into one undo record and
+    // A busy gate is never otherwise queued (or two users' intent would merge into
     // one session); the at-most-one parked answer is the only out-of-band queue, and it is drained
     // ahead of fresh prompts.
     private static bool TryDispatch(RhinoDoc doc, UserMessage message, bool asAnswer, bool announceBusy)
     {
-        if (!AgentHost.TryFor(doc, out IAgentRunner agent))
+        if (!AgentHost.TryFor(doc, out AgentRunner agent))
         {
             RhinoApp.WriteLine("No agent available. Open AI Settings to configure one.");
+            return false;
+        }
+
+        if (agent.Conversation.IsSessionLost)
+        {
+            RhinoApp.WriteLine($"[{agent.Name}] this conversation can't be continued. Start a new conversation to keep working.");
             return false;
         }
 
@@ -146,7 +148,7 @@ internal static class AgentDispatch
             return false;
         }
 
-        string url = $"http://localhost:{port}/agent";
+        Uri url = new($"http://localhost:{port}/agent");
         string cwd = !string.IsNullOrEmpty(doc.Path)
             ? Path.GetDirectoryName(doc.Path) ?? Path.GetTempPath()
             : Path.GetTempPath();
@@ -194,17 +196,11 @@ internal static class AgentDispatch
         return true;
     }
 
-    // Bracket the whole turn in one undo record so a single Ctrl+Z reverts every mutation it made.
-    // The doc gate is already held (acquired in TryDispatch), so the record is opened only when no
-    // other turn's record is open. Open before the prompt fires (the first tool call must land inside
-    // the record); close in the finally so it is ALWAYS ended, whether the turn completes, is
-    // cancelled, or faults, and release the gate in the same finally so Open..Close is atomic.
-    private static async Task RunTurnAsync(IAgentRunner agent, RhinoDoc doc, UserMessage message, string url, string cwd, SemaphoreSlim gate)
+    // Undo is per tool ([UndoRecord]), not per turn: a turn-long record would swallow the user's own edits.
+    private static async Task RunTurnAsync(AgentRunner agent, RhinoDoc doc, UserMessage message, Uri url, string cwd, SemaphoreSlim gate)
     {
-        TurnUndoCheckpoint? checkpoint = null;
         try
         {
-            checkpoint = await TurnUndoCheckpoint.OpenAsync(doc, TurnUndoCheckpoint.Describe(message.Text)).ConfigureAwait(false);
             await agent.PromptAsync(message, url, cwd).ConfigureAwait(false);
         }
         catch (ObjectDisposedException)
@@ -217,8 +213,6 @@ internal static class AgentDispatch
         }
         finally
         {
-            if (checkpoint is not null)
-                await checkpoint.CloseAsync().ConfigureAwait(false);
             gate.Release();
 
             // The gate is now free. An ask_user answer parked during this turn (the user answered the

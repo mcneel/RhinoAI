@@ -127,7 +127,7 @@ internal static class GH2_GraphOps
         foreach (var p in list)
             if (string.Equals(p.DisplayName, selector, StringComparison.OrdinalIgnoreCase)) { param = p; return true; }
 
-        error = $"No {kind} named '{selector}'";
+        error = $"No {kind} named '{selector}'. The {kind}s are: {string.Join(", ", list.Select(p => p.UserName is { Length: > 0 } nick ? $"{p.Nomen.Name} ({nick})" : p.Nomen.Name))}";
         return false;
     }
 }

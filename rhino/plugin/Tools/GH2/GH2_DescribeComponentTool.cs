@@ -27,7 +27,7 @@ internal static class GH2_DescribeComponentTool
     [Description("Look up a GH2 component by name and return its chapter, info, and input/output parameter list. Useful before placing or wiring components. Ignores obsolete/hidden unless includeDeprecated.")]
     public static IToolResult Describe(
         RhinoDoc _,
-        [Description("Component name as it appears in the component library (e.g. 'Slider', 'Addition'). Case-insensitive.")] string name,
+        [Description("Component name as it appears in the component library (e.g. 'Slider', 'Addition'), case-insensitive, or a component Guid from an ambiguous-name reply.")] string name,
         [Description("Include obsolete/hidden components (e.g. legacy scripting). Default false.")] bool includeDeprecated = false) =>
         GH2_ProxyResolver.Resolve(name, includeDeprecated) switch
         {

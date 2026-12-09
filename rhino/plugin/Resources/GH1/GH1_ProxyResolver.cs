@@ -30,14 +30,16 @@ internal static class GH1_ProxyResolver
 
     public static GH1_ProxyResolution Resolve(string name, bool includeDeprecated)
     {
+        bool isId = Guid.TryParse(name, out Guid id);
         List<IGH_ObjectProxy> all = [];
         foreach (IGH_ObjectProxy proxy in Grasshopper.Instances.ComponentServer.ObjectProxies)
         {
-            if (string.Equals(proxy.Desc.Name, name, StringComparison.OrdinalIgnoreCase))
+            if (isId ? proxy.Guid == id : string.Equals(proxy.Desc.Name, name, StringComparison.OrdinalIgnoreCase))
                 all.Add(proxy);
         }
 
         if (all.Count == 0) return new GH1_ProxyResolution.NotFound();
+        if (isId) return new GH1_ProxyResolution.Found(all[0]);
 
         List<IGH_ObjectProxy> live = includeDeprecated ? all : all.Where(p => !IsDeprecated(p)).ToList();
         if (live.Count == 0) return new GH1_ProxyResolution.OnlyDeprecated(all);

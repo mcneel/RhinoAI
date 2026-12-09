@@ -4,12 +4,14 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 
+using Rhino.AI.Models;
+
 namespace Rhino.AI.Mcps;
 
 internal static class McpProtocol
 {
 
-    public static Task<McpResponse> HandleAsync(Agent agent, McpHttpRequest httpRequest, McpSession session, CancellationToken token)
+    public static Task<McpResponse> HandleAsync(McpHttpRequest httpRequest, McpSession session, CancellationToken token)
     {
         McpParseResult result = McpRequestParser.Parse(httpRequest);
         if (result is McpParseResult.Rejected rejected)
@@ -97,8 +99,25 @@ internal static class McpProtocol
             return McpResponse.Json(JsonRpc.Error(request.Id, JsonRpcErrorCode.InvalidParams, "tools/call requires a tool name in params.name."));
 
         List<IToolArg> args = GetArgs(session.Mcp.Tools.GetValueOrDefault(toolName), request.Params?["arguments"]);
-        ToolReturn @return = await session.Harness.UseToolAsync(session.Agent, session.Mcp.Name, toolName, args, token);
+        ToolReturn @return = session.Agent.TryGetTarget(out Agent? agent)
+            ? await UseToolAsync(agent, session, toolName, args, token)
+            : ToolReturn.Failure("The agent that started this session has closed.", "Start a new conversation.");
         return McpResponse.Json(JsonRpc.Result(request.Id, McpTools.ToCallResult(@return)));
+    }
+
+    // Bound to the CLI's running turn, so stopping the turn also closes any permission prompt this call has open.
+    private static async Task<ToolReturn> UseToolAsync(Agent agent, McpSession session, string toolName, List<IToolArg> args, CancellationToken token)
+    {
+        CancellationToken turn = agent.Model is DesktopModel { Cli.Turn: CliTurn running } ? running.Token : CancellationToken.None;
+        using CancellationTokenSource call = CancellationTokenSource.CreateLinkedTokenSource(token, turn);
+        try
+        {
+            return await session.Harness.UseToolAsync(agent, session.Mcp.Name, toolName, args, call.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return ToolReturn.Failure("The turn was stopped before this tool finished.", "Wait for the user's next message.");
+        }
     }
 
     private static List<IToolArg> GetArgs(ITool? tool, JsonNode? jsonNode)
