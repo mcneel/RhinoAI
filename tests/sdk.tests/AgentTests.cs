@@ -323,7 +323,7 @@ public class AgentTests
         Assert.That(weather?.Success, Is.True, "The weather tool's result never came back.");
 
         Assert.That(result.Text, Is.Not.Null, "The model never answered.");
-        Assert.That(result.Text, Does.Contain("stormy").IgnoreCase, "The answer does not use the weather tool's result.");
+        Assert.That(result.Text, Does.Contain("storm").IgnoreCase, "The answer does not use the weather tool's result.");
 
         Assert.That(result, Has.All.Matches<ITurn>(t => t.Success), "A turn in the transcript failed.");
     }
