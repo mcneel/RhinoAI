@@ -15,11 +15,6 @@ internal sealed class AgentDetailView : Panel
     private const int SectionGap = 10;
     private const int FocusRingRoom = 4;
     private const string SavedKeyMask = "000000000000";
-    private const int DropDownWidth = 160;
-    private const int EffortWidth = 110;
-    private const int MinDropDownWidth = 90;
-    private const int MinEffortWidth = 70;
-    private const int SectionHeaderChrome = 64;
     private const int PickerGap = 6;
     private const int OutputLimitWidth = 80;
     private const int PromptHeight = 110;
@@ -94,7 +89,7 @@ internal sealed class AgentDetailView : Panel
 
     private SectionBox ModelSection()
     {
-        DropDown choices = new() { Width = DropDownWidth };
+        DropDown choices = new();
         choices.ItemTextBinding = Binding.Property((ModelItemViewModel m) => m.Label);
         bool isFilling = false;
         void Fill()
@@ -123,30 +118,15 @@ internal sealed class AgentDetailView : Panel
             ? choices
             : new StackLayout { Orientation = Orientation.Horizontal, Spacing = PickerGap, Items = { choices, efforts } };
 
-        string title = Localization.LocalizeString("Models", 287);
-        SectionBox box = new(title, null, Centred(pickers), ModelsEditor());
+        SectionBox box = new(Localization.LocalizeString("Models", 287), null, Centred(pickers), ModelsEditor());
         box.IsExpandedBinding.Bind(Page, (AgentsPageViewModel m) => m.IsModelExpanded);
-
-        int reserved = SectionHeaderChrome + (int)Math.Ceiling(SystemFonts.Bold().MeasureString(title).Width);
-        box.SizeChanged += (_, _) => FitPickers(box.Width - reserved, choices, efforts);
         return box;
-    }
-
-    private static void FitPickers(int available, DropDown choices, DropDown? efforts)
-    {
-        int natural = DropDownWidth + (efforts is null ? 0 : PickerGap + EffortWidth);
-        int least = MinDropDownWidth + (efforts is null ? 0 : PickerGap + MinEffortWidth);
-        float scale = Math.Min(1f, (float)Math.Max(available, least) / natural);
-        choices.Width = Math.Max(MinDropDownWidth, (int)(DropDownWidth * scale));
-        if (efforts is not null)
-            efforts.Width = Math.Max(MinEffortWidth, (int)(EffortWidth * scale));
     }
 
     private DropDown EffortChoices()
     {
         DropDown efforts = new()
         {
-            Width = EffortWidth,
             DataStore = Agent.Efforts,
             ItemTextBinding = Binding.Delegate((string effort) => EffortLabels.Localize(effort)),
         };

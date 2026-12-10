@@ -20,9 +20,9 @@ internal sealed class AgentsPage : Panel
     private const int StackedRows = 4;
     private const int MinStackedRows = 2;
     private const int MinDetailHeight = 260;
+    private const int ButtonsGap = 8;
 
     private bool isSyncing;
-    private bool isStacked;
     private AgentItemViewModel? fresh;
 
     public AgentsPage(AgentsPageViewModel model)
@@ -38,19 +38,23 @@ internal sealed class AgentsPage : Panel
         Button reset = new() { Text = Localization.LocalizeString("Reset", 320) };
         reset.Click += (_, _) => ConfirmReset();
 
-        Left = new TableLayout
+        Buttons = new TableLayout { Spacing = new Size(6, 0), Rows = { new TableRow(add, reset, null) } };
+        TableLayout left = new()
         {
-            Spacing = new Size(0, 8),
-            Rows =
-            {
-                new TableRow(List) { ScaleHeight = true },
-                new TableRow(new TableLayout { Spacing = new Size(6, 0), Rows = { new TableRow(add, reset, null) } }),
-            },
+            Spacing = new Size(0, ButtonsGap),
+            Rows = { new TableRow(List) { ScaleHeight = true }, new TableRow(Buttons) },
         };
 
-        Split = new Scrollable { Border = BorderType.None, ExpandContentWidth = true, ExpandContentHeight = true };
+        // A Splitter hands each side the space it is given, so the detail always keeps what the list leaves.
+        Split = new Splitter
+        {
+            Panel1 = left,
+            Panel2 = Detail,
+            FixedPanel = SplitterFixedPanel.Panel1,
+            SplitterWidth = Gap,
+            Position = ListWidth,
+        };
         Split.SizeChanged += (_, _) => Arrange();
-        Arrange();
 
         Content = new TableLayout
         {
@@ -87,46 +91,28 @@ internal sealed class AgentsPage : Panel
 
     private Dictionary<AgentItemViewModel, AgentDetailView> Details { get; } = [];
 
-    private TableLayout Left { get; }
+    private TableLayout Buttons { get; }
 
-    // A Panel grows to its content's natural width on WPF, which fed back into the layout choice; a Scrollable follows the page.
-    private Scrollable Split { get; }
+    private Splitter Split { get; }
 
     private void Arrange()
     {
         int width = Split.Width;
-        bool stack = width > 0 && width < MinListWidth + Gap + MinDetailWidth;
-        Left.Width = stack ? width : width <= 0 ? ListWidth : Math.Max(MinListWidth, Math.Min(ListWidth, width - Gap - MinDetailWidth));
-        if (stack)
-        {
-            int rows = Math.Max(MinStackedRows, Math.Min(StackedRows, (Split.Height - MinDetailHeight) / RowHeight));
-            List.Height = rows * RowHeight + 2;
-            int left = (int)Math.Ceiling(Left.GetPreferredSize(new SizeF(width, float.PositiveInfinity)).Height);
-            Detail.Height = Math.Max(0, Split.Height - left - Gap);
-        }
-        else
-        {
-            List.Height = -1;
-            Detail.Height = -1;
-        }
-
-        if (isStacked == stack && Split.Content is not null)
+        int height = Split.Height;
+        if (width <= 0 || height <= 0)
             return;
 
-        isStacked = stack;
-        Left.Detach();
-        Detail.Detach();
-        Split.Content = stack
-            ? new TableLayout
-            {
-                Spacing = new Size(0, Gap),
-                Rows = { new TableRow(Left), new TableRow(Detail), new TableRow { ScaleHeight = true } },
-            }
-            : new TableLayout
-            {
-                Spacing = new Size(Gap, 0),
-                Rows = { new TableRow(new TableCell(Left), new TableCell(Detail, true)) },
-            };
+        if (width >= MinListWidth + Gap + MinDetailWidth)
+        {
+            Split.Orientation = Orientation.Horizontal;
+            Split.Position = Math.Min(ListWidth, width - Gap - MinDetailWidth);
+            return;
+        }
+
+        int buttons = (int)Math.Ceiling(Buttons.GetPreferredSize(new SizeF(width, float.PositiveInfinity)).Height);
+        int rows = Math.Max(MinStackedRows, Math.Min(StackedRows, (height - MinDetailHeight) / RowHeight));
+        Split.Orientation = Orientation.Vertical;
+        Split.Position = Math.Min(rows * RowHeight + 2 + ButtonsGap + buttons, height / 2);
     }
 
     private void ShowSelected()
