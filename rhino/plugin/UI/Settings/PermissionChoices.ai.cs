@@ -13,8 +13,6 @@ internal static class PermissionChoices
         new(Permissability.Deny, Label(Permissability.Deny), SegmentIcon.Block, new SegmentStyle.Tinted(Palette.Danger, Color.FromArgb(0xC4, 0x28, 0x2D))),
     ];
 
-    public static int PickerWidth { get; } = SegmentedPicker<Permissability>.PreferredWidth(Segments);
-
     public static SegmentedPicker<Permissability> Picker() => new(Segments, Permissability.Unset);
 
     public static string Label(Permissability choice) => choice switch
