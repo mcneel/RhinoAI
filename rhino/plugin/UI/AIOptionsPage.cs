@@ -35,6 +35,15 @@ internal sealed class AIOptionsPage : OptionsDialogPage
         ? string.Format("! _OptionsPage _{0}", EnglishTitle)
         : string.Format("! _PreferencesPage {0}", new string(LocalTitle.Where(c => FormatValidDisplayNameStrippedChars.IndexOf(c) < 0).ToArray()));
 
+    private static SettingsTab? PendingTab { get; set; }
+
+    // RunScript can't start a command from inside one that isn't a script runner, so wait for the caller's command to end.
+    public static void Open(SettingsTab tab)
+    {
+        PendingTab = tab;
+        Eto.Forms.Application.Instance.AsyncInvoke(() => RhinoApp.RunScript(OpenScript, false));
+    }
+
     public override object PageControl => Host ??= NewHost();
 
     // Mac's Settings UI lists pages by icon; a page with no PageImage never shows in the navigation.
@@ -63,6 +72,7 @@ internal sealed class AIOptionsPage : OptionsDialogPage
             Modified = true;
             if (IsSaved && Host is Eto.Forms.Panel host)
                 Show(host);
+            SelectPendingTab();
         }
         return base.OnActivate(active);
     }
@@ -88,6 +98,16 @@ internal sealed class AIOptionsPage : OptionsDialogPage
         host.Content = View;
         IsSaved = false;
         previous?.Dispose();
+        SelectPendingTab();
+    }
+
+    private void SelectPendingTab()
+    {
+        if (View is null || PendingTab is not SettingsTab tab)
+            return;
+
+        View.Select(tab);
+        PendingTab = null;
     }
 
     private static Bitmap LoadIcon(string resourceName)
