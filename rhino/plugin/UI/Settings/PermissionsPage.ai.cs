@@ -10,6 +10,9 @@ internal sealed class PermissionsPage : Panel
     private const int RowHeight = 40;
     private const int MaxPlugInRows = 4;
     private const int HeadingGap = 6;
+    private const int TrailingGap = 12;
+    private const int TrailingInset = 6;
+    private const int ReservedTextWidth = 160;
 
     public PermissionsPage(PermissionsPageViewModel model)
     {
@@ -42,11 +45,7 @@ internal sealed class PermissionsPage : Panel
             Items = { Heading(Localization.LocalizeString("Default permission", 436)) },
         };
 
-        return new TableLayout
-        {
-            Spacing = new Size(12, 0),
-            Rows = { new TableRow(new TableCell(text, true), new TableCell(picker)) },
-        };
+        return PickerRow(text, picker, 0);
     }
 
     private Control ServersHeader()
@@ -112,8 +111,7 @@ internal sealed class PermissionsPage : Panel
             GridLines = GridLines.None,
             RowHeight = RowHeight,
         };
-        tree.Columns.Add(new GridColumn { DataCell = RowCell(), Expand = true, Resizable = false, Sortable = false, CellToolTipBinding = ToolTips() });
-        tree.Columns.Add(new GridColumn { DataCell = PermissionCell(), Width = PermissionChoices.PickerWidth + 12, Resizable = false, Sortable = false });
+        tree.Columns.Add(new GridColumn { DataCell = ServerTreeCell(), Expand = true, AutoSize = false, Resizable = false, Sortable = false, CellToolTipBinding = ToolTips() });
         tree.BindDataContext(view => view.DataStore, (PermissionsPageViewModel m) => m.Tree, DualBindingMode.OneWay);
         tree.Activated += (_, e) =>
         {
@@ -140,8 +138,7 @@ internal sealed class PermissionsPage : Panel
             DataStore = Model.PlugIns,
             Height = Math.Min(Model.PlugIns.Count, MaxPlugInRows) * (RowHeight + 2) + 2,
         };
-        grid.Columns.Add(new GridColumn { DataCell = RowCell(), Expand = true, Resizable = false, Sortable = false, CellToolTipBinding = ToolTips() });
-        grid.Columns.Add(new GridColumn { DataCell = TrustCell(), Width = 110, Resizable = false, Sortable = false });
+        grid.Columns.Add(new GridColumn { DataCell = PlugInCell(), Expand = true, AutoSize = false, Resizable = false, Sortable = false, CellToolTipBinding = ToolTips() });
         return grid;
     }
 
@@ -221,39 +218,27 @@ internal sealed class PermissionsPage : Panel
 
     private static IIndirectBinding<string> ToolTips() => Binding.Delegate<IRowItem, string>(item => item.ToolTip ?? string.Empty);
 
-    private static CustomCell RowCell() => new()
-    {
-        CreateCell = args =>
-        {
-            RowTextView view = new();
-            view.TextBinding.BindDataContext((IRowItem m) => m.Text, DualBindingMode.OneWay);
-            view.TextColorBinding.Bind(Binding.Property(args, (CellEventArgs a) => a.CellTextColor), DualBindingMode.OneWay);
-            view.IsSelectedBinding.Bind(Binding.Property(args, (CellEventArgs a) => a.IsSelected), DualBindingMode.OneWay);
-            return view;
-        },
-        ConfigureCell = (args, control) => control.DataContext = args.Item,
-    };
-
-    private static CustomCell PermissionCell() => new()
+    // One column per grid: WPF's DataGrid starves or squeezes a column beside a star column as the grid resizes (RH-101217).
+    private static CustomCell ServerTreeCell() => new()
     {
         GetIdentifier = args => args.Item is ToolItemViewModel ? "tool" : "server",
         CreateCell = args =>
         {
             if (args.Item is not ToolItemViewModel)
-                return new Panel();
+                return RowView(args);
 
             SegmentedPicker<Permissability> picker = PermissionChoices.Picker();
             picker.ValueBinding.BindDataContext((ToolItemViewModel m) => m.Permission);
             picker.FallbackBinding.BindDataContext((ToolItemViewModel m) => m.Fallback, DualBindingMode.OneWay);
             picker.IsDimmedBinding.BindDataContext((ToolItemViewModel m) => m.IsDimmed, DualBindingMode.OneWay);
-            return picker;
+            return PickerRow(RowView(args), picker, TrailingInset);
         },
         ConfigureCell = (args, control) => control.DataContext = args.Item,
     };
 
-    private static CustomCell TrustCell() => new()
+    private static CustomCell PlugInCell() => new()
     {
-        CreateCell = _ =>
+        CreateCell = args =>
         {
             CheckBox box = new()
             {
@@ -263,7 +248,7 @@ internal sealed class PermissionsPage : Panel
                 .Convert(isChecked => isChecked ?? false, isTrusted => (bool?)isTrusted)
                 .BindDataContext((PlugInItemViewModel m) => m.IsTrusted);
 
-            return new TableLayout
+            TableLayout centered = new()
             {
                 Rows =
                 {
@@ -272,7 +257,31 @@ internal sealed class PermissionsPage : Panel
                     new TableRow { ScaleHeight = true },
                 },
             };
+            return TrailingRow(RowView(args), centered, TrailingInset);
         },
         ConfigureCell = (args, control) => control.DataContext = args.Item,
+    };
+
+    private static RowTextView RowView(CellEventArgs args)
+    {
+        RowTextView view = new();
+        view.TextBinding.BindDataContext((IRowItem m) => m.Text, DualBindingMode.OneWay);
+        view.TextColorBinding.Bind(Binding.Property(args, (CellEventArgs a) => a.CellTextColor), DualBindingMode.OneWay);
+        view.IsSelectedBinding.Bind(Binding.Property(args, (CellEventArgs a) => a.IsSelected), DualBindingMode.OneWay);
+        return view;
+    }
+
+    private static TableLayout PickerRow(Control text, SegmentedPicker<Permissability> picker, int inset)
+    {
+        TableLayout row = TrailingRow(text, picker, inset);
+        row.SizeChanged += (_, _) => picker.FitWithin(row.Width - inset - TrailingGap - ReservedTextWidth);
+        return row;
+    }
+
+    private static TableLayout TrailingRow(Control text, Control trailing, int inset) => new()
+    {
+        Padding = new Padding(0, 0, inset, 0),
+        Spacing = new Size(TrailingGap, 0),
+        Rows = { new TableRow(new TableCell(text, true), new TableCell(trailing)) },
     };
 }
