@@ -11,6 +11,18 @@ internal static class RhinoAIHost
 
     private static Dictionary<uint, McpServer> Servers { get; } = new();
 
+    // RH-100462: one agent-route secret per document, kept until the document closes. Every server
+    // started for the document gets the same one, so a restart (MCPStart, a port change) doesn't break
+    // the URL an agent session already holds.
+    private static Dictionary<uint, string> AgentSecrets { get; } = new();
+
+    private static string AgentSecretFor(RhinoDoc doc)
+    {
+        if (!AgentSecrets.TryGetValue(doc.RuntimeSerialNumber, out string? secret))
+            AgentSecrets[doc.RuntimeSerialNumber] = secret = AgentRouteSecret.NewSecret();
+        return secret;
+    }
+
     // UI-thread-only!
     private static bool _heartbeatHooked;
     private static long _lastAnnounceTick;
@@ -85,13 +97,15 @@ internal static class RhinoAIHost
     // Stop the server, otherwise the listener is orphaned.
     private static void CloseServer(object? sender, DocumentEventArgs e)
     {
+        AgentSecrets.Remove(e.DocumentSerialNumber); // RH-100462: the document's agents go with it
         if (!Servers.Remove(e.DocumentSerialNumber, out McpServer? server))
             return;
 
         if (server is not null)
         {
             PortFreedByLastClose = server.Port;
-            WriteDeparture(server.Port);
+            if (server.ServesExternal) // RH-100462: the router was never told about an agent-only listener
+                WriteDeparture(server.Port);
             server.Stop();
         }
 
@@ -110,6 +124,19 @@ internal static class RhinoAIHost
         if (!server.HasStarted)
             return false;
         port = server.Port;
+        return true;
+    }
+
+    // RH-100462: the in-panel agents' endpoint for this doc's listener. Its path carries the document's
+    // secret, so callers must ask for it rather than build it from the port.
+    public static bool TryGetAgentUrlFor(RhinoDoc doc, out string url)
+    {
+        url = string.Empty;
+        if (!Servers.TryGetValue(doc.RuntimeSerialNumber, out McpServer? server))
+            return false;
+        if (server.AgentUrl is not string agentUrl)
+            return false;
+        url = agentUrl;
         return true;
     }
 
@@ -156,15 +183,26 @@ internal static class RhinoAIHost
         if (TryGetPortFor(doc, out int existingPort))
             return existingPort == port;
 
-        McpServer server = new();
+        // RH-100462: the administrator switches decide which routes exist. Every start goes through here
+        // (MCPStart, MCPSpawn, auto-load, the panel, the router control tool, headless autostart), so with
+        // MCP turned off nothing outside Rhino can reach it, and with the AI tools off there's no agent route.
+        bool external = AIPolicy.IsMcpAllowed;
+        bool agent = AIPolicy.AreAIToolsAllowed;
+        if (!external && !agent)
+            return false;
+
+        McpServer server = new(AgentSecretFor(doc));
         Servers[doc.RuntimeSerialNumber] = server;
 
-        bool ok = server.Start(doc, port);
+        bool ok = server.Start(doc, port, external, agent);
         if (ok)
         {
             HasStartedThisSession = true;
-            WriteAnnouncement(port);
-            EnsureHeartbeat();
+            if (external)
+            {
+                WriteAnnouncement(port);
+                EnsureHeartbeat();
+            }
             return true;
         }
 
@@ -179,7 +217,8 @@ internal static class RhinoAIHost
             return;
         if (server is not null)
         {
-            WriteDeparture(server.Port);
+            if (server.ServesExternal) // RH-100462
+                WriteDeparture(server.Port);
             server.Stop();
         }
         StopHeartbeatIfIdle();
@@ -257,7 +296,8 @@ internal static class RhinoAIHost
             return;
         _lastAnnounceTick = now;
 
-        foreach (int port in Servers.Values.Where(s => s.HasStarted).Select(s => s.Port).ToArray())
+        // RH-100462: only listeners with the external route; an agent-only listener is never announced.
+        foreach (int port in Servers.Values.Where(s => s.ServesExternal).Select(s => s.Port).ToArray())
             WriteAnnouncement(port);
     }
 
@@ -337,6 +377,7 @@ internal static class RhinoAIHost
             return false;
 
         Servers.Remove(entry.Key);
+        AgentSecrets.Remove(entry.Key); // RH-100462: the slot's doc is discarded below
         var docSerial = entry.Key;
         entry.Value.Stop();
         StopHeartbeatIfIdle();

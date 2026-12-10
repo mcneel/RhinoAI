@@ -18,6 +18,7 @@ internal abstract record HostProblem
     public sealed record NoDocument : HostProblem;
     public sealed record NoFreePort : HostProblem;
     public sealed record StartFailed(int Port) : HostProblem;
+    public sealed record DisabledByAdministrator : HostProblem;
 }
 
 internal static class McpServerHost
@@ -35,6 +36,11 @@ internal static class McpServerHost
 
     public static HostProblem? Toggle()
     {
+        // RH-100462: DISABLE_RHINO_MCP. The settings page disables the button too; this keeps any other caller
+        // from starting or stopping a listener (an agent-only one belongs to the panel).
+        if (!AIPolicy.IsMcpAllowed)
+            return new HostProblem.DisabledByAdministrator();
+
         if (RhinoDoc.ActiveDoc is not RhinoDoc doc)
             return new HostProblem.NoDocument();
 

@@ -18,6 +18,9 @@ public class MCPSpawnCommand : Command
 
     protected override Result RunCommand(RhinoDoc doc, RunMode mode)
     {
+        if (AIPolicy.RefuseIfMcpDisabled()) // RH-100462
+            return Result.Failure;
+
         string? portStr = Environment.GetEnvironmentVariable(PortEnvVar);
         if (!int.TryParse(portStr, out int port) || port < 1 || port > 65535)
         {

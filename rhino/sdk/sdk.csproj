@@ -34,6 +34,11 @@
     <InternalsVisibleTo Include="sdk.tests" />
   </ItemGroup>
 
+  <!-- RH-100462: compiles test-only seams (AIInstances.AIToolsAllowedForTests) into Debug builds only. -->
+  <PropertyGroup Condition="'$(ExposeInternalsToTests)' == 'true'">
+    <DefineConstants>$(DefineConstants);EXPOSE_INTERNALS_TO_TESTS</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="RhinoAI" />
   </ItemGroup>

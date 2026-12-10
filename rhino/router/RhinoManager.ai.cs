@@ -43,6 +43,7 @@ public class RhinoManager(
 
     public Task<ChildRhino> SpawnAsync(string? version = null, CancellationToken ct = default)
     {
+        McpPolicy.ThrowIfDisabled(); // RH-100462: Rhino won't open a listener, so don't launch it and time out
         string resolved = version ?? ChooseDefaultVersion();
         store.ReapStaleLaunching(StaleLaunchingMaxAge);
         ReapAllDead();
@@ -58,6 +59,7 @@ public class RhinoManager(
     public async Task<(ChildRhino Child, bool WasNewlySpawned)> GetOrCreateDefaultAsync(
         string? requiredVersion = null, CancellationToken ct = default)
     {
+        McpPolicy.ThrowIfDisabled(); // RH-100462: before adopting or spawning anything
         ScanAnnouncements();
 
         // A stale pointer (slot closed/crashed) self-heals: the liveness re-check

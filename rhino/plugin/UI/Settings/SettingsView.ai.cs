@@ -22,7 +22,41 @@ internal sealed class SettingsView : Panel
             Pages = { AgentsTab, PermissionsTab, ConnectionsTab, UsageTab },
         };
         Tabs.SelectedPage = AgentsTab;
-        Content = Tabs;
+
+        // RH-100462: with DISABLE_RHINO_AI_TOOLS the Agents, Permissions and Usage tabs configure only the AI
+        // tools, so they stay visible but read-only. The Connections tab is the MCP server's, and its page
+        // disables what DISABLE_RHINO_MCP turns off; loading AI-created commands stays available.
+        if (!AIPolicy.AreAIToolsAllowed)
+        {
+            foreach (TabPage page in new[] { AgentsTab, PermissionsTab, UsageTab })
+            {
+                if (page.Content is Control content)
+                    content.Enabled = false;
+            }
+            Tabs.SelectedPage = ConnectionsTab;
+        }
+
+        // RH-100462: a notice above the tabs names each administrator switch that is on.
+        Content = PolicyNotice() is Control notice
+            ? new TableLayout
+            {
+                Spacing = new Size(0, 10),
+                Rows = { new TableRow(notice), new TableRow(Tabs) { ScaleHeight = true } },
+            }
+            : Tabs;
+    }
+
+    // RH-100462: one line per administrator switch that is on, or null when neither is.
+    private static Control? PolicyNotice()
+    {
+        List<string> lines = [];
+        if (!AIPolicy.AreAIToolsAllowed)
+            lines.Add(AIPolicy.AIToolsDisabledNotice);
+        if (!AIPolicy.IsMcpAllowed)
+            lines.Add(AIPolicy.McpDisabledNotice);
+        if (lines.Count == 0)
+            return null;
+        return new Label { Text = string.Join(Environment.NewLine, lines), Wrap = WrapMode.Word, Font = SystemFonts.Bold() };
     }
 
     private SettingsViewModel Model { get; }

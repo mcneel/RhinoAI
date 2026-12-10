@@ -142,6 +142,10 @@ public sealed class Agent
 
     private async IAsyncEnumerable<ITurn> StreamTurnsAsync(IEnumerable<IMessageContent> contents, [EnumeratorCancellation] CancellationToken token)
     {
+        // RH-100462: before TurnGate, so the refusal doesn't hold the gate.
+        if (!AIInstances.AIToolsAllowed)
+            throw new PermissionException("Rhino's AI tools are turned off by your administrator (DISABLE_RHINO_AI_TOOLS).");
+
         if (!TurnGate.Wait(0, CancellationToken.None))
             throw new InvalidOperationException($"{nameof(StreamAsync)} cannot be run until the previous call has finished on the same agent.");
 
@@ -276,7 +280,7 @@ public sealed class Agent
     /// <returns>An Agent if one is available, otherwise null</returns>
     /// <remarks>If a user deletes the Definition for this agent it will no longer function</remarks>
     public static Agent? GetAgentFromParameters(PlugIns.PlugInToken token, string vendor, AgentType type)
-        => AIInstances.Agents.FromParameters(vendor, type)?.GetAgent(token);
+        => !AIInstances.AIToolsAllowed ? null : AIInstances.Agents.FromParameters(vendor, type)?.GetAgent(token); // RH-100462
 
     /// <summary>
     /// Returns a claude desktop agent that uses the desktop harness
@@ -388,7 +392,7 @@ public sealed class Agent
     /// <param name="token">The permissions token</param>
     /// <returns>An Agent</returns>
     public static Agent? FromDefinition(IAgentDefinition definition, PlugIns.PlugInToken token)
-        => definition.GetAgent(token);
+        => !AIInstances.AIToolsAllowed ? null : definition.GetAgent(token); // RH-100462
 
     /// <summary>
     /// Returns the users prefered agent, harness, and overall config
@@ -398,7 +402,7 @@ public sealed class Agent
     /// <param name="harness">The harness</param>
     /// <returns>An Agent</returns>
     public static Agent? FromDefinition(IAgentDefinition definition, PlugIns.PlugInToken token, Harness harness)
-        => definition.GetAgent(token, harness);
+        => !AIInstances.AIToolsAllowed ? null : definition.GetAgent(token, harness); // RH-100462
 
     /// <summary>
     /// Returns the users prefered agent, harness, and overall config.
@@ -406,7 +410,7 @@ public sealed class Agent
     /// <param name="token">The permissions token</param>
     /// <returns>An Agent</returns>
     public static Agent? GetPreferredAgent(PlugIns.PlugInToken token)
-        => AIInstances.Agents.PreferredDefinition?.GetAgent(token);
+        => !AIInstances.AIToolsAllowed ? null : AIInstances.Agents.PreferredDefinition?.GetAgent(token); // RH-100462
 
     /// <summary>
     /// Empties all previous turns

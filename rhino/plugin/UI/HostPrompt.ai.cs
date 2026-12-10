@@ -15,10 +15,13 @@ internal static class HostPrompt
         HostUtils.RegisterNamedCallback(PromptCallback, (_, e) => e.Set("result", Prompt(e)));
     }
 
-    private static bool IsAvailable() => AgentHost.AnyUsable;
+    private static bool IsAvailable() => AIPolicy.AreAIToolsAllowed && AgentHost.AnyUsable; // RH-100462
 
     private static bool Prompt(NamedParametersEventArgs e)
     {
+        if (!AIPolicy.AreAIToolsAllowed) // RH-100462
+            return false;
+
         if (!e.TryGetUnsignedInt("documentSerialNumber", out uint serial) || !e.TryGetString("prompt", out string prompt))
             return false;
 

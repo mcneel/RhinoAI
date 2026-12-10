@@ -28,7 +28,7 @@ internal static class AgentHost
     public static IReadOnlyCollection<IAgentDefinition> Definitions => AIInstances.Agents.Definitions;
 
     public static bool IsUsable(IAgentDefinition definition) =>
-        definition.Enabled && definition.Available && RhinoApp.IsInternetAccessAllowed;
+        definition.Enabled && definition.Available && RhinoApp.IsInternetAccessAllowed && AIPolicy.AreAIToolsAllowed; // RH-100462
 
     public static bool AnyUsable => Definitions.Any(IsUsable);
 
@@ -56,6 +56,10 @@ internal static class AgentHost
 
     private static Agent? CreateAgent(IAgentDefinition definition)
     {
+        // RH-100462: with DISABLE_RHINO_AI_TOOLS no panel agent is created (IsUsable already excludes every definition).
+        if (!AIPolicy.AreAIToolsAllowed)
+            return null;
+
         PlugInToken token = PlugInRegistry.Register()!;
 
         if (definition is not CliAgentDefinition)

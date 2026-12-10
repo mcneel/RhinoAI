@@ -142,13 +142,14 @@ internal static class AgentDispatch
             return false;
         }
 
-        if (!TryEnsureListener(doc, out int port))
+        // RH-100462: the agent route's path carries a per-document secret, so ask the host for the URL.
+        if (!TryEnsureListener(doc, out _) || !RhinoAIHost.TryGetAgentUrlFor(doc, out string agentUrl))
         {
             RhinoApp.WriteLine($"[{agent.Name}] could not start an MCP server for this document.");
             return false;
         }
 
-        Uri url = new($"http://localhost:{port}/agent");
+        Uri url = new(agentUrl);
         string cwd = !string.IsNullOrEmpty(doc.Path)
             ? Path.GetDirectoryName(doc.Path) ?? Path.GetTempPath()
             : Path.GetTempPath();

@@ -12,6 +12,7 @@ internal static class AIAutoLoad
 
     public static bool ShouldAutoLoad()
     {
+        if (!AIPolicy.IsMcpAllowed) return false; // RH-100462: the panel starts its own agent-only listener
         if (WasStartedViaAgent) return true;
         return AIInstances.Preferences.AutoLoadMCP && AgentHost.AnyUsable;
     }

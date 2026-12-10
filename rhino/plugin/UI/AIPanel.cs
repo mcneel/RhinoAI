@@ -9,7 +9,8 @@ namespace Rhino.AI.UI;
 public partial class AIPanel : Panel
 {
 
-    private WebView View { get; }
+    // Null when an administrator turned off the AI tools (RH-100462); the panel then shows only a notice.
+    private WebView? View { get; }
 
     private AIPanelViewModel Model => (DataContext as AIPanelViewModel)!;
 
@@ -20,6 +21,15 @@ public partial class AIPanel : Panel
 
     public AIPanel(uint documentSerialNumber)
     {
+        // RH-100462: with DISABLE_RHINO_AI_TOOLS the panel stays registered but shows why it is empty,
+        // instead of the chat page; no page server or view model is created.
+        if (!AIPolicy.AreAIToolsAllowed)
+        {
+            Content = PolicyNotice();
+            Padding = 8;
+            return;
+        }
+
         Content = View = new();
         DataContext = new AIPanelViewModel(View, documentSerialNumber);
         LoadUI();
@@ -27,6 +37,8 @@ public partial class AIPanel : Panel
 
     private void LoadUI()
     {
+        if (View is null)
+            return;
         View.DocumentLoaded += OnPageLoaded;
         View.Url = Model.PageUrl;
 
@@ -37,6 +49,8 @@ public partial class AIPanel : Panel
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
+        if (IsTurnedOffByPolicy) // RH-100462
+            return;
 
         OnThemeChanged(this, e);
         Rhino.UI.ThemeSettings.ThemeChanged += OnThemeChanged;
@@ -84,6 +98,8 @@ public partial class AIPanel : Panel
     protected override void OnUnLoad(EventArgs e)
     {
         base.OnUnLoad(e);
+        if (IsTurnedOffByPolicy) // RH-100462
+            return;
         Rhino.UI.ThemeSettings.ThemeChanged -= OnThemeChanged;
         Model.Detach();
     }

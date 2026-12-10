@@ -28,6 +28,11 @@ public static class SpawnDiagnostics
                     "If the rh-mcp plugin isn't loaded, install it and retry.");
                 return true;
 
+            // RH-100462: DISABLE_RHINO_MCP. Nothing to retry; only the administrator can change it.
+            case McpDisabledByPolicyException disabled:
+                diagnosis = new("mcp_disabled_by_administrator", disabled.Message);
+                return true;
+
             case PlatformNotSupportedException pne:
                 diagnosis = new("unsupported_platform", pne.Message);
                 return true;

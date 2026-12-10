@@ -37,12 +37,15 @@ internal sealed class ConnectionsPageViewModel : SimpleViewModel
         McpClientConfigInstaller.Clients.Select(client => new ExternalAgentItemViewModel(client, McpClientConfigInstaller.GetState(client))).ToList(),
         RouterEnvOverride.Catalog.Select(option => new RouterOptionItemViewModel(option, Seed(option))).ToList());
 
-    public bool IsServerRunning => server is McpServerStatus.Running;
+    // RH-100462: with DISABLE_RHINO_MCP the server can't be started here; a listener the panel's agents use
+    // carries only their private route, so it isn't shown as the MCP server.
+    public bool IsServerRunning => AIPolicy.IsMcpAllowed && server is McpServerStatus.Running;
 
-    public bool CanToggleServer => server is not McpServerStatus.NoDocument;
+    public bool CanToggleServer => AIPolicy.IsMcpAllowed && server is not McpServerStatus.NoDocument;
 
     public string ServerStatus => server switch
     {
+        _ when !AIPolicy.IsMcpAllowed => AIPolicy.McpDisabledNotice,
         McpServerStatus.Running running => string.Format(Localization.LocalizeString("Running on port {0} for {1}", 362), running.Port, running.Document),
         McpServerStatus.Stopped => Localization.LocalizeString("Not running", 363),
         _ => "Unknown server status.",
@@ -58,6 +61,7 @@ internal sealed class ConnectionsPageViewModel : SimpleViewModel
         HostProblem.NoDocument => Localization.LocalizeString("Open a document to start the MCP server.", 366),
         HostProblem.NoFreePort => "No free port is available for the MCP server.",
         HostProblem.StartFailed failed => $"The MCP server could not start on port {failed.Port}.",
+        HostProblem.DisabledByAdministrator => AIPolicy.McpDisabledNotice,
         _ => "Unknown server problem.",
     };
 

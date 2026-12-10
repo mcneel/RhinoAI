@@ -348,7 +348,7 @@ internal partial class AIPanelViewModel : IDisposable
 
     private bool Login()
     {
-        if (!RhinoApp.IsInternetAccessAllowed) return false;
+        if (!RhinoApp.IsInternetAccessAllowed || !AIPolicy.AreAIToolsAllowed) return false; // RH-100462
 
         if (Document is not { } doc)
             return false;

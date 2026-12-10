@@ -72,4 +72,28 @@ public static class AIInstances
                                           PlugInStatistics? Statistics,
                                           IReadOnlyList<PlugInPermissionEntry>? PlugInTrust);
 
+    // RH-100462: false when an administrator turned off Rhino's AI tools (DISABLE_RHINO_AI_TOOLS); the SDK
+    // then hands out no agents and refuses to run turns. Worked out here (AIPolicyReader), once and
+    // fail-closed, rather than set by the RhinoAI plug-in, so it holds whether or not the plug-in loaded
+    // and no other code can change it.
+    internal static bool AIToolsAllowed
+    {
+        get
+        {
+#if EXPOSE_INTERNALS_TO_TESTS
+            if (AIToolsAllowedForTests is bool forced)
+                return forced;
+#endif
+            return s_aiToolsAllowed.Value;
+        }
+    }
+
+    private static readonly System.Lazy<bool> s_aiToolsAllowed = new(AIPolicyReader.ReadAIToolsAllowed);
+
+#if EXPOSE_INTERNALS_TO_TESTS
+    // Test-only seam, compiled only into Debug builds (sdk.csproj, ExposeInternalsToTests) for sdk.tests:
+    // forces AIToolsAllowed, and null reads the real policy. Tests must reset it to null in a finally.
+    internal static bool? AIToolsAllowedForTests { get; set; }
+#endif
+
 }

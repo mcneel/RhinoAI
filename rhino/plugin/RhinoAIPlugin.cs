@@ -18,7 +18,12 @@ public class RhinoAIPlugin : PlugIn
     {
         SdkTrace.Source.Listeners.Add(new DebugLogTraceListener());
 
-        if (RouterStaging.EnsureStaged().StagingError is string stagingError)
+        // RH-100462: administrator switches DISABLE_RHINO_MCP / DISABLE_RHINO_AI_TOOLS. The plug-in always
+        // loads, so the panel, the Options page and the commands stay visible and can say what the
+        // administrator turned off; only the side effects behind a switch that is off are skipped.
+        bool mcp = AIPolicy.IsMcpAllowed;
+
+        if (mcp && RouterStaging.EnsureStaged().StagingError is string stagingError)
         {
             HostUtils.LogDebugEvent($"RhinoAI: could not stage the MCP router ({stagingError}).\n");
         }
@@ -44,7 +49,8 @@ public class RhinoAIPlugin : PlugIn
         // and they created their document before third-party plug-ins loaded, so the NewDocument
         // hook above never fires for it. Start on the existing document when the router's
         // autostart variable is set; its value is the port.
-        if (RhinoApp.IsRunningHeadless
+        if (mcp
+            && RhinoApp.IsRunningHeadless
             && int.TryParse(Environment.GetEnvironmentVariable(MCPSpawnCommand.PortEnvVar), out int port)
             && RhinoDoc.ActiveDoc is RhinoDoc activeDoc)
         {
@@ -60,6 +66,8 @@ public class RhinoAIPlugin : PlugIn
             }
         }
 
+        // RH-100462: script plug-ins the AI tools created still load with DISABLE_RHINO_AI_TOOLS; they are
+        // ordinary plug-ins by then, and loading them sends nothing to an AI model.
         ScriptProjects.ScriptProjectStartup.ReloadWhenIdle();
 
         return base.OnLoad(ref errorMessage);

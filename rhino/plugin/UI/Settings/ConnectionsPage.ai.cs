@@ -27,9 +27,16 @@ internal sealed class ConnectionsPage : Panel
         {
             Spacing = SectionGap,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Items = { ServerSection(), AgentsSection(), SetupBox, AdvancedSection() },
+            Items = { ServerSection(), McpOnly(AgentsSection()), McpOnly(SetupBox), McpOnly(AdvancedSection()) },
         });
         Content = Scroller;
+    }
+
+    // RH-100462: with DISABLE_RHINO_MCP, setting up apps outside Rhino and the router options stay visible but read-only.
+    private static T McpOnly<T>(T control) where T : Control
+    {
+        control.Enabled = AIPolicy.IsMcpAllowed;
+        return control;
     }
 
     private ConnectionsPageViewModel Model { get; }
@@ -82,9 +89,9 @@ internal sealed class ConnectionsPage : Panel
         Spacing = 6,
         Items =
         {
-            StartupBox(
+            McpOnly(StartupBox(
                 Localization.LocalizeString("Start the MCP server when Rhino starts", 352),
-                m => m.AutoStart),
+                m => m.AutoStart)), // RH-100462: DISABLE_RHINO_MCP
             StartupBox(
                 Localization.LocalizeString("Load AI-created commands when Rhino starts", 353),
                 m => m.AutoLoadCommands),

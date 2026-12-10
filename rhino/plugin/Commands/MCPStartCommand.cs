@@ -12,6 +12,9 @@ public class MCPStartCommand : Command
 
     protected override Result RunCommand(RhinoDoc doc, RunMode mode)
     {
+        if (AIPolicy.RefuseIfMcpDisabled()) // RH-100462
+            return Result.Cancel;
+
         GetInteger go = new ();
         go.SetCommandPrompt("MCPStart Port");
         go.AcceptNothing(true);
@@ -29,7 +32,9 @@ public class MCPStartCommand : Command
 
         if (RhinoAIHost.StartOrRestart(doc, port))
         {
-            RhinoApp.WriteLine($"[RhinoAI] MCP server currently running on http://localhost:{port}/ (in-Rhino agents use /agent)");
+            // RH-100462: the agent route exists only when the AI tools are allowed.
+            string agents = AIPolicy.AreAIToolsAllowed ? " (in-Rhino agents use their own private route)" : string.Empty;
+            RhinoApp.WriteLine($"[RhinoAI] MCP server currently running on http://localhost:{port}/{agents}");
             return Result.Success;
         }
 

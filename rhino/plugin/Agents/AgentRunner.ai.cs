@@ -280,7 +280,7 @@ internal sealed class AgentRunner : IDisposable
         List<Mcp> ownedMcps;
         lock (Gate)
         {
-            ownedMcps = [.. CustomMcpsByDefinition.Values];
+            ownedMcps = [.. CustomMcpsByDefinition.Values, .. RetiredMcps];
             if (DocumentMcp is not null)
                 ownedMcps.Add(DocumentMcp);
         }
@@ -317,7 +317,11 @@ internal sealed class AgentRunner : IDisposable
 
     private void AttachMcpsLocked(Uri mcpUrl)
     {
-        if (HasAttached) return;
+        if (HasAttached)
+        {
+            FollowMovedMcpServerLocked(mcpUrl);
+            return;
+        }
 
         // Replaces RhinoHarness's router default so the agent drives this document's server, not whichever Rhino the router picks.
         bool disabledBeforeFirstPrompt = Agent.Harness.Mcps.TryGetValue(RouterMcpConfig.ServerName, out Mcp? existing) && existing is { Enabled: false };
@@ -334,6 +338,23 @@ internal sealed class AgentRunner : IDisposable
             Agent.Harness.AddSkill(skill);
 
         HasAttached = true;
+    }
+
+    // RH-100462: the document's MCP listener keeps its agent route (and its secret) across restarts, but it can
+    // move to another port (MCPStart on a new port, or a replacement document that couldn't get the old one)
+    // while this runner still points at the old URL. Swap in a document MCP at the new URL, keeping the panel's
+    // toggle; a CLI harness puts the MCP config in its launch spec, so its next turn relaunches with --resume.
+    // The replaced MCP is disposed with the harness, not here, in case anything still holds it.
+    private List<Mcp> RetiredMcps { get; } = [];
+
+    private void FollowMovedMcpServerLocked(Uri mcpUrl)
+    {
+        if (DocumentMcp is not HttpMcp current || current.Url == mcpUrl)
+            return;
+
+        DocumentMcp = new HttpMcp(RouterMcpConfig.ServerName, mcpUrl) { Enabled = current.Enabled };
+        Agent.Harness.ReplaceMcp(DocumentMcp);
+        RetiredMcps.Add(current);
     }
 
     // Read from preferences each time so a server added in Settings before the first prompt still attaches, while reused instances keep earlier panel toggles.

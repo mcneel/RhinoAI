@@ -13,6 +13,9 @@ public abstract class AgentCommand : Command
 
     protected override Result RunCommand(RhinoDoc doc, RunMode mode)
     {
+        if (AIPolicy.RefuseIfAIToolsDisabled()) // RH-100462
+            return Result.Cancel;
+
         if (!RhinoApp.IsInternetAccessAllowed)
         {
             RhinoApp.WriteLine("Internet Access is set to do not allow.");

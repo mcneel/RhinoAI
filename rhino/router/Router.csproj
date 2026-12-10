@@ -31,6 +31,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Router.Tests" />
     <Compile Remove="codegen/**" />
+    <!-- RH-100462: the same HKLM reader as the SDK and the plug-in, for DISABLE_RHINO_MCP (McpPolicy). -->
+    <Compile Include="../sdk/MachinePolicy.ai.cs" Link="MachinePolicy.ai.cs" />
     <None Remove="codegen/**" />
     <EmbeddedResource Remove="codegen/**" />
   </ItemGroup>
