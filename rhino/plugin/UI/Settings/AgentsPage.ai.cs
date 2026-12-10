@@ -15,8 +15,12 @@ internal sealed class AgentsPage : Panel
     private const int RowHeight = 44;
     private const int StarWidth = 30;
     private const int Gap = 12;
+    private const int MinListWidth = 170;
+    private const int MinDetailWidth = 340;
+    private const int StackedRows = 4;
 
     private bool isSyncing;
+    private bool isStacked;
     private AgentItemViewModel? fresh;
 
     public AgentsPage(AgentsPageViewModel model)
@@ -32,9 +36,8 @@ internal sealed class AgentsPage : Panel
         Button reset = new() { Text = Localization.LocalizeString("Reset", 320) };
         reset.Click += (_, _) => ConfirmReset();
 
-        TableLayout left = new()
+        Left = new TableLayout
         {
-            Width = ListWidth,
             Spacing = new Size(0, 8),
             Rows =
             {
@@ -43,17 +46,17 @@ internal sealed class AgentsPage : Panel
             },
         };
 
+        Split = new Panel();
+        Split.SizeChanged += (_, _) => Arrange();
+        Arrange();
+
         Content = new TableLayout
         {
             Rows =
             {
                 new TableRow(Banner(Note(Localization.LocalizeString("Internet access is disabled.", 321), Palette.Warning), model.IsOffline)),
                 new TableRow(PageProblem()),
-                new TableRow(new TableLayout
-                {
-                    Spacing = new Size(Gap, 0),
-                    Rows = { new TableRow(new TableCell(left), new TableCell(Detail, true)) },
-                }) { ScaleHeight = true },
+                new TableRow(Split) { ScaleHeight = true },
             },
         };
 
@@ -81,6 +84,35 @@ internal sealed class AgentsPage : Panel
     private ContextMenu Adding { get; }
 
     private Dictionary<AgentItemViewModel, AgentDetailView> Details { get; } = [];
+
+    private TableLayout Left { get; }
+
+    private Panel Split { get; }
+
+    private void Arrange()
+    {
+        int width = Split.Width;
+        bool stack = width > 0 && width < MinListWidth + Gap + MinDetailWidth;
+        Left.Width = stack ? -1 : width <= 0 ? ListWidth : Math.Max(MinListWidth, Math.Min(ListWidth, width - Gap - MinDetailWidth));
+        List.Height = stack ? StackedRows * RowHeight + 2 : -1;
+        if (isStacked == stack && Split.Content is not null)
+            return;
+
+        isStacked = stack;
+        Left.Detach();
+        Detail.Detach();
+        Split.Content = stack
+            ? new TableLayout
+            {
+                Spacing = new Size(0, Gap),
+                Rows = { new TableRow(Left), new TableRow(Detail) { ScaleHeight = true } },
+            }
+            : new TableLayout
+            {
+                Spacing = new Size(Gap, 0),
+                Rows = { new TableRow(new TableCell(Left), new TableCell(Detail, true)) },
+            };
+    }
 
     private void ShowSelected()
     {
