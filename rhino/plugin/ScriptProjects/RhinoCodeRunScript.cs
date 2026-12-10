@@ -51,6 +51,9 @@ internal class RhinoCodeRunScript : IRhinoCodeRunner
         
         context.Inputs["__rhino_doc__"] = doc;
 
+        // ALB 2026.12.10 RH-101111 Logs the script so a Mac crash report includes it.
+        LogScript(lang, script);
+
         string? thrown = null;
         try
         {
@@ -71,5 +74,30 @@ internal class RhinoCodeRunScript : IRhinoCodeRunner
         return Success(
             new { stdout, stderr },
             stderr.Length > 0 ? "The script wrote to stderr but ran to completion" : null);
+    }
+
+    // The Mac crash reporter keeps the last 50 log entries, drops the second and later lines of each one,
+    // and reads 2000 bytes at a time, so each entry stays one line and under that in UTF-8.
+    private const int MaxLogEntries = 30;
+    private const int LogEntryLength = 500;
+
+    private static void LogScript(Lang lang, string script)
+    {
+        string flat = script.Replace("\r\n", "\n").Replace('\n', '\u23CE');
+        List<string> parts = [];
+        int start = 0;
+        while (start < flat.Length && parts.Count < MaxLogEntries)
+        {
+            int length = Math.Min(LogEntryLength, flat.Length - start);
+            if (start + length < flat.Length && char.IsHighSurrogate(flat[start + length - 1]))
+                length--;
+            parts.Add(flat.Substring(start, length));
+            start += length;
+        }
+
+        string cut = start < flat.Length ? ", cut" : "";
+        Rhino.Runtime.HostUtils.DebugString($"[RhinoAI] Running {lang} script, {script.Length} characters in {parts.Count} parts{cut}");
+        for (int i = 0; i < parts.Count; i++)
+            Rhino.Runtime.HostUtils.DebugString($"[RhinoAI] {i + 1}/{parts.Count} {parts[i]}");
     }
 }
