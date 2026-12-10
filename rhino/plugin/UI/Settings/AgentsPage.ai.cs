@@ -18,6 +18,8 @@ internal sealed class AgentsPage : Panel
     private const int MinListWidth = 170;
     private const int MinDetailWidth = 340;
     private const int StackedRows = 4;
+    private const int MinStackedRows = 2;
+    private const int MinDetailHeight = 260;
 
     private bool isSyncing;
     private bool isStacked;
@@ -46,7 +48,7 @@ internal sealed class AgentsPage : Panel
             },
         };
 
-        Split = new Panel();
+        Split = new Scrollable { Border = BorderType.None, ExpandContentWidth = true, ExpandContentHeight = true };
         Split.SizeChanged += (_, _) => Arrange();
         Arrange();
 
@@ -87,14 +89,27 @@ internal sealed class AgentsPage : Panel
 
     private TableLayout Left { get; }
 
-    private Panel Split { get; }
+    // A Panel grows to its content's natural width on WPF, which fed back into the layout choice; a Scrollable follows the page.
+    private Scrollable Split { get; }
 
     private void Arrange()
     {
         int width = Split.Width;
         bool stack = width > 0 && width < MinListWidth + Gap + MinDetailWidth;
-        Left.Width = stack ? -1 : width <= 0 ? ListWidth : Math.Max(MinListWidth, Math.Min(ListWidth, width - Gap - MinDetailWidth));
-        List.Height = stack ? StackedRows * RowHeight + 2 : -1;
+        Left.Width = stack ? width : width <= 0 ? ListWidth : Math.Max(MinListWidth, Math.Min(ListWidth, width - Gap - MinDetailWidth));
+        if (stack)
+        {
+            int rows = Math.Max(MinStackedRows, Math.Min(StackedRows, (Split.Height - MinDetailHeight) / RowHeight));
+            List.Height = rows * RowHeight + 2;
+            int left = (int)Math.Ceiling(Left.GetPreferredSize(new SizeF(width, float.PositiveInfinity)).Height);
+            Detail.Height = Math.Max(0, Split.Height - left - Gap);
+        }
+        else
+        {
+            List.Height = -1;
+            Detail.Height = -1;
+        }
+
         if (isStacked == stack && Split.Content is not null)
             return;
 
@@ -105,7 +120,7 @@ internal sealed class AgentsPage : Panel
             ? new TableLayout
             {
                 Spacing = new Size(0, Gap),
-                Rows = { new TableRow(Left), new TableRow(Detail) { ScaleHeight = true } },
+                Rows = { new TableRow(Left), new TableRow(Detail), new TableRow { ScaleHeight = true } },
             }
             : new TableLayout
             {
@@ -214,12 +229,12 @@ internal sealed class AgentsPage : Panel
             Sortable = false,
             CellToolTipBinding = Binding.Property((AgentItemViewModel m) => m.ToolTip),
         });
-        grid.Columns.Add(new GridColumn { DataCell = StarCell(), Width = StarWidth, Resizable = false, Sortable = false });
         grid.ContextMenu = AgentMenu(grid);
         return grid;
     }
 
-    private static CustomCell AgentCell() => new()
+    // One column per grid: WPF's DataGrid starves a column beside a star column as the grid resizes (RH-101217).
+    private CustomCell AgentCell() => new()
     {
         CreateCell = args =>
         {
@@ -227,16 +242,8 @@ internal sealed class AgentsPage : Panel
             view.TextBinding.BindDataContext((AgentItemViewModel m) => m.Text, DualBindingMode.OneWay);
             view.TextColorBinding.Bind(Binding.Property(args, (CellEventArgs a) => a.CellTextColor), DualBindingMode.OneWay);
             view.IsSelectedBinding.Bind(Binding.Property(args, (CellEventArgs a) => a.IsSelected), DualBindingMode.OneWay);
-            return view;
-        },
-        ConfigureCell = (args, control) => control.DataContext = args.Item,
-    };
 
-    private CustomCell StarCell() => new()
-    {
-        CreateCell = _ =>
-        {
-            DefaultStar star = new();
+            DefaultStar star = new() { Width = StarWidth };
             star.IsDefaultBinding.BindDataContext((AgentItemViewModel m) => m.IsDefault, DualBindingMode.OneWay);
             star.IsAvailableBinding.BindDataContext((AgentItemViewModel m) => m.Enabled, DualBindingMode.OneWay);
             star.Pressed += (_, _) =>
@@ -244,7 +251,8 @@ internal sealed class AgentsPage : Panel
                 if (star.DataContext is AgentItemViewModel agent)
                     Model.MakeDefault(agent);
             };
-            return star;
+
+            return new TableLayout { Rows = { new TableRow(new TableCell(view, true), new TableCell(star)) } };
         },
         ConfigureCell = (args, control) => control.DataContext = args.Item,
     };
