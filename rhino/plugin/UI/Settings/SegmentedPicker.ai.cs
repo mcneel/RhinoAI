@@ -14,6 +14,7 @@ internal sealed class SegmentedPicker<T> : Drawable where T : struct, Enum
     private const float IconSize = 11f;
     private const float IconGap = 5f;
     private const float SegmentPadding = 9f;
+    private const float TightLabelPadding = 3f;
     private const float DimmedAlpha = 0.45f;
 
     private static Font LabelFont { get; } = SystemFonts.Default();
@@ -30,10 +31,25 @@ internal sealed class SegmentedPicker<T> : Drawable where T : struct, Enum
     {
         Segments = segments;
         current = value;
-        Size = new Size(PreferredWidth(segments), (int)(TrackHeight + 2f * Margin));
+
+        float widestContent = segments.Max(segment => ContentWidth(segment));
+        bool canDropLabels = segments.All(segment => segment.Icon != SegmentIcon.None);
+        LabelledSegmentWidth = widestContent + 2f * TightLabelPadding;
+        NaturalTrackWidth = TrackWidthFor(widestContent + 2f * SegmentPadding);
+        PreferredWidth = OuterWidth(NaturalTrackWidth);
+        MinimumWidth = OuterWidth(TrackWidthFor(canDropLabels ? IconSize + 2f * SegmentPadding : LabelledSegmentWidth));
+        Size = new Size(PreferredWidth, (int)(TrackHeight + 2f * Margin));
     }
 
     private IReadOnlyList<Segment<T>> Segments { get; }
+
+    private float LabelledSegmentWidth { get; }
+
+    private float NaturalTrackWidth { get; }
+
+    private int PreferredWidth { get; }
+
+    private int MinimumWidth { get; }
 
     public event EventHandler<EventArgs>? ValueChanged;
 
@@ -80,8 +96,12 @@ internal sealed class SegmentedPicker<T> : Drawable where T : struct, Enum
     public BindableBinding<SegmentedPicker<T>, bool> IsDimmedBinding
         => new(this, picker => picker.IsDimmed, (picker, value) => picker.IsDimmed = value, null, null);
 
-    public static int PreferredWidth(IReadOnlyList<Segment<T>> segments)
-        => (int)Math.Ceiling(TrackWidth(segments) + 2f * Margin);
+    public void FitWithin(int available)
+    {
+        int width = Math.Max(MinimumWidth, Math.Min(PreferredWidth, available));
+        if (width != Width)
+            Width = width;
+    }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
@@ -164,17 +184,24 @@ internal sealed class SegmentedPicker<T> : Drawable where T : struct, Enum
         }
 
         ink = new Color(ink, ink.A * alpha);
-        SizeF labelSize = LabelFont.MeasureString(segment.Label);
-        float iconWidth = segment.Icon == SegmentIcon.None ? 0f : IconSize + IconGap;
+        bool showsLabel = ShowsLabel(segment, chip.Width);
+        SizeF labelSize = showsLabel ? LabelFont.MeasureString(segment.Label) : SizeF.Empty;
+        float iconWidth = segment.Icon == SegmentIcon.None ? 0f : IconSize + (showsLabel ? IconGap : 0f);
         float left = chip.X + (chip.Width - iconWidth - labelSize.Width) / 2f;
         float middle = chip.Y + chip.Height / 2f;
 
         if (segment.Icon != SegmentIcon.None)
             DrawIcon(graphics, segment.Icon, new RectangleF(left, middle - IconSize / 2f, IconSize, IconSize), ink);
 
+        if (!showsLabel)
+            return;
+
         using SolidBrush brush = new(ink);
         graphics.DrawText(LabelFont, brush, left + iconWidth, middle - labelSize.Height / 2f, segment.Label);
     }
+
+    private bool ShowsLabel(Segment<T> segment, float segmentWidth)
+        => segment.Icon == SegmentIcon.None || segmentWidth >= LabelledSegmentWidth;
 
     private static void DrawIcon(Graphics graphics, SegmentIcon icon, RectangleF box, Color ink)
     {
@@ -224,11 +251,12 @@ internal sealed class SegmentedPicker<T> : Drawable where T : struct, Enum
         _ => throw new ArgumentOutOfRangeException(nameof(style), style, null),
     };
 
-    private static float TrackWidth(IReadOnlyList<Segment<T>> segments) => segments.Count * NaturalSegmentWidth(segments) + 2f * Inset;
+    private static float ContentWidth(Segment<T> segment)
+        => LabelFont.MeasureString(segment.Label).Width + (segment.Icon == SegmentIcon.None ? 0f : IconSize + IconGap);
 
-    private static float NaturalSegmentWidth(IReadOnlyList<Segment<T>> segments)
-        => segments.Max(segment => LabelFont.MeasureString(segment.Label).Width + (segment.Icon == SegmentIcon.None ? 0f : IconSize + IconGap))
-            + 2f * SegmentPadding;
+    private static int OuterWidth(float trackWidth) => (int)Math.Ceiling(trackWidth + 2f * Margin);
+
+    private float TrackWidthFor(float segmentWidth) => Segments.Count * segmentWidth + 2f * Inset;
 
     private int? IndexOf(T value)
     {
@@ -247,12 +275,13 @@ internal sealed class SegmentedPicker<T> : Drawable where T : struct, Enum
             return;
 
         hovered = index;
+        ToolTip = index is int segment && !ShowsLabel(Segments[segment], SegmentWidthIn(Track())) ? Segments[segment].Label : null;
         Invalidate();
     }
 
     private RectangleF Track()
     {
-        float width = Math.Min(Width - 2f * Margin, TrackWidth(Segments));
+        float width = Math.Min(Width - 2f * Margin, NaturalTrackWidth);
         float height = Math.Min(Height - 2f * Margin, TrackHeight);
         return new RectangleF((Width - width) / 2f, (Height - height) / 2f, width, height);
     }

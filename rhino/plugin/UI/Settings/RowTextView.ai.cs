@@ -101,10 +101,11 @@ internal sealed class RowTextView : Drawable
             return;
         }
 
-        SizeF size = BadgeSize(badge);
-        float titleWidth = Math.Min(graphics.MeasureString(font, row.Title).Width, Math.Max(0f, bounds.Width - size.Width - BadgeGap));
+        SizeF size = BadgeSize(graphics, badge);
+        SizeF title = graphics.MeasureString(font, row.Title);
+        float titleWidth = Math.Min(title.Width, Math.Max(0f, bounds.Width - size.Width - BadgeGap));
         DrawLine(graphics, font, ink, new RectangleF(bounds.X, bounds.Y, titleWidth, bounds.Height), row.Title);
-        DrawBadge(graphics, badge, new RectangleF(bounds.X + titleWidth + BadgeGap, bounds.Y + (bounds.Height - size.Height) / 2f, size.Width, size.Height), alpha);
+        DrawBadge(graphics, badge, new RectangleF(bounds.X + titleWidth + BadgeGap, bounds.Y + (title.Height - size.Height) / 2f, size.Width, size.Height), alpha);
     }
 
     private void DrawBadge(Graphics graphics, RowBadge badge, RectangleF bounds, float alpha)
@@ -117,10 +118,10 @@ internal sealed class RowTextView : Drawable
         graphics.DrawText(BadgeFont, brush, bounds.X + BadgePaddingX, bounds.Y + BadgePaddingY, badge.Text);
     }
 
-    private static SizeF BadgeSize(RowBadge badge)
+    private static SizeF BadgeSize(Graphics graphics, RowBadge badge)
     {
-        SizeF size = BadgeFont.MeasureString(badge.Text);
-        return new SizeF(size.Width + 2f * BadgePaddingX, BadgeFont.LineHeight + 2f * BadgePaddingY);
+        SizeF size = graphics.MeasureString(BadgeFont, badge.Text);
+        return new SizeF(size.Width + 2f * BadgePaddingX, size.Height + 2f * BadgePaddingY);
     }
 
     private static void DrawLine(Graphics graphics, Font font, Color color, RectangleF bounds, string value)
