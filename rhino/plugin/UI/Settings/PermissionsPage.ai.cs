@@ -111,7 +111,7 @@ internal sealed class PermissionsPage : Panel
             GridLines = GridLines.None,
             RowHeight = RowHeight,
         };
-        tree.Columns.Add(new GridColumn { DataCell = ServerTreeCell(), Expand = true, Resizable = false, Sortable = false, CellToolTipBinding = ToolTips() });
+        tree.Columns.Add(new GridColumn { DataCell = ServerTreeCell(), Expand = true, AutoSize = false, Resizable = false, Sortable = false, CellToolTipBinding = ToolTips() });
         tree.BindDataContext(view => view.DataStore, (PermissionsPageViewModel m) => m.Tree, DualBindingMode.OneWay);
         tree.Activated += (_, e) =>
         {
@@ -138,7 +138,7 @@ internal sealed class PermissionsPage : Panel
             DataStore = Model.PlugIns,
             Height = Math.Min(Model.PlugIns.Count, MaxPlugInRows) * (RowHeight + 2) + 2,
         };
-        grid.Columns.Add(new GridColumn { DataCell = PlugInCell(), Expand = true, Resizable = false, Sortable = false, CellToolTipBinding = ToolTips() });
+        grid.Columns.Add(new GridColumn { DataCell = PlugInCell(), Expand = true, AutoSize = false, Resizable = false, Sortable = false, CellToolTipBinding = ToolTips() });
         return grid;
     }
 
