@@ -79,6 +79,15 @@ public class RhinoAIPlugin : PlugIn
         {
             Assembly assembly = typeof(RhinoAIPlugin).Assembly;
 
+            // macOS cannot decode the .ico (NSImage returns nil), leaving the AI panel tab blank.
+            // Render the embedded SVG twin on macOS; keep the .ico path untouched on Windows.
+            if (OperatingSystem.IsMacOS())
+            {
+                string svgName = HostUtils.RunningInDarkMode ? "Rhino.AI.Panel_dark.svg" : "Rhino.AI.Panel_light.svg";
+                if (DrawingUtilities.IconFromResource(svgName, assembly) is System.Drawing.Icon fromSvg)
+                    return fromSvg;
+            }
+
             string resourceName = HostUtils.RunningInDarkMode ? DarkIconResourceName : IconResourceName;
             using Stream? resourceStream = assembly.GetManifestResourceStream(resourceName);
             if (resourceStream is null)
