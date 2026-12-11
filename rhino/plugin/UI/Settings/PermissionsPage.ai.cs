@@ -24,8 +24,7 @@ internal sealed class PermissionsPage : Panel
         layout.Rows.Add(new TableRow(DefaultPermissionBox()));
         layout.Rows.Add(new TableRow(ServersHeader()));
         layout.Rows.Add(new TableRow(ServersList()) { ScaleHeight = true });
-        layout.Rows.Add(new TableRow(new Panel { Padding = new Padding(0, HeadingGap, 0, 0), Content = Heading(Localization.LocalizeString("Plug-ins", 435)) }));
-        layout.Rows.Add(new TableRow(PlugInsList()));
+        layout.Rows.Add(new TableRow(PlugInsSection()));
         Content = layout;
     }
 
@@ -121,6 +120,18 @@ internal sealed class PermissionsPage : Panel
         tree.ContextMenu = ServerMenu(tree);
         return tree;
     }
+
+    private Control PlugInsSection() => new StackLayout
+    {
+        Visible = false,
+        Spacing = 5,
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        Items =
+        {
+            new Panel { Padding = new Padding(0, HeadingGap, 0, 0), Content = Heading(Localization.LocalizeString("Plug-ins", 435)) },
+            PlugInsList(),
+        },
+    };
 
     private Control PlugInsList()
     {
