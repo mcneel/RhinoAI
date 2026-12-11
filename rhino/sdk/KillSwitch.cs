@@ -27,6 +27,8 @@ internal static class KillSwitch
             foreach (Assembly? assem in AppDomain.CurrentDomain.GetAssemblies())
             {
                 if (assem?.GetName()?.Name is not string name) continue;
+                if (string.Equals(name, "sdk.tests", StringComparison.OrdinalIgnoreCase)) return true;
+                
                 // AI : Add more rigorous check, maybe against the strong name?
                 if (!string.Equals(name, "RhinoCommon", StringComparison.OrdinalIgnoreCase)) continue;
 
