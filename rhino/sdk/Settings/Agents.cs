@@ -41,6 +41,7 @@ internal sealed class Agents
 
     private bool LoadAgentsFromJson()
     {
+        if (KillSwitch.NoAI) return false;
         IReadOnlyList<AgentDefinition>? definitions = DefaultDefinitions();
         if (definitions is null) return false;
 
@@ -54,6 +55,8 @@ internal sealed class Agents
 
     internal void UpdateDefinitions()
     {
+        if (KillSwitch.NoAI) return;
+
         IReadOnlyList<AgentDefinition>? defaults = DefaultDefinitions();
         if (defaults is null) return;
 
@@ -81,6 +84,8 @@ internal sealed class Agents
     {
         try
         {
+            if (KillSwitch.NoAI) return [];
+            
             using Stream? stream = typeof(Agents).Assembly.GetManifestResourceStream("Rhino.AI.Definitions.json");
             using StreamReader reader = new(stream!);
             return AgentDefinitionsJson.Parse(reader.ReadToEnd());
