@@ -8,7 +8,7 @@ namespace Rhino.AI;
 /// <summary>
 /// A set of permissions
 /// </summary>
-public sealed class PermissionSet
+internal sealed class PermissionSet
 {
 
     /// <summary>
@@ -245,12 +245,12 @@ public sealed class PermissionSet
 /// <summary>
 /// The current permission of a tool
 /// </summary>
-public enum Permissability { Unset = 0, Always, Ask, Deny };
+internal enum Permissability { Unset = 0, Always, Ask, Deny };
 
 /// <summary>
 /// A given tool argument permission
 /// </summary>
-public readonly record struct ToolArgPermission
+internal readonly record struct ToolArgPermission
 {
 
     public string ArgName { get; }
@@ -268,7 +268,7 @@ public readonly record struct ToolArgPermission
 /// <summary>
 /// A single permission for a specific tool
 /// </summary>
-public sealed record Permission
+internal sealed record Permission
 {
 
     /// <summary>

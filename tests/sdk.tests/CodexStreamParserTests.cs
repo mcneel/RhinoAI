@@ -8,7 +8,7 @@ using static sdk.tests.TestUtils;
 
 namespace sdk.tests;
 
-public class CodexStreamParserTests
+internal class CodexStreamParserTests
 {
 
     private sealed class Replay

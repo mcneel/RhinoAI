@@ -2,7 +2,7 @@ namespace Rhino.AI.UI.Settings;
 
 internal sealed class SettingsViewModel : SimpleViewModel
 {
-    private SettingsViewModel(AgentsPageViewModel agents, PermissionsPageViewModel permissions, ConnectionsPageViewModel connections, UsagePageViewModel usage)
+    private SettingsViewModel(AgentsPageViewModel? agents, PermissionsPageViewModel? permissions, ConnectionsPageViewModel? connections, UsagePageViewModel? usage)
     {
         Agents = agents;
         Permissions = permissions;
@@ -13,24 +13,28 @@ internal sealed class SettingsViewModel : SimpleViewModel
     // Rhino owns the Options page, so the AI panels cannot hold a reference to it and listen here instead.
     public static event EventHandler<EventArgs>? Saved;
 
-    public AgentsPageViewModel Agents { get; }
+    // Null when an administrator turned the feature off, so nothing behind it loads (loading Agents reads API keys from the OS vault).
+    public AgentsPageViewModel? Agents { get; }
 
-    public PermissionsPageViewModel Permissions { get; }
+    public PermissionsPageViewModel? Permissions { get; }
 
-    public ConnectionsPageViewModel Connections { get; }
+    public ConnectionsPageViewModel? Connections { get; }
 
-    public UsagePageViewModel Usage { get; }
+    public UsagePageViewModel? Usage { get; }
 
-    public static SettingsViewModel Load()
-        => new(AgentsPageViewModel.Load(), PermissionsPageViewModel.Load(), ConnectionsPageViewModel.Load(), UsagePageViewModel.Load());
+    public static SettingsViewModel Load() => new(
+        KillSwitch.YesAI ? AgentsPageViewModel.Load() : null,
+        KillSwitch.YesAI ? PermissionsPageViewModel.Load() : null,
+        KillSwitch.YesMCP ? ConnectionsPageViewModel.Load() : null,
+        KillSwitch.YesAI ? UsagePageViewModel.Load() : null);
 
     public bool TryCommit()
     {
-        if (!Agents.TryCommit())
+        if (Agents is not null && !Agents.TryCommit())
             return false;
 
-        Permissions.Commit();
-        Connections.Commit();
+        Permissions?.Commit();
+        Connections?.Commit();
         RhinoAIPlugin.SavePreferences();
         NotifySaved();
         return true;

@@ -12,8 +12,9 @@ internal static class AIAutoLoad
 
     public static bool ShouldAutoLoad()
     {
+        if (KillSwitch.NoMCP) return false;
         if (WasStartedViaAgent) return true;
-        return AIInstances.Preferences.AutoLoadMCP && AgentHost.AnyUsable;
+        return AIInstances.Preferences.AutoLoadMCP;
     }
 
 }

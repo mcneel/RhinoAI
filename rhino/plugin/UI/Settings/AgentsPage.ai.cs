@@ -15,6 +15,12 @@ internal sealed class AgentsPage : Panel
     private const int RowHeight = 44;
     private const int StarWidth = 30;
     private const int Gap = 12;
+    private const int MinListWidth = 170;
+    private const int MinDetailWidth = 340;
+    private const int StackedRows = 4;
+    private const int MinStackedRows = 2;
+    private const int MinDetailHeight = 260;
+    private const int ButtonsGap = 8;
 
     private bool isSyncing;
     private AgentItemViewModel? fresh;
@@ -32,16 +38,23 @@ internal sealed class AgentsPage : Panel
         Button reset = new() { Text = Localization.LocalizeString("Reset", 320) };
         reset.Click += (_, _) => ConfirmReset();
 
+        Buttons = new TableLayout { Spacing = new Size(6, 0), Rows = { new TableRow(add, reset, null) } };
         TableLayout left = new()
         {
-            Width = ListWidth,
-            Spacing = new Size(0, 8),
-            Rows =
-            {
-                new TableRow(List) { ScaleHeight = true },
-                new TableRow(new TableLayout { Spacing = new Size(6, 0), Rows = { new TableRow(add, reset, null) } }),
-            },
+            Spacing = new Size(0, ButtonsGap),
+            Rows = { new TableRow(List) { ScaleHeight = true }, new TableRow(Buttons) },
         };
+
+        // A Splitter hands each side the space it is given, so the detail always keeps what the list leaves.
+        Split = new Splitter
+        {
+            Panel1 = left,
+            Panel2 = Detail,
+            FixedPanel = SplitterFixedPanel.Panel1,
+            SplitterWidth = Gap,
+            Position = ListWidth,
+        };
+        Split.SizeChanged += (_, _) => Arrange();
 
         Content = new TableLayout
         {
@@ -49,11 +62,7 @@ internal sealed class AgentsPage : Panel
             {
                 new TableRow(Banner(Note(Localization.LocalizeString("Internet access is disabled.", 321), Palette.Warning), model.IsOffline)),
                 new TableRow(PageProblem()),
-                new TableRow(new TableLayout
-                {
-                    Spacing = new Size(Gap, 0),
-                    Rows = { new TableRow(new TableCell(left), new TableCell(Detail, true)) },
-                }) { ScaleHeight = true },
+                new TableRow(Split) { ScaleHeight = true },
             },
         };
 
@@ -81,6 +90,30 @@ internal sealed class AgentsPage : Panel
     private ContextMenu Adding { get; }
 
     private Dictionary<AgentItemViewModel, AgentDetailView> Details { get; } = [];
+
+    private TableLayout Buttons { get; }
+
+    private Splitter Split { get; }
+
+    private void Arrange()
+    {
+        int width = Split.Width;
+        int height = Split.Height;
+        if (width <= 0 || height <= 0)
+            return;
+
+        if (width >= MinListWidth + Gap + MinDetailWidth)
+        {
+            Split.Orientation = Orientation.Horizontal;
+            Split.Position = Math.Min(ListWidth, width - Gap - MinDetailWidth);
+            return;
+        }
+
+        int buttons = (int)Math.Ceiling(Buttons.GetPreferredSize(new SizeF(width, float.PositiveInfinity)).Height);
+        int rows = Math.Max(MinStackedRows, Math.Min(StackedRows, (height - MinDetailHeight) / RowHeight));
+        Split.Orientation = Orientation.Vertical;
+        Split.Position = Math.Min(rows * RowHeight + 2 + ButtonsGap + buttons, height / 2);
+    }
 
     private void ShowSelected()
     {
@@ -178,16 +211,17 @@ internal sealed class AgentsPage : Panel
         {
             DataCell = AgentCell(),
             Expand = true,
+            AutoSize = false,
             Resizable = false,
             Sortable = false,
             CellToolTipBinding = Binding.Property((AgentItemViewModel m) => m.ToolTip),
         });
-        grid.Columns.Add(new GridColumn { DataCell = StarCell(), Width = StarWidth, Resizable = false, Sortable = false });
         grid.ContextMenu = AgentMenu(grid);
         return grid;
     }
 
-    private static CustomCell AgentCell() => new()
+    // One column per grid: WPF's DataGrid starves a column beside a star column as the grid resizes (RH-101217).
+    private CustomCell AgentCell() => new()
     {
         CreateCell = args =>
         {
@@ -195,16 +229,8 @@ internal sealed class AgentsPage : Panel
             view.TextBinding.BindDataContext((AgentItemViewModel m) => m.Text, DualBindingMode.OneWay);
             view.TextColorBinding.Bind(Binding.Property(args, (CellEventArgs a) => a.CellTextColor), DualBindingMode.OneWay);
             view.IsSelectedBinding.Bind(Binding.Property(args, (CellEventArgs a) => a.IsSelected), DualBindingMode.OneWay);
-            return view;
-        },
-        ConfigureCell = (args, control) => control.DataContext = args.Item,
-    };
 
-    private CustomCell StarCell() => new()
-    {
-        CreateCell = _ =>
-        {
-            DefaultStar star = new();
+            DefaultStar star = new() { Width = StarWidth };
             star.IsDefaultBinding.BindDataContext((AgentItemViewModel m) => m.IsDefault, DualBindingMode.OneWay);
             star.IsAvailableBinding.BindDataContext((AgentItemViewModel m) => m.Enabled, DualBindingMode.OneWay);
             star.Pressed += (_, _) =>
@@ -212,7 +238,8 @@ internal sealed class AgentsPage : Panel
                 if (star.DataContext is AgentItemViewModel agent)
                     Model.MakeDefault(agent);
             };
-            return star;
+
+            return new TableLayout { Rows = { new TableRow(new TableCell(view, true), new TableCell(star)) } };
         },
         ConfigureCell = (args, control) => control.DataContext = args.Item,
     };

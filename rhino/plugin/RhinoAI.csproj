@@ -59,7 +59,19 @@
     <PackageReference Include="PolySharp" Version="1.16.0" PrivateAssets="all" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(IsInRhino)' == 'true'">
+    <ProjectReference Include="$(RhinoSrc4Dir)DotNetSDK/rhinocommon/dotnet/RhinoCommon.csproj" Private="False" ExcludeAssets="all" />
+    <ProjectReference Include="$(RhinoSrc4Dir)DotNetSDK/Rhino.UI/Rhino.UI.csproj" Private="False" ExcludeAssets="all" />
+    <ProjectReference Include="$(RhinoSrc4Dir)DotNetSDK/Eto/src/Eto/Eto.csproj" Private="False" ExcludeAssets="all" />
+    <ProjectReference Include="$(RhinoSrc4Dir)rhino4/Plug-ins/Grasshopper/Grasshopper/Grasshopper.vbproj" Private="False" ExcludeAssets="all" />
+    <ProjectReference Include="$(RhinoSrc4Dir)rhino4/Plug-ins/Grasshopper/C# IO/GH_IO.csproj" Private="False" ExcludeAssets="all" />
+    <ProjectReference Include="$(RhinoSrc4Dir)rhino4/Plug-ins/grasshopper2/Grasshopper2/Grasshopper2.csproj" Private="False" ExcludeAssets="all" />
+    <ProjectReference Include="$(RhinoSrc4Dir)rhino4/Plug-ins/grasshopper2/GrasshopperIO/GrasshopperIO.csproj" Private="False" ExcludeAssets="all" />
+    <ProjectReference Include="$(RhinoSrc4Dir)DotNetSDK/RhinoCode/src/Rhino.Runtime.Code/Rhino.Runtime.Code.csproj" Private="False" ExcludeAssets="all" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.0" ExcludeAssets="runtime" Condition="'$(TargetFramework)' != 'net48'" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(IsInRhino)' != 'true'">
     <PackageReference Include="RhinoCommon" Version="9.0.26132.12305-wip" ExcludeAssets="runtime" />
     <PackageReference Include="Grasshopper" Version="9.0.26132.12305-wip" ExcludeAssets="runtime" />
     <PackageReference Include="Grasshopper2" Version="9.0.26132.12305-wip" ExcludeAssets="runtime" />

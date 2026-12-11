@@ -13,7 +13,7 @@ namespace Rhino.AI;
 /// <summary>
 /// An MCP is a package of related tools and resources, usually connecting an AI Agent to another application or service
 /// </summary>
-public abstract class Mcp : IDisposable
+internal abstract class Mcp :IDisposable
 {
 
     /// <summary>The name of the MCP.</summary>

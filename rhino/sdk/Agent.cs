@@ -14,7 +14,7 @@ namespace Rhino.AI;
 /// <summary>
 /// The Agent is the controller of all the AI parts.
 /// </summary>
-public sealed class Agent
+internal sealed class Agent
 {
 
     private PlugInToken Token { get; }
@@ -142,6 +142,8 @@ public sealed class Agent
 
     private async IAsyncEnumerable<ITurn> StreamTurnsAsync(IEnumerable<IMessageContent> contents, [EnumeratorCancellation] CancellationToken token)
     {
+        if (KillSwitch.NoAI) throw new PermissionException("AI is not permitted by the user");
+        
         if (!TurnGate.Wait(0, CancellationToken.None))
             throw new InvalidOperationException($"{nameof(StreamAsync)} cannot be run until the previous call has finished on the same agent.");
 
@@ -439,7 +441,7 @@ public sealed class Agent
 /// <summary>
 /// Agent Configuration
 /// </summary>
-public sealed record AgentConfig
+internal sealed record AgentConfig
 {
 
     /// <summary>

@@ -19,7 +19,7 @@ namespace Rhino.AI;
 /// </summary>
 [JsonDerivedType(typeof(CliAgentDefinition), "cli")]
 [JsonDerivedType(typeof(HttpAgentDefinition), "http")]
-public interface IAgentDefinition
+internal interface IAgentDefinition
 {
 
     public Guid Id { get; }
@@ -46,6 +46,8 @@ public interface IAgentDefinition
     public bool Enabled { get; set; }
 
     public bool Deleted { get; internal set; }
+
+    public Platform Platforms { get; }
 
     public IReadOnlyCollection<ModelDefinition> AvailableModels { get; }
 
@@ -90,8 +92,8 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
 
     public bool Deleted { get; set; }
 
-    // TODO : Document WHY this exists, I've forgotten
-    public Platform Platforms { get; init; } = Platform.All;
+    [JsonInclude]
+    public Platform Platforms { get; internal set; } = Platform.All;
 
     [JsonInclude]
     public PermissionSet Permissions { get; private set; } = new();
@@ -435,7 +437,7 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
 [Flags]
 internal enum Platform { None = 0, Windows = 1, OSX = 2, All = Windows | OSX }
 
-public sealed record ModelDefinition(string Vendor, string DisplayName, string ModelId)
+internal sealed record ModelDefinition(string Vendor, string DisplayName, string ModelId)
 {
 
     // Never sent: the CLI or API falls back to whatever model it is configured to use.

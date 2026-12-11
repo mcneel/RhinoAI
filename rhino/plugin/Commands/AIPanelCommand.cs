@@ -11,6 +11,12 @@ public class AIPanelCommand : RhinoCommand
 
     protected override Commands.Result RunCommand(RhinoDoc doc, Commands.RunMode mode)
     {
+        if (KillSwitch.NoAI)
+        {
+            RhinoApp.WriteLine(UI.AdminNotice.AIOff);
+            return Commands.Result.Cancel;
+        }
+
         bool visible = Rhino.UI.Panels.IsPanelVisible(UI.AIPanel.PanelId);
         if (visible)
             Rhino.UI.Panels.ClosePanel(UI.AIPanel.PanelId);

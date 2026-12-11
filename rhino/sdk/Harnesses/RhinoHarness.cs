@@ -15,7 +15,7 @@ namespace Rhino.AI;
 /// <summary>
 /// A Rhino specific harness, including all Rhino tooling
 /// </summary>
-public sealed class RhinoHarness : Harness, IDisposable
+internal sealed class RhinoHarness :Harness, IDisposable
 {
 
     private RhinoMcp Router { get; } = new();

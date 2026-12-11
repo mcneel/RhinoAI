@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Rhino.AI;
 
 /// <summary>The operator instruction a transcript opens with. Every endpoint carries it in a field of its own, outside the message list.</summary>
-public sealed record SystemTurn : Turn
+internal sealed record SystemTurn :Turn
 {
     
     [JsonConstructor]

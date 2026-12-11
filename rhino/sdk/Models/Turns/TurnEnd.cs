@@ -6,7 +6,7 @@ namespace Rhino.AI;
 /// <summary>
 /// And end turn, signalling the end of the request
 /// </summary>
-public sealed record TurnEnd : Turn
+internal sealed record TurnEnd :Turn
 {
 
     public StopReason Reason { get; init; }
@@ -39,4 +39,4 @@ public sealed record TurnEnd : Turn
 /// <summary>
 /// The reason for the turns end
 /// </summary>
-public enum StopReason { EndTurn, ToolUse, MaxTokens, Refusal, Error, Other, Cancelled, InvalidSession, UnAuthenticated, UsageLimit, RanOutOfTokens }
+internal enum StopReason { EndTurn, ToolUse, MaxTokens, Refusal, Error, Other, Cancelled, InvalidSession, UnAuthenticated, UsageLimit, RanOutOfTokens }
