@@ -35,12 +35,12 @@ internal static class KillSwitch
 
                 PropertyInfo? info = propertyType.GetProperty(propertyName, BindingFlags.Public | BindingFlags.Static);
                 // Should this Check the registry as a fallback?
-                if (info is null) return true;
+                if (info is null) return false;
 
                 return info.GetValue(null) is bool result && result;
             }
 
-            return true;
+            return false;
         }
         catch (Exception ex)
         {
