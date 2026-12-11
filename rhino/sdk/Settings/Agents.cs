@@ -17,7 +17,13 @@ internal sealed class Agents
     [JsonPropertyName(nameof(Definitions))]
     private ConcurrentDictionary<Guid, IAgentDefinition> PrivateDefinitions { get; set; } = new();
     [JsonIgnore]
-    public IReadOnlyCollection<IAgentDefinition> Definitions => PrivateDefinitions.Values.Where(def => !def.Deleted).ToList();
+    public IReadOnlyCollection<IAgentDefinition> Definitions => PrivateDefinitions.Values.Where(IsListed).ToList();
+
+    private static Platform CurrentPlatform { get; } = OperatingSystem.IsWindows() ? Platform.Windows : Platform.OSX;
+
+    // Off-platform definitions stay in the store so they survive a settings save, they are just never handed out.
+    private static bool IsListed(IAgentDefinition definition)
+        => !definition.Deleted && (definition.Platforms & CurrentPlatform) != 0;
 
     [JsonIgnore]
     public IAgentDefinition? PreferredDefinition => FromId(AIInstances.Preferences.PreferedAgentId);
@@ -69,6 +75,7 @@ internal sealed class Agents
 
             kept.AddMissingModels(definition.AllModels);
             kept.AvailableEfforts = definition.AvailableEfforts;
+            kept.Platforms = definition.Platforms;
 
             if (kept is CliAgentDefinition cli && definition is CliAgentDefinition shippedCli)
             {
@@ -135,7 +142,7 @@ internal sealed class Agents
     }
 
     internal IAgentDefinition? FromId(Guid id)
-        => PrivateDefinitions.TryGetValue(id, out IAgentDefinition? def) && !def.Deleted ? def : null;
+        => PrivateDefinitions.TryGetValue(id, out IAgentDefinition? def) && IsListed(def) ? def : null;
 
 }
 

@@ -47,6 +47,8 @@ internal interface IAgentDefinition
 
     public bool Deleted { get; internal set; }
 
+    public Platform Platforms { get; }
+
     public IReadOnlyCollection<ModelDefinition> AvailableModels { get; }
 
     public IReadOnlyList<string> AvailableEfforts { get; }
@@ -90,8 +92,8 @@ internal abstract class AgentDefinition(string vendor, string displayName) : IAg
 
     public bool Deleted { get; set; }
 
-    // TODO : Document WHY this exists, I've forgotten
-    public Platform Platforms { get; init; } = Platform.All;
+    [JsonInclude]
+    public Platform Platforms { get; internal set; } = Platform.All;
 
     [JsonInclude]
     public PermissionSet Permissions { get; private set; } = new();
