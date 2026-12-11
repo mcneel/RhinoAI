@@ -13,6 +13,7 @@ internal sealed class PermissionsPage : Panel
     private const int TrailingGap = 12;
     private const int TrailingInset = 6;
     private const int ReservedTextWidth = 160;
+    private const int ToolRowChrome = 64;
 
     public PermissionsPage(PermissionsPageViewModel model)
     {
@@ -111,7 +112,8 @@ internal sealed class PermissionsPage : Panel
             GridLines = GridLines.None,
             RowHeight = RowHeight,
         };
-        tree.Columns.Add(new GridColumn { DataCell = ServerTreeCell(), Expand = true, AutoSize = false, Resizable = false, Sortable = false, CellToolTipBinding = ToolTips() });
+        tree.Columns.Add(new GridColumn { DataCell = ServerTreeCell(tree), Expand = true, AutoSize = false, Resizable = false, Sortable = false, CellToolTipBinding = ToolTips() });
+        RefitToolsOnResize(tree);
         tree.BindDataContext(view => view.DataStore, (PermissionsPageViewModel m) => m.Tree, DualBindingMode.OneWay);
         tree.Activated += (_, e) =>
         {
@@ -219,22 +221,64 @@ internal sealed class PermissionsPage : Panel
     private static IIndirectBinding<string> ToolTips() => Binding.Delegate<IRowItem, string>(item => item.ToolTip ?? string.Empty);
 
     // One column per grid: WPF's DataGrid starves or squeezes a column beside a star column as the grid resizes (RH-101217).
-    private static CustomCell ServerTreeCell() => new()
+    // One cell kind for servers and tools: Eto's WPF cell recycling can hand a tool row the cell built for a server, which had no picker.
+    // Cell state is set only in ConfigureCell; a cell's own size events fire out of step with Eto's recycling.
+    private static CustomCell ServerTreeCell(TreeGridView tree) => new()
     {
-        GetIdentifier = args => args.Item is ToolItemViewModel ? "tool" : "server",
         CreateCell = args =>
         {
-            if (args.Item is not ToolItemViewModel)
-                return RowView(args);
-
             SegmentedPicker<Permissability> picker = PermissionChoices.Picker();
             picker.ValueBinding.BindDataContext((ToolItemViewModel m) => m.Permission);
             picker.FallbackBinding.BindDataContext((ToolItemViewModel m) => m.Fallback, DualBindingMode.OneWay);
             picker.IsDimmedBinding.BindDataContext((ToolItemViewModel m) => m.IsDimmed, DualBindingMode.OneWay);
-            return PickerRow(RowView(args), picker, TrailingInset);
+            return TrailingRow(RowView(args), picker, TrailingInset);
         },
-        ConfigureCell = (args, control) => control.DataContext = args.Item,
+        ConfigureCell = (args, control) =>
+        {
+            control.DataContext = args.Item;
+            if (control is not TableLayout row || row.FindChild<SegmentedPicker<Permissability>>() is not SegmentedPicker<Permissability> picker)
+                return;
+
+            ToolItemViewModel? tool = args.Item as ToolItemViewModel;
+            picker.DataContext = tool;
+            picker.Visible = tool is not null;
+            if (tree.Width > 0)
+                picker.FitWithin(ToolPickerRoom(tree));
+        },
     };
+
+    private static int ToolPickerRoom(TreeGridView tree) => tree.Width - ToolRowChrome - TrailingInset - TrailingGap - ReservedTextWidth;
+
+    // Reloading a row is what makes Eto call ConfigureCell again, so a resize refits the pickers already on screen.
+    private static void RefitToolsOnResize(TreeGridView tree)
+    {
+        int fittedRoom = int.MinValue;
+        bool isQueued = false;
+        tree.SizeChanged += (_, _) =>
+        {
+            if (isQueued)
+                return;
+
+            isQueued = true;
+            Application.Instance.AsyncInvoke(() =>
+            {
+                isQueued = false;
+                int room = ToolPickerRoom(tree);
+                if (tree.Width <= 0 || room == fittedRoom || tree.DataStore is not ITreeGridStore<ITreeGridItem> servers)
+                    return;
+
+                fittedRoom = room;
+                for (int index = 0; index < servers.Count; index++)
+                {
+                    if (servers[index] is not ServerItemViewModel { Expanded: true } server)
+                        continue;
+
+                    for (int child = 0; child < server.Count; child++)
+                        tree.ReloadItem(server[child], false);
+                }
+            });
+        };
+    }
 
     private static CustomCell PlugInCell() => new()
     {
