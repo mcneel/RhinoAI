@@ -211,6 +211,7 @@ internal sealed class AgentsPage : Panel
         {
             DataCell = AgentCell(),
             Expand = true,
+            AutoSize = false,
             Resizable = false,
             Sortable = false,
             CellToolTipBinding = Binding.Property((AgentItemViewModel m) => m.ToolTip),
