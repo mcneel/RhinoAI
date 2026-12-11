@@ -18,6 +18,12 @@ public class MCPSpawnCommand : Command
 
     protected override Result RunCommand(RhinoDoc doc, RunMode mode)
     {
+        if (KillSwitch.NoMCP)
+        {
+            RhinoApp.WriteLine(UI.AdminNotice.MCPOff);
+            return Result.Cancel;
+        }
+
         string? portStr = Environment.GetEnvironmentVariable(PortEnvVar);
         if (!int.TryParse(portStr, out int port) || port < 1 || port > 65535)
         {

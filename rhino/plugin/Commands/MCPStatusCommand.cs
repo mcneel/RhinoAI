@@ -11,6 +11,12 @@ public class MCPStatusCommand : Command
 
     protected override Result RunCommand(RhinoDoc doc, RunMode mode)
     {
+        if (KillSwitch.NoMCP)
+        {
+            RhinoApp.WriteLine(UI.AdminNotice.MCPOff);
+            return Result.Cancel;
+        }
+
         if (RhinoAIHost.TryGetPortFor(doc, out int port))
         {
             RhinoApp.WriteLine($"[RhinoAI] MCP server running on http://localhost:{port}/");
