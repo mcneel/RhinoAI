@@ -113,12 +113,12 @@ internal sealed class AgentDetailView : Panel
                 Fill();
         };
 
-        DropDown? efforts = Agent.HasEfforts ? EffortChoices() : null;
-        Control pickers = efforts is null
-            ? choices
-            : new StackLayout { Orientation = Orientation.Horizontal, Spacing = PickerGap, Items = { choices, efforts } };
+        TableRow pickers = new(new TableCell(choices, true));
+        if (Agent.HasEfforts)
+            pickers.Cells.Add(new TableCell(EffortChoices()));
 
-        SectionBox box = new(Localization.LocalizeString("Models", 287), null, Centred(pickers), ModelsEditor());
+        TableLayout row = new() { Spacing = new Size(PickerGap, 0), Rows = { pickers } };
+        SectionBox box = new(Localization.LocalizeString("Models", 287), null, row, ModelsEditor(), isActionStretched: true);
         box.IsExpandedBinding.Bind(Page, (AgentsPageViewModel m) => m.IsModelExpanded);
         return box;
     }
