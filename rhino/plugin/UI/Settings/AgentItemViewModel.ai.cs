@@ -172,10 +172,6 @@ internal sealed class AgentItemViewModel : SimpleViewModel
         {
             if (!enabled)
                 return new AgentStatus(AgentStatusKind.Disabled, null);
-            if (Platforms.Count > 0 && !Platforms.Contains(Context.Os))
-                return Context.Os == HostOs.Windows
-                    ? new AgentStatus(AgentStatusKind.MacOnly, "This agent only runs on a Mac.")
-                    : new AgentStatus(AgentStatusKind.WindowsOnly, "This agent only runs on Windows.");
             if (!Context.InternetAllowed)
                 return new AgentStatus(AgentStatusKind.Offline, Localization.LocalizeString("Internet access is disabled.", 313));
 

@@ -142,6 +142,8 @@ internal sealed class Agent
 
     private async IAsyncEnumerable<ITurn> StreamTurnsAsync(IEnumerable<IMessageContent> contents, [EnumeratorCancellation] CancellationToken token)
     {
+        if (KillSwitch.NoAI) throw new PermissionException("AI is not permitted by the user");
+        
         if (!TurnGate.Wait(0, CancellationToken.None))
             throw new InvalidOperationException($"{nameof(StreamAsync)} cannot be run until the previous call has finished on the same agent.");
 

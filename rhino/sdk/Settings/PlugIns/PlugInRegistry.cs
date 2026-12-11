@@ -46,7 +46,7 @@ internal class PlugInRegistry
             {
                 name = "Script Editor";
             }
-            
+
             token = new(id, name);
 
             bool permission = SavedPermissions.TryGetValue(id, out PlugInPermissionEntry? saved) ? saved.Enabled : IsTrustedByDefault(id);
@@ -123,9 +123,9 @@ internal class PlugInRegistry
 
     public static bool IsEnabled(Mcp toTest, bool defaultValue = true)
     {
-        foreach(KeyValuePair<PlugInToken, List<Mcp>> privateMcp in PrivatePanelMcps)
+        foreach (KeyValuePair<PlugInToken, List<Mcp>> privateMcp in PrivatePanelMcps)
         {
-            foreach(Mcp mcp in privateMcp.Value)
+            foreach (Mcp mcp in privateMcp.Value)
             {
                 if (!ReferenceEquals(mcp, toTest)) continue;
                 return IsAllowed(privateMcp.Key);
