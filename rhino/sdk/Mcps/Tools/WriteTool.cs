@@ -9,7 +9,7 @@ namespace Rhino.AI.Tools;
 /// <summary>
 /// An MCP tool for writing a file to disk. This tool will overwrite any existing file in its place.
 /// </summary>
-public sealed record WriteTool() : Tool("write",
+internal sealed record WriteTool() : Tool("write",
                                 "Used for writing a file to disk. Creates the file if it does not exist, and overwrites it whole if it does",
                                 false,
                                 true,

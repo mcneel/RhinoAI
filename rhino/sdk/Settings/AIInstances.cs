@@ -9,7 +9,7 @@ namespace Rhino.AI;
 /// <summary>
 /// All of the static instances
 /// </summary>
-public static class AIInstances
+internal static class AIInstances
 {
 
     public static Agents Agents { get; private set; } = new();

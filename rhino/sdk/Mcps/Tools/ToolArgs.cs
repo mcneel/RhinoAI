@@ -6,13 +6,13 @@ namespace Rhino.AI;
 /// <summary>
 /// Argument Type
 /// </summary>
-public enum ToolArgType { Unknown = 0, String, URL, FilePath, Number, Integer, Boolean, Array, Object };
+internal enum ToolArgType { Unknown = 0, String, URL, FilePath, Number, Integer, Boolean, Array, Object };
 
 /// <summary>
 /// An input Argument for Tool calls
 /// </summary>
 [JsonConverter(typeof(ToolJsonConverter))]
-public interface IToolArg
+internal interface IToolArg
 {
     
     /// <summary>
@@ -25,7 +25,7 @@ public interface IToolArg
 /// <summary>
 /// An input Argument for Tool calls
 /// </summary>
-public abstract record ToolArg : IToolArg
+internal abstract record ToolArg :IToolArg
 {
     
     public string Name { get; }
@@ -49,51 +49,51 @@ public abstract record ToolArg : IToolArg
 /// </summary>
 /// <param name="Name">The tool argument name</param>
 /// <param name="Value">The tool argument's value</param>
-public sealed record ToolBoolean(string Name, bool Value) : ToolArg(Name) { }
+internal sealed record ToolBoolean(string Name, bool Value) : ToolArg(Name) { }
 
 /// <summary>
 /// A <see cref="double"/> argument for a tool call
 /// </summary>
 /// <param name="Name">The tool argument name</param>
 /// <param name="Value">The tool argument's value</param>
-public sealed record ToolNumber(string Name, double Value) : ToolArg(Name) { }
+internal sealed record ToolNumber(string Name, double Value) : ToolArg(Name) { }
 
 /// <summary>
 /// A <see cref="int"/> argument for a tool call
 /// </summary>
 /// <param name="Name">The tool argument name</param>
 /// <param name="Value">The tool argument's value</param>
-public sealed record ToolInt(string Name, int Value) : ToolArg(Name) { }
+internal sealed record ToolInt(string Name, int Value) : ToolArg(Name) { }
 
 /// <summary>
 /// A <see cref="string"/> argument for a tool call
 /// </summary>
 /// <param name="Name">The tool argument name</param>
 /// <param name="Value">The tool argument's value</param>
-public sealed record ToolPath(string Name, string Value) : ToolArg(Name) { }
+internal sealed record ToolPath(string Name, string Value) : ToolArg(Name) { }
 
 /// <summary>
 /// A <see cref="string"/> argument for a tool call
 /// </summary>
 /// <param name="Name">The tool argument name</param>
 /// <param name="Value">The tool argument's value</param>
-public sealed record ToolUrl(string Name, string Value) : ToolArg(Name) { }
+internal sealed record ToolUrl(string Name, string Value) : ToolArg(Name) { }
 
 /// <summary>
 /// A <see cref="string"/> argument for a tool call
 /// </summary>
 /// <param name="Name">The tool argument name</param>
 /// <param name="Value">The tool argument's value</param>
-public sealed record ToolString(string Name, string Value) : ToolArg(Name) { }
+internal sealed record ToolString(string Name, string Value) : ToolArg(Name) { }
 
 /// <summary>
 /// A <see cref="string"/> argument for a tool call
 /// </summary>
 /// <param name="Name">The tool argument name</param>
 /// <param name="Value">The tool argument's value</param>
-public sealed record ToolSecret(string Name, string Value) : ToolArg(Name) { }
+internal sealed record ToolSecret(string Name, string Value) : ToolArg(Name) { }
 
-public sealed record ToolJson(string Name, JsonElement Value) : ToolArg(Name) { }
+internal sealed record ToolJson(string Name, JsonElement Value) : ToolArg(Name) { }
 
 internal sealed class ToolJsonConverter : JsonConverter<IToolArg>
 {

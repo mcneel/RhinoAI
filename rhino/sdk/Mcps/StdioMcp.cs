@@ -12,7 +12,7 @@ namespace Rhino.AI;
 /// <summary>
 /// A STandard Input Output MCP that drives an executable
 /// </summary>
-public class StdioMcp(string name, string command, IEnumerable<string> args, IDictionary<string, string> env) : Mcp(name)
+internal class StdioMcp(string name, string command, IEnumerable<string> args, IDictionary<string, string> env) : Mcp(name)
 {
 
     private static TimeSpan GracefulExit { get; } = TimeSpan.FromSeconds(2);

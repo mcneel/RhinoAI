@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 namespace Rhino.AI;
 
 /// <summary>A Tool inside of an MCP</summary>
-public interface ITool
+internal interface ITool
 {
 
     /// <summary>1-128 characters, case-insensitive, only ASCII characters, No spaces, commas or other special characters besides _ and -</summary>
@@ -44,7 +44,7 @@ public interface ITool
 // - No spaces, commas or other special characters.
 // - Unique within a server.
 
-public abstract record Tool : ITool
+internal abstract record Tool :ITool
 {
 
     public string Name { get; }
@@ -114,7 +114,7 @@ public abstract record Tool : ITool
 /// <summary>
 /// A Tool parameter definition, a specification, not input
 /// </summary>
-public readonly record struct ToolParameter
+internal readonly record struct ToolParameter
 {
 
     /// <summary>The name of the tool</summary>
