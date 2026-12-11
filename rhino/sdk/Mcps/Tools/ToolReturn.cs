@@ -7,12 +7,12 @@ using System.Text.Json.Serialization;
 namespace Rhino.AI;
 
 /// <summary>The explicit result of a tool call</summary>
-public enum ToolResult { Success, Mixed, Failure }
+internal enum ToolResult { Success, Mixed, Failure }
 
 /// <summary>
 /// A unified Tool call return
 /// </summary>
-public sealed record ToolReturn
+internal sealed record ToolReturn
 {
 
     /// <summary>The content of the return</summary>

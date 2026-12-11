@@ -3,7 +3,7 @@ namespace Rhino.AI;
 /// <summary>
 /// A simple default mcp with all the basic tools
 /// </summary>
-public sealed class DefaultToolsMcp : MemoryMcp
+internal sealed class DefaultToolsMcp :MemoryMcp
 {
 
     public const string NAME = "Default_Tools";

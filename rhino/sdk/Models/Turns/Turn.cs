@@ -7,7 +7,7 @@ namespace Rhino.AI;
 /// A conversation turn
 /// </summary>
 [JsonConverter(typeof(TurnJsonConverter))]
-public abstract record Turn : ITurn
+internal abstract record Turn :ITurn
 {
 
     public string Type { get; init;}

@@ -9,7 +9,7 @@ namespace Rhino.AI;
 /// <summary>
 /// A turn where the agent requests a tool
 /// </summary>
-public sealed record ToolTurn : Turn
+internal sealed record ToolTurn :Turn
 {
 
     public string Id { get; }

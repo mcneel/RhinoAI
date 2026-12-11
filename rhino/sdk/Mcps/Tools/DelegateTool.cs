@@ -12,7 +12,7 @@ namespace Rhino.AI.Tools;
 /// <summary>
 /// An MCP tool used for delegating tasks to a SubAgent.
 /// </summary>
-public sealed record DelegateTool(PlugIns.PlugInToken token) : Tool("delegate",
+internal sealed record DelegateTool(PlugIns.PlugInToken token) : Tool("delegate",
                                 "Used for delegating tasks with 0 context. This tool creates a sub agent with read-only permissions",
                                 true,
                                 false,

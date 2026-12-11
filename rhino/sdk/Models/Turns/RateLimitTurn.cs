@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Rhino.AI;
 
-public sealed record RateLimitTurn : Turn
+internal sealed record RateLimitTurn :Turn
 {
 
     public TimeSpan? Window { get; }

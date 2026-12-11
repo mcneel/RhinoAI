@@ -19,7 +19,7 @@ namespace Rhino.AI;
 /// </summary>
 [JsonDerivedType(typeof(CliAgentDefinition), "cli")]
 [JsonDerivedType(typeof(HttpAgentDefinition), "http")]
-public interface IAgentDefinition
+internal interface IAgentDefinition
 {
 
     public Guid Id { get; }
@@ -435,7 +435,7 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
 [Flags]
 internal enum Platform { None = 0, Windows = 1, OSX = 2, All = Windows | OSX }
 
-public sealed record ModelDefinition(string Vendor, string DisplayName, string ModelId)
+internal sealed record ModelDefinition(string Vendor, string DisplayName, string ModelId)
 {
 
     // Never sent: the CLI or API falls back to whatever model it is configured to use.

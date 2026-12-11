@@ -10,7 +10,7 @@ namespace Rhino.AI;
 /// <summary>
 /// The result of an Agentic request
 /// </summary>
-public interface IAgentResult : IReadOnlyList<ITurn>
+internal interface IAgentResult :IReadOnlyList<ITurn>
 {
 
     /// <summary>
@@ -51,7 +51,7 @@ public interface IAgentResult : IReadOnlyList<ITurn>
 
 }
 
-public sealed class StreamedAgentResult : IAgentResult, IAsyncEnumerable<ITurn>
+internal sealed class StreamedAgentResult :IAgentResult, IAsyncEnumerable<ITurn>
 {
 
     private IAsyncEnumerable<ITurn> Source { get; }
