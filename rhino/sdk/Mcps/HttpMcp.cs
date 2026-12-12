@@ -16,7 +16,7 @@ namespace Rhino.AI;
 /// <summary>
 /// A HTTP MCP that drives a server
 /// </summary>
-public sealed class HttpMcp(string name, Uri url, IDictionary<string, string> headers) : Mcp(name)
+internal sealed class HttpMcp(string name, Uri url, IDictionary<string, string> headers) : Mcp(name)
 {
 
     private const string SessionHeader = "Mcp-Session-Id";

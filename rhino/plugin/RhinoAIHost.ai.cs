@@ -268,6 +268,8 @@ internal static class RhinoAIHost
     // it eventually. See router's RhinoManager.ScanAnnouncements.
     private static void WriteAnnouncement(int port)
     {
+        if (KillSwitch.NoMCP) return;
+
         try
         {
             var dir = ListenerDropDir();
@@ -295,6 +297,8 @@ internal static class RhinoAIHost
     // Filename MUST match the router's RhinoManager departure handling.
     private static void WriteDeparture(int port)
     {
+        if (KillSwitch.NoMCP) return;
+
         try
         {
             string dir = ListenerDropDir();

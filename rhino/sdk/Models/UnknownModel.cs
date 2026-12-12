@@ -19,4 +19,4 @@ internal sealed class UnknownModel : ApiModel
 
 }
 
-public enum ProtocolKind { Default, Messages, Completions, Responses }
+internal enum ProtocolKind { Default, Messages, Completions, Responses }

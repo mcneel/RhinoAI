@@ -23,6 +23,7 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
         // Tool search hides Rhino's tool schemas until the model searches for them.
         ["ENABLE_TOOL_SEARCH"] = "false",
+        ["CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION"] = "false",
     };
 
     private Task<IReadOnlyList<RateLimitTurn>>? UsageReading { get; set; }
@@ -201,10 +202,6 @@ internal sealed class ClaudeHarness(PlugIns.PlugInToken token) : Harness(token)
 
             arguments.Add("--disallowedTools");
             arguments.Add(string.Join(" ", DisallowedTools(agent)));
-
-            // --prompt-suggestions [value]          Enable prompt suggestions
-            arguments.Add("--prompt-suggestions");
-            arguments.Add("false");
 
             arguments.Add("--tools");
             arguments.Add("");

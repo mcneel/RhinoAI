@@ -9,7 +9,7 @@ namespace Rhino.AI;
 /// <summary>
 /// A turn containing a string
 /// </summary>
-public sealed record MessageTurn : Turn
+internal sealed record MessageTurn :Turn
 {
 
     public override string Data => string.Join("\n\n", Content.OfType<TextContent>().Select(p => p.Text));
@@ -50,7 +50,7 @@ public sealed record MessageTurn : Turn
 /// Content for a Message Turn
 /// </summary>
 [JsonConverter(typeof(MessageJsonConverter))]
-public interface IMessageContent
+internal interface IMessageContent
 {
     
     /// <summary>A Copy of the content</summary>
@@ -65,7 +65,7 @@ public interface IMessageContent
 /// Text content
 /// </summary>
 /// <param name="Text">The content</param>
-public sealed record TextContent(string Text) : IMessageContent
+internal sealed record TextContent(string Text) : IMessageContent
 {
     public string Type { get; init; } = "text";
     public IMessageContent Copy() => this;
@@ -76,7 +76,7 @@ public sealed record TextContent(string Text) : IMessageContent
 /// </summary>
 /// <param name="Bytes">The bytes of the image</param>
 /// <param name="MediaType">The image type</param>
-public sealed record ImageContent(byte[] Bytes, string MediaType) : IMessageContent
+internal sealed record ImageContent(byte[] Bytes, string MediaType) : IMessageContent
 {
     public string Type { get; init; } = "image";
     public IMessageContent Copy() => new ImageContent([.. Bytes], MediaType);
@@ -87,7 +87,7 @@ public sealed record ImageContent(byte[] Bytes, string MediaType) : IMessageCont
 /// </summary>
 /// <param name="Uri">The path of the file</param>
 /// <param name="MediaType">The files content</param>
-public sealed record FileContent(Uri Uri, string MediaType) : IMessageContent
+internal sealed record FileContent(Uri Uri, string MediaType) : IMessageContent
 {
     public string Type { get; init; } = "file";
     public IMessageContent Copy() => this;

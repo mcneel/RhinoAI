@@ -11,7 +11,7 @@ namespace Rhino.AI.PlugIns;
 /// <summary>
 /// Registry for PlugIn Tokens. Required for permissions.
 /// </summary>
-public class PlugInRegistry
+internal class PlugInRegistry
 {
     // TODO : Instances!
 
@@ -46,7 +46,7 @@ public class PlugInRegistry
             {
                 name = "Script Editor";
             }
-            
+
             token = new(id, name);
 
             bool permission = SavedPermissions.TryGetValue(id, out PlugInPermissionEntry? saved) ? saved.Enabled : IsTrustedByDefault(id);
@@ -123,9 +123,9 @@ public class PlugInRegistry
 
     public static bool IsEnabled(Mcp toTest, bool defaultValue = true)
     {
-        foreach(KeyValuePair<PlugInToken, List<Mcp>> privateMcp in PrivatePanelMcps)
+        foreach (KeyValuePair<PlugInToken, List<Mcp>> privateMcp in PrivatePanelMcps)
         {
-            foreach(Mcp mcp in privateMcp.Value)
+            foreach (Mcp mcp in privateMcp.Value)
             {
                 if (!ReferenceEquals(mcp, toTest)) continue;
                 return IsAllowed(privateMcp.Key);

@@ -6,7 +6,7 @@ namespace Rhino.AI;
 /// <summary>
 /// A turn start, signalling the beginning of a request
 /// </summary>
-public sealed record TurnStart : Turn
+internal sealed record TurnStart :Turn
 {
 
     [JsonConstructor]

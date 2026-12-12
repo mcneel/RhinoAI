@@ -3,7 +3,7 @@ namespace Rhino.AI;
 /// <summary>
 /// A skill for MCPs and Agents
 /// </summary>
-public interface ISkill
+internal interface ISkill
 {
 
     /// <summary>
@@ -29,4 +29,4 @@ public interface ISkill
 /// <param name="Name">The name</param>
 /// <param name="Description">The description</param>
 /// <param name="SkillData">The full data</param>
-public sealed record Skill(string Name, string Description, string SkillData) : ISkill;
+internal sealed record Skill(string Name, string Description, string SkillData) : ISkill;

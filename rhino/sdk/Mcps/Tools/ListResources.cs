@@ -10,7 +10,7 @@ namespace Rhino.AI.Tools;
 /// <summary>
 /// An MCP tool to list available resources
 /// </summary>
-public sealed record ListResources(Harness Harness) : Tool("list_resources",
+internal sealed record ListResources(Harness Harness) : Tool("list_resources",
                                 "Used for listing the available resources in all MCPs",
                                 true,
                                 false,

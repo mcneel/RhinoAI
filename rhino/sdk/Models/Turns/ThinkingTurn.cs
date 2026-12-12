@@ -6,7 +6,7 @@ namespace Rhino.AI;
 /// <summary>
 /// A turn spent thinking
 /// </summary>
-public sealed record ThinkingTurn : Turn
+internal sealed record ThinkingTurn :Turn
 {
 
     public ThoughtSignature? Signature { get; }

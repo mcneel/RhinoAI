@@ -8,7 +8,7 @@ internal sealed class SectionBox : Panel
     private const int HeaderSpacing = 8;
     private const int BodyGap = 8;
 
-    public SectionBox(string title, Control? description, Control? action, Control body)
+    public SectionBox(string title, Control? description, Control? action, Control body, bool isActionStretched = false)
     {
         Disclosure = new Disclosure();
 
@@ -25,9 +25,10 @@ internal sealed class SectionBox : Panel
         foreach (Control control in clickable)
             control.MouseDown += ToggleFromHeader;
 
-        TableRow header = new(new TableCell(Disclosure), new TableCell(text, true));
+        bool stretchesAction = isActionStretched && action is not null;
+        TableRow header = new(new TableCell(Disclosure), new TableCell(text, !stretchesAction));
         if (action is not null)
-            header.Cells.Add(new TableCell(action));
+            header.Cells.Add(new TableCell(action, stretchesAction));
 
         Body = new TableLayout
         {

@@ -1,4 +1,4 @@
 <Solution>
   <Project Path="../../tests/sdk.tests/sdk.tests.csproj" />
-  <Project Path="/Users/sykes/gits/RAI/rhino/sdk/sdk.csproj" />
+  <Project Path="sdk.csproj" />
 </Solution>

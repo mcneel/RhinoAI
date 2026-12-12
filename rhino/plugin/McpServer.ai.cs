@@ -16,7 +16,7 @@ internal sealed class McpServer : IDisposable
     private HttpListener? AgentListener { get; set; }
     private CancellationTokenSource Cts { get; } = new CancellationTokenSource();
 
-    public bool HasStarted => ExternalListener is not null;
+    public bool HasStarted => ExternalListener is not null || AgentListener is not null;
 
     public int Port { get; private set; }
 
@@ -31,15 +31,20 @@ internal sealed class McpServer : IDisposable
         {
             DocumentServices services = new(doc);
 
-            ExternalListener = Listen(port, ExternalRoute);
-            AgentListener = Listen(port, $"{AgentRoute}/");
+            // The external route is the Rhino MCP; the agent route is the panel's own hands, so each follows its own switch.
+            if (KillSwitch.YesMCP)
+                ExternalListener = Listen(port, ExternalRoute);
+            if (KillSwitch.YesAI)
+                AgentListener = Listen(port, $"{AgentRoute}/");
 
-            _ = AcceptAsync(ExternalListener, new McpDispatcher(services, filtered: false), ExternalRoute);
-            _ = AcceptAsync(AgentListener, new McpDispatcher(services, filtered: true), AgentRoute);
+            if (ExternalListener is not null)
+                _ = AcceptAsync(ExternalListener, new McpDispatcher(services, filtered: false), ExternalRoute);
+            if (AgentListener is not null)
+                _ = AcceptAsync(AgentListener, new McpDispatcher(services, filtered: true), AgentRoute);
 
             StartTime = DateTime.UtcNow;
 
-            return true;
+            return HasStarted;
         }
         catch (Exception ex)
         {

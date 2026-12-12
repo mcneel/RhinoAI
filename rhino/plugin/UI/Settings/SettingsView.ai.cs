@@ -13,15 +13,15 @@ internal sealed class SettingsView : Panel
     {
         Model = model;
         DataContext = model;
-        AgentsTab = Page(Localization.LocalizeString("Agents", 478), new AgentsPage(model.Agents));
-        PermissionsTab = Page(Localization.LocalizeString("Permissions", 479), new PermissionsPage(model.Permissions));
-        ConnectionsTab = Page(Localization.LocalizeString("Connections", 480), new ConnectionsPage(model.Connections));
-        UsageTab = Page(Localization.LocalizeString("Usage", 481), new UsagePage(model.Usage));
+        AgentsTab = Page(Localization.LocalizeString("Agents", 478), model.Agents is { } agents ? new AgentsPage(agents) : AdminNotice.View(AdminNotice.AIOff));
+        PermissionsTab = Page(Localization.LocalizeString("Permissions", 479), model.Permissions is { } permissions ? new PermissionsPage(permissions) : AdminNotice.View(AdminNotice.AIOff));
+        ConnectionsTab = Page(Localization.LocalizeString("Connections", 480), model.Connections is { } connections ? new ConnectionsPage(connections) : AdminNotice.View(AdminNotice.MCPOff));
+        UsageTab = Page(Localization.LocalizeString("Usage", 481), model.Usage is { } usage ? new UsagePage(usage) : AdminNotice.View(AdminNotice.AIOff));
         Tabs = new TabControl
         {
             Pages = { AgentsTab, PermissionsTab, ConnectionsTab, UsageTab },
         };
-        Tabs.SelectedPage = AgentsTab;
+        Tabs.SelectedPage = model.Agents is null ? ConnectionsTab : AgentsTab;
         Content = Tabs;
     }
 

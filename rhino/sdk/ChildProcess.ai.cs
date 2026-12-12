@@ -93,6 +93,8 @@ internal sealed class ChildProcess : IDisposable
 
     public void Start()
     {
+        if (KillSwitch.NoAI) throw new PermissionException("AI is not permitted by the user");
+
         if (!Process.Start())
             throw new InvalidOperationException($"{Process.StartInfo.FileName} did not start a new process.");
 

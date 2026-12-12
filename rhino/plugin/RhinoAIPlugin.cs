@@ -16,16 +16,21 @@ public class RhinoAIPlugin : PlugIn
 
     protected override LoadReturnCode OnLoad(ref string errorMessage)
     {
+        if (KillSwitch.NoMCP && KillSwitch.NoAI) return LoadReturnCode.Success;
+
         SdkTrace.Source.Listeners.Add(new DebugLogTraceListener());
 
-        if (RouterStaging.EnsureStaged().StagingError is string stagingError)
+        if (KillSwitch.YesMCP && RouterStaging.EnsureStaged().StagingError is string stagingError)
         {
             HostUtils.LogDebugEvent($"RhinoAI: could not stage the MCP router ({stagingError}).\n");
         }
+
         if (!RhinoApp.IsRunningHeadless)
         {
-            Panels.RegisterPanel(this, typeof(UI.AIPanel), Localization.LocalizeString("AI", 1), LoadPanelIcon(), PanelType.PerDoc);
-            UI.HostPrompt.Register();
+            Type panel = KillSwitch.YesAI ? typeof(UI.AIPanel) : typeof(UI.AIPanelOff);
+            Panels.RegisterPanel(this, panel, Localization.LocalizeString("AI", 1), LoadPanelIcon(), PanelType.PerDoc);
+            if (KillSwitch.YesAI)
+                UI.HostPrompt.Register();
         }
 
         LoadPreferences();
@@ -44,7 +49,8 @@ public class RhinoAIPlugin : PlugIn
         // and they created their document before third-party plug-ins loaded, so the NewDocument
         // hook above never fires for it. Start on the existing document when the router's
         // autostart variable is set; its value is the port.
-        if (RhinoApp.IsRunningHeadless
+        if (KillSwitch.YesMCP
+            && RhinoApp.IsRunningHeadless
             && int.TryParse(Environment.GetEnvironmentVariable(MCPSpawnCommand.PortEnvVar), out int port)
             && RhinoDoc.ActiveDoc is RhinoDoc activeDoc)
         {
@@ -65,10 +71,10 @@ public class RhinoAIPlugin : PlugIn
         return base.OnLoad(ref errorMessage);
     }
 
-    // Adds the "AI" settings page to the Rhino Options dialog. Called each time Options is opened, so a
-    // fresh page (and panel) is built per open and its state reflects the current settings.
     protected override void OptionsDialogPages(List<OptionsDialogPage> pages)
     {
+        if (KillSwitch.NoMCP && KillSwitch.NoAI) return;
+
         pages.Add(new AIOptionsPage());
     }
 

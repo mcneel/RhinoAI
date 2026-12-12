@@ -10,14 +10,20 @@ namespace Rhino.AI;
 /// <summary>
 /// Storage for the current Agents
 /// </summary>
-public sealed class Agents
+internal sealed class Agents
 {
 
     [JsonInclude]
     [JsonPropertyName(nameof(Definitions))]
     private ConcurrentDictionary<Guid, IAgentDefinition> PrivateDefinitions { get; set; } = new();
     [JsonIgnore]
-    public IReadOnlyCollection<IAgentDefinition> Definitions => PrivateDefinitions.Values.Where(def => !def.Deleted).ToList();
+    public IReadOnlyCollection<IAgentDefinition> Definitions => PrivateDefinitions.Values.Where(IsListed).ToList();
+
+    private static Platform CurrentPlatform { get; } = OperatingSystem.IsWindows() ? Platform.Windows : Platform.OSX;
+
+    // Off-platform definitions stay in the store so they survive a settings save, they are just never handed out.
+    private static bool IsListed(IAgentDefinition definition)
+        => !definition.Deleted && (definition.Platforms & CurrentPlatform) != 0;
 
     [JsonIgnore]
     public IAgentDefinition? PreferredDefinition => FromId(AIInstances.Preferences.PreferedAgentId);
@@ -41,6 +47,7 @@ public sealed class Agents
 
     private bool LoadAgentsFromJson()
     {
+        if (KillSwitch.NoAI) return false;
         IReadOnlyList<AgentDefinition>? definitions = DefaultDefinitions();
         if (definitions is null) return false;
 
@@ -54,6 +61,8 @@ public sealed class Agents
 
     internal void UpdateDefinitions()
     {
+        if (KillSwitch.NoAI) return;
+
         IReadOnlyList<AgentDefinition>? defaults = DefaultDefinitions();
         if (defaults is null) return;
 
@@ -69,6 +78,7 @@ public sealed class Agents
 
             kept.AddMissingModels(definition.AllModels);
             kept.AvailableEfforts = definition.AvailableEfforts;
+            kept.Platforms = definition.Platforms;
 
             if (kept is CliAgentDefinition cli && definition is CliAgentDefinition shippedCli)
             {
@@ -81,6 +91,8 @@ public sealed class Agents
     {
         try
         {
+            if (KillSwitch.NoAI) return [];
+            
             using Stream? stream = typeof(Agents).Assembly.GetManifestResourceStream("Rhino.AI.Definitions.json");
             using StreamReader reader = new(stream!);
             return AgentDefinitionsJson.Parse(reader.ReadToEnd());
@@ -135,8 +147,8 @@ public sealed class Agents
     }
 
     internal IAgentDefinition? FromId(Guid id)
-        => PrivateDefinitions.TryGetValue(id, out IAgentDefinition? def) && !def.Deleted ? def : null;
+        => PrivateDefinitions.TryGetValue(id, out IAgentDefinition? def) && IsListed(def) ? def : null;
 
 }
 
-public enum AgentType { Unknown = 0, Cli, Api, Local }
+internal enum AgentType { Unknown = 0, Cli, Api, Local }

@@ -9,7 +9,7 @@ namespace Rhino.AI.Tools;
 /// <summary>
 /// An MCP tool to read files from disk
 /// </summary>
-public sealed record ReadTool() : Tool("read",
+internal sealed record ReadTool() : Tool("read",
                                 "Used for reading a file on disk",
                                 true,
                                 false,

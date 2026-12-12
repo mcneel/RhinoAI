@@ -14,7 +14,7 @@ namespace Rhino.AI;
 /// The Harness is the exo-skeleton of the AI Agent.
 /// It is where every tool, skill and permission is registered, and it can run a full Agent loop.
 /// </summary>
-public class Harness
+internal class Harness
 {
 
     protected Loop Loop { get; }
@@ -189,7 +189,7 @@ public class Harness
 /// <summary>
 /// Harness Configuration
 /// </summary>
-public sealed class HarnessConfig
+internal sealed class HarnessConfig
 {
 
     /// <summary>The working directory of the Harness</summary>
@@ -200,7 +200,7 @@ public sealed class HarnessConfig
 /// <summary>
 /// A request for permission
 /// </summary>
-public interface IPermissionRequest
+internal interface IPermissionRequest
 {
 
     /// <summary>The name of the MCP</summary>
@@ -220,7 +220,7 @@ public interface IPermissionRequest
 
 }
 
-public enum PermissionReply { Denied = 0, Once, Always }
+internal enum PermissionReply { Denied = 0, Once, Always }
 
 /// <summary>
 /// A request for permission

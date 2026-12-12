@@ -4,6 +4,8 @@ namespace Rhino.AI.UI;
 
 public partial class AIPanel
 {
+    internal const string PanelGuid = "fb948c98-5987-45a3-8dcb-2814ed77ee3b";
+
     public static Guid PanelId => typeof(AIPanel).GUID;
 
     internal bool PromptFromHost(string text) => Model.PromptFromHost(text);

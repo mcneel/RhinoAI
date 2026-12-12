@@ -5,7 +5,7 @@ using Eto.Forms;
 namespace Rhino.AI.UI;
 
 // Inherited from the Eto panel this replaced, so saved Rhino layouts still resolve the AI panel.
-[Guid("fb948c98-5987-45a3-8dcb-2814ed77ee3b")]
+[Guid(PanelGuid)]
 public partial class AIPanel : Panel
 {
 

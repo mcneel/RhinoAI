@@ -19,6 +19,12 @@ public abstract class AgentCommand : Command
             return Result.Cancel;
         }
 
+        if (KillSwitch.NoAI)
+        {
+            RhinoApp.WriteLine(UI.AdminNotice.AIOff);
+            return Result.Cancel;
+        }
+
         GetString get = new();
         get.SetCommandPrompt(EnglishName);
 

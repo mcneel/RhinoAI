@@ -12,6 +12,12 @@ public class MCPStartCommand : Command
 
     protected override Result RunCommand(RhinoDoc doc, RunMode mode)
     {
+        if (KillSwitch.NoMCP)
+        {
+            RhinoApp.WriteLine(UI.AdminNotice.MCPOff);
+            return Result.Cancel;
+        }
+
         GetInteger go = new ();
         go.SetCommandPrompt("MCPStart Port");
         go.AcceptNothing(true);

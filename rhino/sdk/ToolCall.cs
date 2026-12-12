@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Rhino.AI;
 
-public sealed record ToolCall
+internal sealed record ToolCall
 {
 
     public ToolTurn Request { get; }

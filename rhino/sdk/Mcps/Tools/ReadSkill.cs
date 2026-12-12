@@ -8,7 +8,7 @@ namespace Rhino.AI.Tools;
 /// <summary>
 /// An MCP tool to read a skill and load its entirety into the context
 /// </summary>
-public sealed record ReadSkill : Tool
+internal sealed record ReadSkill :Tool
 {
 
     private Func<string, ISkill?> GetSkillFromKey { get; }

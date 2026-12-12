@@ -13,7 +13,7 @@ namespace Rhino.AI;
 /// A harness loop
 /// </summary>
 /// <param name="harness">The harness</param>
-public sealed class Loop(Harness harness)
+internal sealed class Loop(Harness harness)
 {
 
     private Harness Harness { get; } = harness;

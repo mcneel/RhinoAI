@@ -15,8 +15,6 @@ internal sealed class AgentDetailView : Panel
     private const int SectionGap = 10;
     private const int FocusRingRoom = 4;
     private const string SavedKeyMask = "000000000000";
-    private const int DropDownWidth = 160;
-    private const int EffortWidth = 110;
     private const int PickerGap = 6;
     private const int OutputLimitWidth = 80;
     private const int PromptHeight = 110;
@@ -91,7 +89,7 @@ internal sealed class AgentDetailView : Panel
 
     private SectionBox ModelSection()
     {
-        DropDown choices = new() { Width = DropDownWidth };
+        DropDown choices = new();
         choices.ItemTextBinding = Binding.Property((ModelItemViewModel m) => m.Label);
         bool isFilling = false;
         void Fill()
@@ -115,11 +113,12 @@ internal sealed class AgentDetailView : Panel
                 Fill();
         };
 
-        Control pickers = Agent.HasEfforts
-            ? new StackLayout { Orientation = Orientation.Horizontal, Spacing = PickerGap, Items = { choices, EffortChoices() } }
-            : choices;
+        TableRow pickers = new(new TableCell(choices, true));
+        if (Agent.HasEfforts)
+            pickers.Cells.Add(new TableCell(EffortChoices()));
 
-        SectionBox box = new(Localization.LocalizeString("Models", 287), null, Centred(pickers), ModelsEditor());
+        TableLayout row = new() { Spacing = new Size(PickerGap, 0), Rows = { pickers } };
+        SectionBox box = new(Localization.LocalizeString("Models", 287), null, row, ModelsEditor(), isActionStretched: true);
         box.IsExpandedBinding.Bind(Page, (AgentsPageViewModel m) => m.IsModelExpanded);
         return box;
     }
@@ -128,7 +127,6 @@ internal sealed class AgentDetailView : Panel
     {
         DropDown efforts = new()
         {
-            Width = EffortWidth,
             DataStore = Agent.Efforts,
             ItemTextBinding = Binding.Delegate((string effort) => EffortLabels.Localize(effort)),
         };

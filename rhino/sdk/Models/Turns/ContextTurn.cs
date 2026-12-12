@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Rhino.AI;
 
 /// <summary>Context the harness attaches to one request. Not a Human or AI created turn.</summary>
-public sealed record ContextTurn : Turn
+internal sealed record ContextTurn :Turn
 {
 
     [JsonConstructor]
