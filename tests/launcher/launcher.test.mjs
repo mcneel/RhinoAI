@@ -1,4 +1,4 @@
-// Tests for shared/router-launcher.mjs, the canonical launcher: cc-plugin/ ships a committed copy, connector/ stages one at pack time.
+// Tests for shared/router-launcher.mjs, the canonical launcher: connectors/claude/ ships a committed copy, connector/ stages one at pack time.
 //
 // Strategy: build synthetic yak trees under tmpdir, point the launcher at them
 // via HOME (mac) / APPDATA (windows) overrides, and assert behaviour via
@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHARED_LAUNCHER = join(HERE, "..", "..", "shared", "router-launcher.mjs");
-const CC_LAUNCHER = join(HERE, "..", "..", "cc-plugin", "router-launcher.mjs");
+const CC_LAUNCHER = join(HERE, "..", "..", "connectors", "claude", "router-launcher.mjs");
 
 const isWin = process.platform === "win32";
 const isMac = process.platform === "darwin";
@@ -83,19 +83,19 @@ test("linux reports unsupported platform and exits 1", { skip: isSupported }, ()
 
 // --- packaging copies -------------------------------------------------------
 
-// Committed copy, not a symlink: plugin install copies cc-plugin/ alone, and Windows checks symlinks out as text stubs.
-test("cc-plugin carries a byte-identical copy of the shared launcher", () => {
-  assert.ok(existsSync(CC_LAUNCHER), `missing ${CC_LAUNCHER} — run: cp shared/router-launcher.mjs cc-plugin/router-launcher.mjs`);
-  assert.ok(lstatSync(CC_LAUNCHER).isFile(), "cc-plugin/router-launcher.mjs must be a regular file, not a symlink");
+// Committed copy, not a symlink: plugin install copies connectors/claude/ alone, and Windows checks symlinks out as text stubs.
+test("connectors/claude carries a byte-identical copy of the shared launcher", () => {
+  assert.ok(existsSync(CC_LAUNCHER), `missing ${CC_LAUNCHER} — run: cp shared/router-launcher.mjs connectors/claude/router-launcher.mjs`);
+  assert.ok(lstatSync(CC_LAUNCHER).isFile(), "connectors/claude/router-launcher.mjs must be a regular file, not a symlink");
   assert.deepEqual(
     readFileSync(CC_LAUNCHER),
     readFileSync(SHARED_LAUNCHER),
-    "cc-plugin/router-launcher.mjs has drifted — run: cp shared/router-launcher.mjs cc-plugin/router-launcher.mjs",
+    "connectors/claude/router-launcher.mjs has drifted — run: cp shared/router-launcher.mjs connectors/claude/router-launcher.mjs",
   );
 });
 
-test("cc-plugin .mcp.json spawns the launcher it ships", () => {
-  const cfg = JSON.parse(readFileSync(join(HERE, "..", "..", "cc-plugin", ".mcp.json"), "utf8"));
+test("connectors/claude .mcp.json spawns the launcher it ships", () => {
+  const cfg = JSON.parse(readFileSync(join(HERE, "..", "..", "connectors", "claude", ".mcp.json"), "utf8"));
   assert.deepEqual(cfg.mcpServers.rhino.args, ["${CLAUDE_PLUGIN_ROOT}/router-launcher.mjs"]);
 });
 
