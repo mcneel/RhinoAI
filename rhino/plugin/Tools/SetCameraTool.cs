@@ -22,11 +22,12 @@ internal static class SetCameraTool
         [Description("Frame this bounding box (min corner). Pair with boxMax. Applied last so it dominates location/target if both supplied.")] Vector3d? boxMin = null,
         [Description("Frame this bounding box (max corner). Pair with boxMin.")] Vector3d? boxMax = null)
     {
-        RhinoView? view = doc.Views.ActiveView;
-        if (view is null)
+        // A headless document has no view: its camera is the one get_viewport_image shoots from.
+        RhinoView? view = doc.IsHeadless ? null : doc.Views.ActiveView;
+        if (view is null && !doc.IsHeadless)
             return Failure(ToolError.RH_View_NotFound, guidance: "Ask the user to open a viewport");
 
-        RhinoViewport vp = view.ActiveViewport;
+        RhinoViewport vp = view?.ActiveViewport ?? HeadlessCamera.Place(doc);
         Coercions coerced = new();
 
         if (!String.IsNullOrEmpty(projection))
@@ -63,7 +64,7 @@ internal static class SetCameraTool
                 return Failure(ToolError.BadArgument, "boxMin/boxMax do not form a valid bounding box.");
         }
 
-        view.Redraw();
+        view?.Redraw();
 
         return Success(ContentBlock.CreateText("Camera updated."), coerced.Guidance);
     }

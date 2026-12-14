@@ -80,6 +80,9 @@ internal static partial class GetContextTool
     // GetViewportImageTool's camera metadata.
     public static ViewportSummary? SummarizeViewport(RhinoDoc doc)
     {
+        if (doc.IsHeadless)
+            return SummarizeViewport(HeadlessCamera.For(doc));
+
         RhinoView? view = doc.Views.ActiveView;
         return view is null ? null : SummarizeViewport(view.ActiveViewport);
     }
