@@ -12,9 +12,6 @@ internal static class ZoomToObjectTool
         RhinoDoc doc,
         [Description("Object GUIDs to zoom to")] string[] ids)
     {
-        if (doc.IsHeadless)
-            return Failure(ToolError.RH_Doc_Headless);
-
         if (ids is null || ids.Length <= 0)
             return Failure(ToolError.BadArgument, "No ids passed to tool", "Pass in a list of object IDs");
 
@@ -46,12 +43,14 @@ internal static class ZoomToObjectTool
         }
 
         // TODO : Create a viewport automatically?
-        RhinoViewport? vp = doc.Views.ActiveView?.ActiveViewport;
+        // A headless document has no view: its camera is the one get_viewport_image shoots from.
+        RhinoViewport? vp = doc.IsHeadless ? HeadlessCamera.Place(doc) : doc.Views.ActiveView?.ActiveViewport;
         if (vp is null)
             return Failure(ToolError.RH_View_NotFound, guidance: "Ask the user to open a viewport");
 
         vp.ZoomBoundingBox(bb);
-        doc.Views.Redraw();
+        if (!doc.IsHeadless)
+            doc.Views.Redraw();
 
         return Success(ContentBlock.CreateText($"Zoomed to {ids.Length} object(s)."));
     }

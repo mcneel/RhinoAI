@@ -22,11 +22,12 @@ internal static class SetCameraTool
         [Description("Frame this bounding box (min corner). Pair with boxMax. Applied last so it dominates location/target if both supplied.")] Vector3d? boxMin = null,
         [Description("Frame this bounding box (max corner). Pair with boxMin.")] Vector3d? boxMax = null)
     {
-        RhinoView? view = doc.Views.ActiveView;
-        if (view is null)
+        // A headless document has no view: its camera is the one get_viewport_image shoots from.
+        RhinoView? view = doc.IsHeadless ? null : doc.Views.ActiveView;
+        if (view is null && !doc.IsHeadless)
             return Failure(ToolError.RH_View_NotFound, guidance: "Ask the user to open a viewport");
 
-        RhinoViewport vp = view.ActiveViewport;
+        RhinoViewport vp = view?.ActiveViewport ?? HeadlessCamera.Place(doc);
         Coercions coerced = new();
 
         if (!String.IsNullOrEmpty(projection))
@@ -39,11 +40,8 @@ internal static class SetCameraTool
                 return Failure(ToolError.BadArgument, $"Unknown projection: {projection}", "Use 'parallel' or 'perspective'");
         }
 
-        if (location is not null)
-            vp.SetCameraLocation((Point3d)location, false);
-
-        if (target is not null)
-            vp.SetCameraTarget((Point3d)target, false);
+        if (Aim(vp, location, target) is { } aimFailure)
+            return aimFailure;
 
         if (up is not null)
             vp.CameraUp = (Vector3d)up;
@@ -66,8 +64,32 @@ internal static class SetCameraTool
                 return Failure(ToolError.BadArgument, "boxMin/boxMax do not form a valid bounding box.");
         }
 
-        view.Redraw();
+        view?.Redraw();
 
         return Success(ContentBlock.CreateText("Camera updated."), coerced.Guidance);
+    }
+
+    // Points the camera from location at target. CRhinoViewport.SetCameraLocation and SetTarget each
+    // move one point and leave the direction alone, so calling them in turn moved the camera without
+    // turning it toward the target: an orbit lost the model after its first step.
+    //   location and target: look from location at target.
+    //   target only: turn to look at target from where the camera is.
+    //   location only: move there, looking the same way (the target moves with the camera).
+    internal static IToolResult? Aim(RhinoViewport vp, Vector3d? location, Vector3d? target)
+    {
+        if (target is null)
+        {
+            if (location is not null)
+                vp.SetCameraLocation((Point3d)location, true);
+            return null;
+        }
+
+        Point3d to = (Point3d)target;
+        Point3d from = location is null ? vp.CameraLocation : (Point3d)location;
+        if (from.DistanceTo(to) <= RhinoMath.ZeroTolerance)
+            return Failure(ToolError.BadArgument, "The camera location and target are the same point", "Pass a target away from the camera location");
+
+        vp.SetCameraLocations(to, from);
+        return null;
     }
 }

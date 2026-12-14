@@ -52,6 +52,10 @@ internal static class OpenDocTool
 
         doc.Views.Redraw();
 
+        // The headless camera goes back to framing the scene, as the views above do.
+        if (doc.IsHeadless)
+            HeadlessCamera.Release(doc);
+
         return Success(new
         {
             path,
