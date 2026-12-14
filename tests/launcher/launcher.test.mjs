@@ -21,10 +21,13 @@ const CC_LAUNCHER = join(HERE, "..", "..", "cc-plugin", "router-launcher.mjs");
 
 const isWin = process.platform === "win32";
 const isMac = process.platform === "darwin";
+const isLinux = process.platform === "linux";
+// The yak-based tests below; Linux has no yak and gets its own tests.
 const isSupported = isWin || isMac;
 
 const RID = isMac ? "osx-arm64" : isWin ? (process.arch === "arm64" ? "win-arm64" : "win-x64") : null;
 const EXE = isWin ? "rhino-mcp-router.exe" : "rhino-mcp-router";
+const LINUX_RID = process.arch === "arm64" ? "linux-arm64" : "linux-x64";
 
 // layout = { "<rhino-ver>": { "<pkg-ver>": { binary: "exec" | "nonexec" | null } } }
 // "exec"    → real runnable binary (copy of node) at the router path
@@ -75,10 +78,117 @@ function runLauncher(env, args = []) {
 
 // --- platform gating --------------------------------------------------------
 
-test("linux reports unsupported platform and exits 1", { skip: isSupported }, () => {
-  const r = runLauncher({ HOME: mkdtempSync(join(tmpdir(), "rh-")) });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /unsupported platform/);
+// --- linux: the router ships in the rhino3d package ----------------------------
+
+// A fake rhino3d install, selected through RHINO_MCP_RHINO_EXE_9 (the router's own host
+// override), plus optional yak packages under a private XDG_DATA_HOME, so the tests never
+// depend on /usr/lib/rhino3d or the real profile. router: "exec" | "nonexec" | null;
+// yak: { "<pkg-ver>": true } for packages that carry a router for this RID.
+function makeFakeLinuxRhino({ host = true, router = "exec", yak = {} } = {}) {
+  const tmp = mkdtempSync(join(tmpdir(), "rh-launcher-linux-"));
+  const xdgData = join(tmp, "xdg-data");
+  for (const pkgVer of Object.keys(yak)) {
+    const dst = join(xdgData, "mcneel", "rhinoceros", "packages", "9.0", "Rhino-MCP-Platform", pkgVer, "router", LINUX_RID, EXE);
+    mkdirSync(dirname(dst), { recursive: true });
+    copyFileSync(process.execPath, dst);
+    chmodSync(dst, 0o755);
+  }
+  const rhinoDir = join(tmp, "rhino3d");
+  mkdirSync(rhinoDir, { recursive: true });
+  if (host) writeFileSync(join(rhinoDir, "rhino-mcp-host"), "");
+  const routerPath = join(rhinoDir, "Plug-ins", "RhinoAI", "router", LINUX_RID, EXE);
+  if (router) {
+    mkdirSync(dirname(routerPath), { recursive: true });
+    if (router === "exec") {
+      copyFileSync(process.execPath, routerPath);
+      chmodSync(routerPath, 0o755);
+    } else {
+      writeFileSync(routerPath, "not a real binary");
+    }
+  }
+  const mcpHome = join(tmp, "mcp-home");
+  return {
+    env: { HOME: tmp, XDG_DATA_HOME: xdgData, RHINO_MCP_HOME: mcpHome, RHINO_MCP_RHINO_EXE_9: rhinoDir },
+    rhinoDir,
+    routerPath,
+    binDir: join(mcpHome, "ai", "bin"),
+  };
+}
+
+test("linux: stages the router out of the Rhino folder and runs the copy", { skip: !isLinux }, () => {
+  const fake = makeFakeLinuxRhino();
+  const r = runLauncher(fake.env, ["-e", "process.exit(7)"]);
+  assert.equal(r.status, 7, r.stderr);
+  assert.match(r.stderr, new RegExp(`rid=${LINUX_RID}`));
+  assert.match(r.stderr, /9\.0\/override\*/);
+  assert.ok(existsSync(join(fake.binDir, EXE)), "router was not staged into ai/bin");
+  assert.match(r.stderr, new RegExp(`exec ${join(fake.binDir, EXE).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+});
+
+test("linux: an override naming rhino-mcp-host uses the folder it is in", { skip: !isLinux }, () => {
+  const fake = makeFakeLinuxRhino();
+  const r = runLauncher({ ...fake.env, RHINO_MCP_RHINO_EXE_9: join(fake.rhinoDir, "rhino-mcp-host") }, ["-e", "process.exit(0)"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /9\.0\/override\*/);
+});
+
+test("linux: an installed yak package wins over the rhino3d install", { skip: !isLinux }, () => {
+  const fake = makeFakeLinuxRhino({ yak: { "0.4.0": true, "0.10.0": true } });
+  const env = { ...fake.env };
+  delete env.RHINO_MCP_RHINO_EXE_9; // no source build: yak, then /usr/lib/rhino3d
+  const r = runLauncher(env, ["-e", "process.exit(0)"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /candidates \[9\.0\/0\.10\.0\*, 9\.0\/0\.4\.0, 9\.0\/rhino3d\]/);
+  assert.match(r.stderr, new RegExp(`root=${join(env.XDG_DATA_HOME, "mcneel", "rhinoceros", "packages")}`));
+});
+
+test("linux: a source build named by the override wins over an installed yak package", { skip: !isLinux }, () => {
+  const fake = makeFakeLinuxRhino({ yak: { "0.4.0": true } });
+  const r = runLauncher(fake.env, ["-e", "process.exit(0)"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /candidates \[9\.0\/override\*, 9\.0\/0\.4\.0, 9\.0\/rhino3d\]/);
+});
+
+test("linux: a yak package rescues a rhino3d install without the router", { skip: !isLinux }, () => {
+  const fake = makeFakeLinuxRhino({ router: null, yak: { "0.4.0": true } });
+  const r = runLauncher(fake.env, ["-e", "process.exit(0)"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /9\.0\/0\.4\.0\*/);
+});
+
+// The fallback is only reachable when /usr/lib/rhino3d has no router either.
+const realRhinoHasRouter = isLinux && existsSync(join("/usr/lib/rhino3d", "Plug-ins", "RhinoAI", "router", LINUX_RID, EXE));
+
+test("linux: rhino3d without the router → rhino_mcp_router_missing", { skip: !isLinux || realRhinoHasRouter }, async () => {
+  const fake = makeFakeLinuxRhino({ router: null });
+  const l = startFallbackLauncher(fake.env);
+  try {
+    const init = await l.request("initialize", {}, 0);
+    assert.equal(init.result?.serverInfo?.name, "rhino-mcp-no-router");
+    const r = await l.request("tools/list", {}, 1);
+    assert.equal(r.result.tools[0].name, "rhino_mcp_router_missing");
+    assert.match(r.result.tools[0].description, /Update the rhino3d package/);
+    assert.match(r.result.tools[0].description, /install the Rhino-MCP-Platform package/);
+  } finally {
+    const { code } = await l.close();
+    assert.equal(code, 0);
+  }
+});
+
+test("linux: no rhino3d → rhino_not_installed, without the Windows/Mac download page", { skip: !isLinux || realRhinoHasRouter }, async () => {
+  const fake = makeFakeLinuxRhino({ host: false, router: null });
+  const l = startFallbackLauncher(fake.env);
+  try {
+    await l.request("initialize", {}, 0);
+    const r = await l.request("tools/list", {}, 1);
+    assert.equal(r.result.tools[0].name, "rhino_not_installed");
+    assert.match(r.result.tools[0].description, /Install the rhino3d package/);
+    assert.doesNotMatch(r.result.tools[0].description, /rhino3d\.com\/download/);
+    const call = await l.request("tools/call", { name: "rhino_not_installed", arguments: {} }, 2);
+    assert.notEqual(call.result?.isError, true);
+  } finally {
+    await l.close();
+  }
 });
 
 // --- packaging copies -------------------------------------------------------

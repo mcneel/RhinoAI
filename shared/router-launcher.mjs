@@ -2,6 +2,9 @@
 // Locate the rhino-mcp-router binary inside an installed Rhino-MCP-Platform yak
 // and spawn it with our stdio passed through. Yak layout:
 //   <packages>/<rhino-ver>/Rhino-MCP-Platform/<pkg-ver>/router/<rid>/rhino-mcp-router[.exe]
+// On Linux the same yak lives under $XDG_DATA_HOME/mcneel/rhinoceros/packages, and the
+// rhino3d package also bundles a router inside the RhinoAI plug-in:
+//   /usr/lib/rhino3d/Plug-ins/RhinoAI/router/<rid>/rhino-mcp-router
 // Canonical copy: cc-plugin/ carries a committed duplicate (tested byte-equal), connector/build.mjs stages one at pack time.
 
 import { statSync, readdirSync, mkdirSync, copyFileSync, renameSync, unlinkSync, utimesSync, chmodSync } from "node:fs";
@@ -14,7 +17,35 @@ import { randomUUID } from "node:crypto";
 function resolveRid() {
   if (process.platform === "darwin") return "osx-arm64";
   if (process.platform === "win32") return process.arch === "arm64" ? "win-arm64" : "win-x64";
+  if (process.platform === "linux") {
+    if (process.arch === "x64") return "linux-x64";
+    if (process.arch === "arm64") return "linux-arm64";
+  }
   return null;
+}
+
+const LINUX_RHINO_DIR = "/usr/lib/rhino3d";
+const LINUX_HOST = "rhino-mcp-host";
+
+// The router's own override for rhino-mcp-host (RHINO_MCP_RHINO_EXE_9 or _WIP: the host,
+// or the folder holding it), so a source build (src4/bin/ReleaseLinux) supplies both the
+// host and the router bundled beside it. Like the router, a path that does not exist is ignored.
+function linuxRhinoOverride() {
+  for (const name of ["RHINO_MCP_RHINO_EXE_9", "RHINO_MCP_RHINO_EXE_WIP"]) {
+    const value = process.env[name];
+    if (!value) continue;
+    if (isDir(value)) return value;
+    if (isFile(value)) return dirname(value);
+  }
+  return null;
+}
+
+// Mirrors GetDataDir() in RhinoCore_linux_app.cpp: $XDG_DATA_HOME when absolute, else
+// ~/.local/share, then mcneel/rhinoceros (lower case, unlike the other platforms).
+function linuxPackagesRoot() {
+  const xdg = process.env.XDG_DATA_HOME;
+  const base = xdg && xdg.startsWith("/") ? xdg : join(homedir(), ".local", "share");
+  return join(base, "mcneel", "rhinoceros", "packages");
 }
 
 function packagesRoot() {
@@ -37,25 +68,51 @@ function listDirs(p) { try { return readdirSync(p).filter(n => isDir(join(p, n))
 // MCP server log alone.
 function findRouter() {
   const rid = resolveRid();
+  if (process.platform === "linux") return findLinuxRouter(rid);
   const root = packagesRoot();
   if (!rid || !root) return { rid, root, considered: [], picked: null };
 
   const exe = exeName();
+  const considered = yakCandidates(root, ["9.0", "8.0"], rid, exe);
+  const picked = considered.find(c => isFile(c.path)) ?? null;
+  return { rid, root, exe, considered, picked };
+}
 
+// Every installed Rhino-MCP-Platform yak for the given Rhino majors, in search order.
+function yakCandidates(root, majors, rid, exe) {
   // Numeric-aware reverse sort: 0.10.0 ranks above 0.1.0(lexical would invert).
   const byVersionDesc = (a, b) => b.localeCompare(a, undefined, { numeric: true });
 
   const considered = [];
-  for (const ver of ["9.0", "8.0"]) {
+  for (const ver of majors) {
     const base = join(root, ver, "Rhino-MCP-Platform");
     if (!isDir(base)) continue;
     for (const pkgver of listDirs(base).sort(byVersionDesc)) {
       considered.push({ ver, pkgver, path: join(base, pkgver, "router", rid, exe) });
     }
   }
+  return considered;
+}
 
+// Search order: a source build named by the override, then the installed yak (the user
+// chose it, and it updates independently of the rhino3d package), then the router the
+// rhino3d package bundles. Installs are reported in the same shape as yak candidates, so
+// the logging and staging below need no Linux branch of their own. Rhino 8 never shipped here.
+function findLinuxRouter(rid) {
+  const root = linuxPackagesRoot();
+  const override = linuxRhinoOverride();
+  const rhinoDir = override ?? LINUX_RHINO_DIR;
+  if (!rid) return { rid, root, rhinoDir, considered: [], picked: null };
+
+  const exe = exeName();
+  const bundled = dir => join(dir, "Plug-ins", "RhinoAI", "router", rid, exe);
+  const considered = [
+    ...(override ? [{ ver: "9.0", pkgver: "override", path: bundled(override) }] : []),
+    ...yakCandidates(root, ["9.0"], rid, exe),
+    { ver: "9.0", pkgver: "rhino3d", path: bundled(LINUX_RHINO_DIR) },
+  ];
   const picked = considered.find(c => isFile(c.path)) ?? null;
-  return { rid, root, exe, considered, picked };
+  return { rid, root, rhinoDir, exe, considered, picked, bundledPath: bundled(rhinoDir) };
 }
 
 // Mirrors RouterPaths/RouterStaging in C#; the two must agree on the path and the swap.
@@ -184,7 +241,9 @@ const staged = join(binDir(), exeName());
 const target = isFile(staged) ? staged : r.picked ? r.picked.path : null;
 
 let child;
-if (target === null) {
+if (target === null && process.platform === "linux") {
+  runLinuxFallback(r.rhinoDir, r.bundledPath);
+} else if (target === null) {
   runInstallFallback(
     r.considered.length === 0
       ? "no Rhino-MCP-Platform yak is installed"
@@ -245,7 +304,8 @@ function parseDefaultVersion(args) {
   for (let i = 0; i < args.length - 1; i++) {
     if (args[i] === "--default-version" || args[i] === "-v") return args[i + 1];
   }
-  return "8";
+  // Rhino 8 never shipped on Linux.
+  return process.platform === "linux" ? "9" : "8";
 }
 
 function resolveYak(version) {
@@ -358,6 +418,33 @@ function runRhinoMissingFallback(version) {
         text: `Rhino ${version} is not installed. Download it from ${downloadUrl} and reload this connector or plugin once the install finishes.`,
       }],
     }),
+  });
+}
+
+// Linux: no yak command to install with, and the Rhino download page has no Linux build.
+// Either the rhino3d package is missing, or neither it nor a yak package has the router.
+function runLinuxFallback(rhinoDir, routerPath) {
+  const installed = isFile(join(rhinoDir, LINUX_HOST));
+  const message = installed
+    ? `The rhino3d package in ${rhinoDir} does not include the Rhino MCP router (expected ${routerPath}), ` +
+      `and no Rhino-MCP-Platform package that has one is installed. Update the rhino3d package to a build ` +
+      `that bundles the router, or install the Rhino-MCP-Platform package`
+    : `Rhino is not installed: ${join(rhinoDir, LINUX_HOST)} was not found. Install the rhino3d package`;
+  const tool = {
+    name: installed ? "rhino_mcp_router_missing" : "rhino_not_installed",
+    description:
+      `${message}, then reload this connector or plugin (or restart the application). ` +
+      `Calling this tool just repeats the same instructions.`,
+    title: installed ? "Rhino MCP router missing" : "Rhino not installed",
+    annotations: { title: installed ? "Rhino MCP router missing" : "Rhino not installed", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  };
+
+  runPlaceholderMcp({
+    mode: `linux-fallback mode (rhino=${installed ? rhinoDir : "missing"})`,
+    serverName: installed ? "rhino-mcp-no-router" : "rhino-mcp-no-rhino",
+    tool,
+    onCall: () => ({ content: [{ type: "text", text: `${message}, then reload this connector or plugin.` }] }),
   });
 }
 
