@@ -300,6 +300,7 @@ export type PanelCommand =
   // The panel cannot store its own level (opaque origin, so localStorage throws), so the host keeps it.
   | { type: 'zoom.set'; level: number }
   | { type: 'settings.open' }
+  | { type: 'help.open' }
   | { type: 'mcps.list' }
   | { type: 'mcp.toggle'; name: string; enabled: boolean }
   | { type: 'url.open'; url: string }
