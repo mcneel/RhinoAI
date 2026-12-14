@@ -76,11 +76,8 @@ internal static class GetViewportImageTool
                 vp.DisplayMode = mode;
             }
 
-            if (cameraLocation is not null)
-                vp.SetCameraLocation((Point3d)cameraLocation, false);
-
-            if (target is not null)
-                vp.SetCameraTarget((Point3d)target, false);
+            if (SetCameraTool.Aim(vp, cameraLocation, target) is { } aimFailure)
+                return aimFailure;
 
             if (boxMin is null != boxMax is null)
                 return Failure(ToolError.BadArgument, "boxMin and boxMax must be supplied together", "Pass both corners, or neither");
