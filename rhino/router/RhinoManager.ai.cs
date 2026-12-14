@@ -215,7 +215,7 @@ public class RhinoManager(
                 int port = store.ReservePort(slotId, ChildPortBase, IsPortListening);
                 log.LogInformation("Spawning rhino-mcp-host for Rhino {Version} as slot '{Slot}' on port {Port} (host: {Host})",
                     version, slotId, port, rhinoExe);
-                LinuxSpawn.Host host = LinuxSpawn.Start(rhinoExe, port, PortEnvVar);
+                LinuxSpawn.Host host = LinuxSpawn.Start(rhinoExe, slotId, port, PortEnvVar);
                 Process proc = host.Process;
                 switch (WaitForPort(port, TimeSpan.FromSeconds(StartupTimeoutSeconds), proc))
                 {

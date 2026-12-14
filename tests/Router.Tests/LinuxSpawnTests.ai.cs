@@ -75,8 +75,7 @@ public sealed class LinuxSpawnTests
 
         Assert.That(child.Status, Is.EqualTo(SlotStatus.Ready));
         Assert.That(IsListening(child.Port!.Value), Is.True);
-        string log = Path.Combine(RouterPaths.LogsDir, $"rhino-mcp-host-{child.Port}.log");
-        Assert.That(ReadLogWithin(log, "READY", TimeSpan.FromSeconds(2)), Does.Contain("READY"));
+        Assert.That(ReadLogWithin(LogOf(child), "READY", TimeSpan.FromSeconds(2)), Does.Contain("READY"));
 
         var watch = Stopwatch.StartNew();
         bool closed = await manager.CloseAsync(child.SlotId);
@@ -87,6 +86,25 @@ public sealed class LinuxSpawnTests
         Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)));
         Assert.That(manager.Has(child.SlotId), Is.False);
     }
+
+    [Test]
+    public async Task A_respawn_on_the_same_slot_and_port_keeps_the_earlier_log()
+    {
+        RhinoManager manager = Manager(WriteHost(ListeningHost));
+        ChildRhino first = await manager.SpawnAsync("9");
+        await manager.CloseAsync(first.SlotId);
+
+        ChildRhino second = await manager.SpawnAsync("9");
+        await manager.CloseAsync(second.SlotId);
+
+        // Both come back as the first free name and port; only the pid tells them apart.
+        Assert.That((second.SlotId, second.Port), Is.EqualTo((first.SlotId, first.Port)));
+        Assert.That(ReadLogWithin(LogOf(first), "READY", TimeSpan.FromSeconds(2)), Does.Contain($"pid {first.Pid}"));
+        Assert.That(ReadLogWithin(LogOf(second), "READY", TimeSpan.FromSeconds(2)), Does.Contain($"pid {second.Pid}"));
+    }
+
+    private static string LogOf(ChildRhino child) =>
+        Path.Combine(RouterPaths.LogsDir, $"rhino-mcp-host-{child.SlotId}-{child.Pid}.log");
 
     [Test]
     public void A_host_that_exits_early_reports_its_own_diagnosis()
