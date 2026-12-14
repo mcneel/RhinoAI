@@ -998,6 +998,10 @@ export class MockHost implements Bridge {
         this.notice('info', 'AI settings would open as a Rhino options page.');
         return;
 
+      case 'help.open':
+        window.open('https://docs.mcneel.com/rhino/9/help/en-us/commands/ai.htm', '_blank', 'noopener');
+        return;
+
       case 'mcps.list':
         this.emit({ type: 'mcps', mcps: [...mcps] });
         return;
