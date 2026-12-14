@@ -360,7 +360,7 @@ test("non-zero child exit code propagates verbatim", { skip: !isSupported }, () 
 
 const HAS_REAL_ROUTER = !!process.env.RHINO_MCP_TEST_ROUTER_DIR;
 
-test("integration: real router answers initialize over stdio", { skip: !isSupported || !HAS_REAL_ROUTER }, async () => {
+test("integration: real router answers initialize over stdio", { skip: !(isSupported || isLinux) || !HAS_REAL_ROUTER }, async () => {
   const publishDir = process.env.RHINO_MCP_TEST_ROUTER_DIR;
 
   const tmp = mkdtempSync(join(tmpdir(), "rh-launcher-int-"));
@@ -368,12 +368,17 @@ test("integration: real router answers initialize over stdio", { skip: !isSuppor
   if (isMac) {
     pkgRoot = join(tmp, "Library", "Application Support", "McNeel", "Rhinoceros", "packages");
     env = { HOME: tmp };
+  } else if (isLinux) {
+    // The yak path on Linux. Clearing the host overrides keeps a source build on the
+    // machine from being picked ahead of the package under test.
+    pkgRoot = join(tmp, "xdg-data", "mcneel", "rhinoceros", "packages");
+    env = { HOME: tmp, XDG_DATA_HOME: join(tmp, "xdg-data"), RHINO_MCP_RHINO_EXE_9: "", RHINO_MCP_RHINO_EXE_WIP: "" };
   } else {
     pkgRoot = join(tmp, "McNeel", "Rhinoceros", "packages");
     env = { APPDATA: tmp };
   }
   env = { ...env, RHINO_MCP_HOME: join(tmp, "mcp-home") };
-  const routerDir = join(pkgRoot, "9.0", "Rhino-MCP-Platform", "0.0.1-test", "router", RID);
+  const routerDir = join(pkgRoot, "9.0", "Rhino-MCP-Platform", "0.0.1-test", "router", isLinux ? LINUX_RID : RID);
   mkdirSync(routerDir, { recursive: true });
   // Copy the whole publish output: .NET single-file/AOT still ships sidecar
   // files (.pdb, *.deps.json on framework-dependent, etc.) we don't care to
