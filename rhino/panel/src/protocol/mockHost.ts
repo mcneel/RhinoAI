@@ -183,6 +183,7 @@ function seeded(): ConversationSnapshot {
         attachments: [],
         context: [CONTEXT[3] as ContextItem],
         startedAt: new Date(start).toISOString(),
+        completedAt: new Date(start + 38_000).toISOString(),
         status: 'ok',
         usage: usage(12_480, 1_120),
         undoable: false,
@@ -233,6 +234,7 @@ function seeded(): ConversationSnapshot {
         attachments: [],
         context: [],
         startedAt: new Date(start + 120_000).toISOString(),
+        completedAt: new Date(start + 214_000).toISOString(),
         status: 'ok',
         usage: usage(14_900, 2_040),
         undoable: true,
@@ -344,6 +346,7 @@ function reviewSnapshot(entry: HistoryEntry): ConversationSnapshot {
         attachments: [],
         context: [],
         startedAt: entry.startedAt,
+        completedAt: new Date(Date.parse(entry.startedAt) + 52_000).toISOString(),
         status: 'ok',
         usage: entry.usage,
         undoable: false,
@@ -485,7 +488,7 @@ const SCENARIOS: readonly Scenario[] = [
       );
 
       host.emit({ type: 'turn.usage', turnId, usage: usage(14_120, 2_180) });
-      host.emit({ type: 'turn.end', turnId, status: 'ok' });
+      host.emit({ type: 'turn.end', turnId, status: 'ok', completedAt: new Date().toISOString() });
     },
   },
   {
@@ -573,7 +576,7 @@ const SCENARIOS: readonly Scenario[] = [
       );
 
       host.emit({ type: 'turn.usage', turnId, usage: usage(11_300, 1_640) });
-      host.emit({ type: 'turn.end', turnId, status: 'ok' });
+      host.emit({ type: 'turn.end', turnId, status: 'ok', completedAt: new Date().toISOString() });
     },
   },
   {
@@ -648,7 +651,7 @@ const SCENARIOS: readonly Scenario[] = [
       );
 
       host.emit({ type: 'turn.usage', turnId, usage: usage(9_800, 1_920) });
-      host.emit({ type: 'turn.end', turnId, status: 'ok' });
+      host.emit({ type: 'turn.end', turnId, status: 'ok', completedAt: new Date().toISOString() });
     },
   },
   {
@@ -729,7 +732,7 @@ const SCENARIOS: readonly Scenario[] = [
       for (const id of questionIds) host.emit({ type: 'question.clear', id });
       if (answers.length === 0) {
         host.emit({ type: 'turn.usage', turnId, usage: usage(11_200, 1_460) });
-        host.emit({ type: 'turn.end', turnId, status: 'ok' });
+        host.emit({ type: 'turn.end', turnId, status: 'ok', completedAt: new Date().toISOString() });
         return;
       }
 
@@ -752,7 +755,7 @@ const SCENARIOS: readonly Scenario[] = [
       );
 
       host.emit({ type: 'turn.usage', turnId, usage: usage(15_800, 2_240) });
-      host.emit({ type: 'turn.end', turnId, status: 'ok' });
+      host.emit({ type: 'turn.end', turnId, status: 'ok', completedAt: new Date().toISOString() });
     },
   },
   {
@@ -802,7 +805,7 @@ const SCENARIOS: readonly Scenario[] = [
       );
 
       host.emit({ type: 'turn.usage', turnId, usage: usage(7_400, 980) });
-      host.emit({ type: 'turn.end', turnId, status: 'ok' });
+      host.emit({ type: 'turn.end', turnId, status: 'ok', completedAt: new Date().toISOString() });
     },
   },
   {
@@ -833,7 +836,7 @@ const SCENARIOS: readonly Scenario[] = [
       }
 
       host.emit({ type: 'turn.usage', turnId, usage: usage(3_100, 420) });
-      host.emit({ type: 'turn.end', turnId, status: 'ok' });
+      host.emit({ type: 'turn.end', turnId, status: 'ok', completedAt: new Date().toISOString() });
     },
   },
   {
@@ -863,7 +866,7 @@ const SCENARIOS: readonly Scenario[] = [
         ),
       );
       host.emit({ type: 'turn.usage', turnId, usage: usage(4_200, 640) });
-      host.emit({ type: 'turn.end', turnId, status: 'ok' });
+      host.emit({ type: 'turn.end', turnId, status: 'ok', completedAt: new Date().toISOString() });
     },
   },
 ];
@@ -909,7 +912,7 @@ export class MockHost implements Bridge {
           this.script.cancel();
           this.emit({ type: 'status', text: null });
           this.settleInFlight(this.activeTurn);
-          this.emit({ type: 'turn.end', turnId: this.activeTurn, status: 'cancelled' });
+          this.emit({ type: 'turn.end', turnId: this.activeTurn, status: 'cancelled', completedAt: new Date().toISOString() });
           this.script = null;
           this.activeTurn = null;
         }
@@ -1234,7 +1237,7 @@ export class MockHost implements Bridge {
     } catch (error) {
       if (error !== ABORTED) {
         this.settleInFlight(turnId);
-        this.emit({ type: 'turn.end', turnId, status: 'error', error: String(error) });
+        this.emit({ type: 'turn.end', turnId, status: 'error', completedAt: new Date().toISOString(), error: String(error) });
         this.status(null);
       }
       return;
