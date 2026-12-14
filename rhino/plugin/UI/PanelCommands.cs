@@ -19,6 +19,7 @@ namespace Rhino.AI.UI;
 [JsonDerivedType(typeof(PickAttachmentsCommand), "attachments.pick")]
 [JsonDerivedType(typeof(SetZoomCommand), "zoom.set")]
 [JsonDerivedType(typeof(OpenSettingsCommand), "settings.open")]
+[JsonDerivedType(typeof(OpenHelpCommand), "help.open")]
 [JsonDerivedType(typeof(OpenUrlCommand), "url.open")]
 [JsonDerivedType(typeof(ClipboardCommand), "clipboard.write")]
 [JsonDerivedType(typeof(OpenMenuCommand), "menu.open")]
@@ -45,6 +46,7 @@ internal sealed record ToolChipCommand(string CallId, string ChipId) : PanelComm
 internal sealed record PickAttachmentsCommand : PanelCommand;
 internal sealed record SetZoomCommand(double Level) : PanelCommand;
 internal sealed record OpenSettingsCommand : PanelCommand;
+internal sealed record OpenHelpCommand : PanelCommand;
 internal sealed record OpenUrlCommand(string Url) : PanelCommand;
 internal sealed record ClipboardCommand(string Text) : PanelCommand;
 internal sealed record ListMcpsCommand : PanelCommand;

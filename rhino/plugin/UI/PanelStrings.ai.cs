@@ -13,6 +13,7 @@ internal static class PanelStrings
         ["header.history"] = Localization.LocalizeString("Conversation history", 63),
         ["header.newConversation"] = Localization.LocalizeString("New conversation  (Ctrl+Shift+N)", 64),
         ["header.settings"] = Localization.LocalizeString("AI settings", 65),
+        ["header.help"] = LOC.STR("AI help"),
 
         ["empty.ready"] = Localization.LocalizeString("{0} is ready", 66),
         ["empty.theAgent"] = Localization.LocalizeString("The agent", 67),
@@ -146,6 +147,7 @@ internal static class PanelStrings
         ["cmd.usageHint"] = Localization.LocalizeString("Show plan usage for the selected CLI agent", 275),
         ["cmd.stopHint"] = Localization.LocalizeString("Cancel the running turn", 159),
         ["cmd.settingsHint"] = Localization.LocalizeString("Open AI settings", 160),
+        ["cmd.helpHint"] = LOC.STR("Open the AI help page in your browser"),
 
         ["ask.dontKnow"] = Localization.LocalizeString("I don't know", 161),
         ["ask.back"] = Localization.LocalizeString("Back", 162),

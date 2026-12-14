@@ -6,6 +6,7 @@ export const EN = {
   'header.history': 'Conversation history',
   'header.newConversation': 'New conversation  (Ctrl+Shift+N)',
   'header.settings': 'AI settings',
+  'header.help': 'AI help',
 
   'empty.ready': '{0} is ready',
   'empty.theAgent': 'The agent',
@@ -140,6 +141,7 @@ export const EN = {
   'cmd.usageHint': 'Show plan usage for the selected CLI agent',
   'cmd.stopHint': 'Cancel the running turn',
   'cmd.settingsHint': 'Open AI settings',
+  'cmd.helpHint': 'Open the AI help page in your browser',
 
   'ask.dontKnow': "I don't know",
   'ask.back': 'Back',

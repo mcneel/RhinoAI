@@ -7,7 +7,7 @@ public class AIPanelCommand : RhinoCommand
 {
     public override string EnglishName => LOC.COMMANDNAME("AI");
 
-    protected override string CommandContextHelpUrl => "https://docs.mcneel.com/rhino/9/help/en-us/commands/ai.htm";
+    protected override string CommandContextHelpUrl => DocsLinks.CommandHelp;
 
     protected override Commands.Result RunCommand(RhinoDoc doc, Commands.RunMode mode)
     {

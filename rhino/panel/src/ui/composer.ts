@@ -39,6 +39,7 @@ const COMMANDS: readonly Command[] = [
   },
   { key: 'stop', label: '/stop', hint: 'cmd.stopHint', icon: 'stop', run: (c) => c.send({ type: 'cancel' }) },
   { key: 'settings', label: '/settings', hint: 'cmd.settingsHint', icon: 'settings', run: (c) => c.send({ type: 'settings.open' }) },
+  { key: 'help', label: '/help', hint: 'cmd.helpHint', icon: 'question', run: (c) => c.send({ type: 'help.open' }) },
 ];
 
 const CONTEXT_ICON: Record<ContextItem['kind'], IconName> = {
