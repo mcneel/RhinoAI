@@ -2,12 +2,14 @@ using System.Runtime.InteropServices;
 
 namespace Rhino.AI.Router;
 
-// Resolves a full path to Rhino.exe (Windows) or the Rhinoceros app bundle (macOS)
-// for a given version token. Accepted tokens are exactly the keys of VersionMap
+// Resolves a full path to Rhino.exe (Windows), the Rhinoceros app bundle (macOS)
+// or the rhino-mcp-host executable (Linux) for a given version token. Accepted tokens are exactly the keys of VersionMap
 // below: "8" | "9" | "WIP". "9" and "WIP" are aliases for the Rhino 9 family; both
 // probe the release, then BETA, then WIP install dirs in that preference order.
 // Rhino 9 ships concurrently as release candidate, BETA, and WIP, and a user-opened
 // build of any of them announces itself as "9", so all three resolve identically.
+// Linux has no desktop Rhino: a slot there is a headless RhinoCore process,
+// rhino-mcp-host, which the rhino3d package installs next to libRhinoCore.so.
 public static class RhinoLocator
 {
     // The single canonical version-token-to-install mapping, shared by both the
@@ -15,20 +17,27 @@ public static class RhinoLocator
     // mean one thing on disk and another in the advertised list. Each token lists
     // the install folder names to probe, in preference order: the Windows entries
     // are subfolders of C:\Program Files, the macOS entries app bundles under
-    // /Applications.
-    private sealed record VersionInstall(string[] WindowsFolders, string[] MacBundles);
+    // /Applications, the Linux entries full paths to rhino-mcp-host.
+    private sealed record VersionInstall(string[] WindowsFolders, string[] MacBundles, string[] LinuxHosts);
 
     // The Rhino 9 family probes release -> BETA -> WIP, preferring the most stable.
     private static readonly string[] Rhino9WindowsFolders = ["Rhino 9", "Rhino 9 BETA", "Rhino 9 WIP"];
     private static readonly string[] Rhino9MacBundles = ["Rhino 9.app", "RhinoBETA.app", "RhinoWIP.app"];
 
+    // The Linux host executable, also the name looked for inside a directory override.
+    public const string LinuxHostFileName = "rhino-mcp-host";
+
+    // One rhino3d package serves the whole Rhino 9 family on Linux, and Rhino 8 never
+    // shipped there, so "8" probes nothing.
+    private static readonly string[] Rhino9LinuxHosts = ["/usr/lib/rhino3d/" + LinuxHostFileName];
+
     private static IReadOnlyDictionary<string, VersionInstall> VersionMap { get; } =
         new Dictionary<string, VersionInstall>(StringComparer.OrdinalIgnoreCase)
         {
-            ["8"] = new VersionInstall(["Rhino 8"], ["Rhino 8.app"]),
-            ["9"] = new VersionInstall(Rhino9WindowsFolders, Rhino9MacBundles),
-            ["WIP"] = new VersionInstall(Rhino9WindowsFolders, Rhino9MacBundles),
-            ["BETA"] = new VersionInstall(Rhino9WindowsFolders, Rhino9MacBundles),
+            ["8"] = new VersionInstall(["Rhino 8"], ["Rhino 8.app"], []),
+            ["9"] = new VersionInstall(Rhino9WindowsFolders, Rhino9MacBundles, Rhino9LinuxHosts),
+            ["WIP"] = new VersionInstall(Rhino9WindowsFolders, Rhino9MacBundles, Rhino9LinuxHosts),
+            ["BETA"] = new VersionInstall(Rhino9WindowsFolders, Rhino9MacBundles, Rhino9LinuxHosts),
         };
 
     public static string ResolveRhinoExe(string version, IReadOnlyDictionary<string, string>? overrides = null)
@@ -50,7 +59,8 @@ public static class RhinoLocator
     // A configured path override (e.g. a from-source debug build) wins over the
     // installed Rhino. The compat fallback means a `9=` override also serves a
     // "WIP" spawn and vice versa (a Rhino 9 build is the WIP; GH2 tools pin "WIP").
-    // Value is a Rhino.exe (Windows) or a .app bundle dir (macOS).
+    // Value is a Rhino.exe (Windows), a .app bundle dir (macOS), or on Linux either
+    // rhino-mcp-host itself or the build output folder holding it (src4/bin/ReleaseLinux).
     private static bool TryOverride(string version, IReadOnlyDictionary<string, string>? overrides, out string path)
     {
         path = string.Empty;
@@ -59,8 +69,23 @@ public static class RhinoLocator
 
         foreach ((string key, string candidate) in overrides)
         {
-            if (VersionMatch.IsCompatible(key, version) &&
-                (File.Exists(candidate) || Directory.Exists(candidate)))
+            if (!VersionMatch.IsCompatible(key, version))
+                continue;
+
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+            {
+                // A folder is only an override when the host is in it; launching a
+                // folder would fail late, after the full startup timeout.
+                string host = Directory.Exists(candidate) ? Path.Combine(candidate, LinuxHostFileName) : candidate;
+                if (File.Exists(host))
+                {
+                    path = host;
+                    return true;
+                }
+                continue;
+            }
+
+            if (File.Exists(candidate) || Directory.Exists(candidate))
             {
                 path = candidate;
                 return true;
@@ -103,6 +128,19 @@ public static class RhinoLocator
             {
                 string candidate = Path.Combine("/Applications", bundle);
                 if (Directory.Exists(candidate))
+                {
+                    path = candidate;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+        {
+            foreach (string candidate in install.LinuxHosts)
+            {
+                if (File.Exists(candidate))
                 {
                     path = candidate;
                     return true;

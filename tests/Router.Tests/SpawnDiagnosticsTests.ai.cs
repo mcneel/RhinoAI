@@ -34,7 +34,10 @@ public class SpawnDiagnosticsTests
 
         Assert.That(ok, Is.True);
         Assert.That(d.Code, Is.EqualTo("startup_timeout"));
-        Assert.That(d.BaseMessage, Does.Contain("license, EULA, or update dialog"));
+        // Linux has no Rhino window to check; its advice points at the licence token instead.
+        Assert.That(d.BaseMessage, OperatingSystem.IsLinux()
+            ? Does.Contain("RHINO_TOKEN")
+            : Does.Contain("license, EULA, or update dialog"));
     }
 
     [Test]

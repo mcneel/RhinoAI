@@ -15,6 +15,7 @@ public static class RouterPaths
     public const string BaseDirName = "ai";
     public const string ListenersDirName = "listeners";
     public const string BinDirName = "bin";
+    public const string LogsDirName = "logs";
     public const string StateDbName = "state.db";
     public const string HomeOverrideEnvVar = "RHINO_MCP_HOME";
 
@@ -36,6 +37,10 @@ public static class RouterPaths
     public static string ListenersDir => Path.Combine(BaseDir, ListenersDirName);
     public static string StateDbPath => Path.Combine(BaseDir, StateDbName);
     public static string BinDir => Path.Combine(BaseDir, BinDirName);
+
+    // Output of router-spawned child processes that have no window of their own
+    // (the Linux rhino-mcp-host). Created on demand by whoever writes there.
+    public static string LogsDir => Path.Combine(BaseDir, LogsDirName);
 
     public static string RouterExeName =>
         RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "rhino-mcp-router.exe" : "rhino-mcp-router";

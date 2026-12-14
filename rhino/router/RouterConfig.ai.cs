@@ -21,7 +21,8 @@ public record RouterConfig(
     // Per-version path override: point the locator at a custom Rhino (e.g. a
     // from-source debug build) instead of the installed one. Env form is
     // RHINO_MCP_RHINO_EXE_<VERSION> (8/9/WIP); the `--rhino-exe <ver>=<path>`
-    // CLI arg wins. Value is a Rhino.exe (Windows) or a .app bundle (macOS).
+    // CLI arg wins. Value is a Rhino.exe (Windows), a .app bundle (macOS), or
+    // rhino-mcp-host or the folder holding it (Linux).
     public const string RhinoExeEnvPrefix = "RHINO_MCP_RHINO_EXE_";
 
     private static readonly string[] KnownVersions = ["8", "9", "WIP"];
