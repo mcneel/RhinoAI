@@ -196,6 +196,7 @@ internal partial class AIPanelViewModel : IDisposable
             SaveImageCommand save => SaveImage(save.Id),
             SetZoomCommand zoom => SetZoom(zoom.Level),
             OpenSettingsCommand => OpenSettings(),
+            OpenHelpCommand => OpenLink(DocsLinks.CommandHelp),
             OpenUrlCommand open => OpenLink(open.Url),
             ClipboardCommand copy => CopyToClipboard(copy.Text),
             OpenMenuCommand menu => ShowMenu(menu),

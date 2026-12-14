@@ -65,5 +65,10 @@ export function header(ctx: PanelContext): Child {
       { class: 'icon-btn', type: 'button', title: () => t('header.settings'), onClick: () => ctx.send({ type: 'settings.open' }) },
       icon('settings'),
     ),
+    el(
+      'button',
+      { class: 'icon-btn', type: 'button', title: () => t('header.help'), onClick: () => ctx.send({ type: 'help.open' }) },
+      icon('question'),
+    ),
   );
 }
