@@ -21,6 +21,15 @@ public static class SpawnDiagnostics
                 diagnosis = new("rhino_not_installed", fnf.Message);
                 return true;
 
+            // Linux has no Rhino window to check; rhino-mcp-host's own stderr line
+            // and log path are already in the message.
+            case TimeoutException te when OperatingSystem.IsLinux():
+                diagnosis = new(
+                    "startup_timeout",
+                    te.Message + " An unlicensed host does not load RhinoAI: set RHINO_TOKEN in the router's " +
+                    "environment and retry.");
+                return true;
+
             case TimeoutException te:
                 diagnosis = new(
                     "startup_timeout",

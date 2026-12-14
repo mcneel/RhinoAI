@@ -18,6 +18,8 @@ namespace Rhino.AI.Router;
 //          bundle id). First slot launches the .app; later slots share the pid
 //          and ask the existing listener to spawn another doc+listener via
 //          _router_spawn_listener. Leader election happens in SlotStore.Reserve.
+// Linux:   one rhino-mcp-host process per slot, like Windows. The host is a
+//          headless RhinoCore; there is no desktop Rhino on Linux. See LinuxSpawn.
 public class RhinoManager(
     RouterConfig config,
     RhinoControlClient control,
@@ -208,6 +210,35 @@ public class RhinoManager(
                 return store.Get(slotId)!;
             }
 
+            if (OperatingSystem.IsLinux())
+            {
+                int port = store.ReservePort(slotId, ChildPortBase, IsPortListening);
+                log.LogInformation("Spawning rhino-mcp-host for Rhino {Version} as slot '{Slot}' on port {Port} (host: {Host})",
+                    version, slotId, port, rhinoExe);
+                LinuxSpawn.Host host = LinuxSpawn.Start(rhinoExe, slotId, port, PortEnvVar);
+                Process proc = host.Process;
+                switch (WaitForPort(port, TimeSpan.FromSeconds(StartupTimeoutSeconds), proc))
+                {
+                    case WaitResult.Bound:
+                        break;
+                    case WaitResult.ProcessDied:
+                        // Let the stderr reader drain so the host's own diagnosis
+                        // ("set RHINO_TOKEN", "port N is already in use") is captured.
+                        proc.WaitForExit();
+                        throw new TimeoutException(
+                            $"rhino-mcp-host for Rhino {version} (pid {proc.Id}) exited with code {proc.ExitCode} " +
+                            $"before binding port {port}: {host.LastErrorLine ?? "no output"}. Log: {host.LogPath}");
+                    case WaitResult.Timeout:
+                        try { proc.Kill(); } catch { /* best effort */ }
+                        throw new TimeoutException(
+                            $"rhino-mcp-host for Rhino {version} (pid {proc.Id}) did not bind port {port} within " +
+                            $"{StartupTimeoutSeconds}s. Log: {host.LogPath}");
+                }
+                store.MarkReady(slotId, port, proc.Id);
+                log.LogInformation("Slot '{Slot}' ready: pid {Pid}, port {Port}", slotId, proc.Id, port);
+                return store.Get(slotId)!;
+            }
+
             throw new PlatformNotSupportedException($"Unsupported OS: {RuntimeInformation.OSDescription}");
         }
         catch
@@ -309,14 +340,26 @@ public class RhinoManager(
         // for the OS process to actually exit. SIGKILL is reserved for the
         // case where graceful quit doesn't land in time — it's reliable but
         // leaves the TCP listener alive briefly, which races ScanAnnouncements.
-        log.LogInformation("Closing slot '{Slot}' cooperatively (pid {Pid})", slotId, pid);
-        try
+        if (OperatingSystem.IsLinux())
         {
-            await control.QuitAppAsync(child.Endpoint, ct).ConfigureAwait(false);
+            // Headless RhinoCore has no _Exit yet (RH-101337), so _router_quit_app
+            // would only report "Unknown command". rhino-mcp-host treats SIGTERM as
+            // its quit: it disposes RhinoCore and exits 0.
+            log.LogInformation("Closing slot '{Slot}' with SIGTERM (pid {Pid})", slotId, pid);
+            if (!LinuxSpawn.Terminate(pid))
+                log.LogWarning("SIGTERM to slot '{Slot}' (pid {Pid}) was not delivered.", slotId, pid);
         }
-        catch (Exception ex)
+        else
         {
-            log.LogWarning(ex, "Quit-app control call for slot '{Slot}' failed; falling through to kill.", slotId);
+            log.LogInformation("Closing slot '{Slot}' cooperatively (pid {Pid})", slotId, pid);
+            try
+            {
+                await control.QuitAppAsync(child.Endpoint, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                log.LogWarning(ex, "Quit-app control call for slot '{Slot}' failed; falling through to kill.", slotId);
+            }
         }
 
         if (await WaitForProcessExitAsync(pid, TimeSpan.FromSeconds(15), ct).ConfigureAwait(false))
@@ -367,15 +410,48 @@ public class RhinoManager(
             store.Delete(c.SlotId);
             if (c.Pid is not { } pid || pid <= 0) continue;
             if (!killed.Add(pid)) continue;
-            try
-            {
-                Process.GetProcessById(pid).Kill(entireProcessTree: true);
-            }
-            catch (ArgumentException) { /* already exited */ }
-            catch (Exception ex)
-            {
-                log.LogWarning(ex, "Failed to kill pid {Pid} during CloseAll", pid);
-            }
+            if (OperatingSystem.IsLinux()) continue; // stopped together below
+            KillForCloseAll(pid);
+        }
+
+        if (OperatingSystem.IsLinux())
+            CloseAllLinux(killed);
+    }
+
+    // Linux hosts get SIGTERM first so RhinoCore shuts down properly and RhinoAI
+    // cleans up its listener announcement; a killed host leaves both behind. All
+    // hosts stop in parallel, and any still alive after the grace period are killed.
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+    private void CloseAllLinux(IReadOnlyCollection<int> pids)
+    {
+        foreach (int pid in pids)
+            LinuxSpawn.Terminate(pid);
+
+        DateTime deadline = DateTime.UtcNow + LinuxCloseAllGrace;
+        while (DateTime.UtcNow < deadline && pids.Any(IsProcessAlive))
+            Thread.Sleep(100);
+
+        foreach (int pid in pids.Where(IsProcessAlive))
+        {
+            log.LogWarning("rhino-mcp-host pid {Pid} ignored SIGTERM during CloseAll; killing", pid);
+            KillForCloseAll(pid);
+        }
+    }
+
+    // Short enough to fit inside the generic host's shutdown timeout, long enough for
+    // RhinoCore to dispose (well under a second on a warm host).
+    private static readonly TimeSpan LinuxCloseAllGrace = TimeSpan.FromSeconds(10);
+
+    private void KillForCloseAll(int pid)
+    {
+        try
+        {
+            Process.GetProcessById(pid).Kill(entireProcessTree: true);
+        }
+        catch (ArgumentException) { /* already exited */ }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Failed to kill pid {Pid} during CloseAll", pid);
         }
     }
 

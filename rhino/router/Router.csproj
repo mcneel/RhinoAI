@@ -8,16 +8,19 @@
     <Title>Rhino MCP Router</Title>
     <Description>Stdio MCP router that proxies tool calls to one or more Rhino MCP plugin instances. Spawns and manages child Rhinos so Claude Code only ever talks to one stable endpoint.</Description>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RuntimeIdentifiers>win-x64;win-arm64;osx-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>win-x64;win-arm64;osx-arm64;linux-x64;linux-arm64</RuntimeIdentifiers>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' AND $(RuntimeIdentifier.StartsWith('win-'))">
+  <!-- Windows and Linux: framework-dependent, so the router runs on the .NET that Rhino already
+       requires (RollForward lets net8.0 run on a newer major) and any RID cross-publishes without a
+       native toolchain. On Linux, libe_sqlite3.so stays beside the single-file binary. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' AND ($(RuntimeIdentifier.StartsWith('win-')) OR $(RuntimeIdentifier.StartsWith('linux-')))">
     <SelfContained>false</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <RollForward>Major</RollForward>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' AND !$(RuntimeIdentifier.StartsWith('win-'))">
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' AND $(RuntimeIdentifier.StartsWith('osx-'))">
     <PublishAot>true</PublishAot>
     <SelfContained>true</SelfContained>
   </PropertyGroup>

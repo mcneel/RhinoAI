@@ -9,7 +9,9 @@ internal static class RhinoRouterPaths
         string repoRoot = FindRepoRoot();
         string rid = CurrentRid();
         string exe = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "rhino-mcp-router.exe" : "rhino-mcp-router";
-        string pluginOS = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "win" : "osx";
+        string pluginOS =
+            RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "win" :
+            RuntimeInformation.IsOSPlatform(OSPlatform.Linux) ? "linux" : "osx";
         string binRoot = Path.Combine(repoRoot, "rhino", "plugin", "bin", pluginOS);
 
         // Mirrors RhinoAI.csproj: bin/$(PluginOS)/$(Configuration)/router/$(rid)/.
@@ -60,6 +62,10 @@ internal static class RhinoRouterPaths
         if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
         {
             return RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "osx-arm64" : "osx-x64";
+        }
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+        {
+            return RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "linux-arm64" : "linux-x64";
         }
         throw new PlatformNotSupportedException($"Unsupported OS: {RuntimeInformation.OSDescription}");
     }
