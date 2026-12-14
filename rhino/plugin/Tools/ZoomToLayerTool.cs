@@ -13,9 +13,6 @@ internal static class ZoomToLayerTool
         RhinoDoc doc,
         [Description("Layer full path")] string layer)
     {
-        if (doc.IsHeadless)
-            return Failure(ToolError.RH_Doc_Headless);
-
         int idx = doc.Layers.FindByFullPath(layer, RhinoMath.UnsetIntIndex);
 
         if (idx < 0)
@@ -46,12 +43,14 @@ internal static class ZoomToLayerTool
         if (!bb.IsValid)
             return Failure(ToolError.RH_Nothing_Visible, $"No geometry on layer: {layer}");
 
-        RhinoViewport? vp = doc.Views.ActiveView?.ActiveViewport;
+        // A headless document has no view: its camera is the one get_viewport_image shoots from.
+        RhinoViewport? vp = doc.IsHeadless ? HeadlessCamera.Place(doc) : doc.Views.ActiveView?.ActiveViewport;
         if (vp is null)
             return Failure(ToolError.RH_View_NotFound, guidance: "Ask the user to open a viewport");
 
         vp.ZoomBoundingBox(bb);
-        doc.Views.Redraw();
+        if (!doc.IsHeadless)
+            doc.Views.Redraw();
 
         return Success(ContentBlock.CreateText($"Zoomed to {count} object(s) on layer \"{layer}\"."));
     }

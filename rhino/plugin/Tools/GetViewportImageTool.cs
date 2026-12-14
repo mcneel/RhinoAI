@@ -16,7 +16,7 @@ internal static class GetViewportImageTool
 {
 
     [McpServerTool("get_viewport_image", "Capture Viewport Image", false, false)]
-    [Description("Capture the active Rhino viewport as JPG. The view, display mode and camera options apply to this capture only: every capture starts from the user's current view and leaves it unchanged (use set_camera to change what the user sees). Returns the image plus a JSON metadata block describing the camera used, display mode, framed scene bounds, and on-screen object count; use the metadata to diagnose empty/off-screen captures without re-shooting.")]
+    [Description("Capture the active Rhino viewport as JPG; a headless document is captured from its own camera, which set_camera and the zoom tools move. The view, display mode and camera options apply to this capture only: every capture starts from the user's current view and leaves it unchanged (use set_camera to change what the user sees). Returns the image plus a JSON metadata block describing the camera used, display mode, framed scene bounds, and on-screen object count; use the metadata to diagnose empty/off-screen captures without re-shooting.")]
     public static IToolResult GetViewportImage(
         RhinoDoc doc,
         [Description("Image width pixels (default 480) (max 1280) increase sparingly")] int width = 480,
@@ -29,9 +29,6 @@ internal static class GetViewportImageTool
         [Description("Frame this bounding box (max corner). Pair with boxMin.")] Vector3d? boxMax = null,
         [Description("Magnification factor: >1 zoom in, 0<x<1 zoom out. Applied after boxMin/boxMax if both supplied.")] double? zoom = null)
     {
-        if (doc.IsHeadless)
-            return Failure(ToolError.RH_Doc_Headless);
-
         if (width <= 0)
             return Failure(ToolError.BadArgument, $"{nameof(width)} was {width}", $"Pass a {nameof(width)} greater than 0.");
 
@@ -45,6 +42,23 @@ internal static class GetViewportImageTool
         width = coerced.Clamp(nameof(width), width, 1, 1280);
         height = coerced.Clamp(nameof(height), height, 1, 720);
 
+        CaptureOptions options = new(view, displayMode, cameraLocation, target, boxMin, boxMax, zoom);
+        return doc.IsHeadless
+            ? CaptureHeadless(doc, width, height, options, coerced)
+            : CaptureActiveView(doc, width, height, options, coerced);
+    }
+
+    private sealed record CaptureOptions(
+        string? View,
+        string? DisplayMode,
+        Vector3d? CameraLocation,
+        Vector3d? Target,
+        Vector3d? BoxMin,
+        Vector3d? BoxMax,
+        double? Zoom);
+
+    private static IToolResult CaptureActiveView(RhinoDoc doc, int width, int height, CaptureOptions options, Coercions coerced)
+    {
         RhinoView? activeView = doc.Views.ActiveView;
         if (activeView is null)
             return Failure(ToolError.RH_View_NotFound, guidance: "Ask the user to open a viewport");
@@ -58,60 +72,13 @@ internal static class GetViewportImageTool
 
         try
         {
-            if (!String.IsNullOrEmpty(view))
-            {
-                DefinedViewportProjection proj = ParseProjection(view);
-                if (proj == DefinedViewportProjection.None)
-                    return Failure(ToolError.BadArgument, $"Unknown view: {view}");
-
-                vp.SetProjection(proj, null, false);
-            }
-
-            if (!String.IsNullOrEmpty(displayMode))
-            {
-                DisplayModeDescription? mode = FindDisplayMode(displayMode);
-                if (mode is null)
-                    return Failure(ToolError.BadArgument, $"Unknown display mode: {displayMode}");
-
-                vp.DisplayMode = mode;
-            }
-
-            if (cameraLocation is not null)
-                vp.SetCameraLocation((Point3d)cameraLocation, false);
-
-            if (target is not null)
-                vp.SetCameraTarget((Point3d)target, false);
-
-            if (boxMin is null != boxMax is null)
-                return Failure(ToolError.BadArgument, "boxMin and boxMax must be supplied together", "Pass both corners, or neither");
-
-            if (boxMin is not null && boxMax is not null)
-            {
-                BoundingBox bb = new((Point3d)boxMin, (Point3d)boxMax);
-                if (!bb.IsValid)
-                    return Failure(ToolError.BadArgument, "boxMin/boxMax do not form a valid bounding box.");
-
-                vp.ZoomBoundingBox(bb);
-            }
-
-            if (zoom.HasValue)
-            {
-                vp.Magnify(zoom.Value, true);
-
-                double magnified = vp.Camera35mmLensLength;
-                double bounded = coerced.Clamp(
-                    $"the lens length {nameof(zoom)} produced",
-                    magnified,
-                    SetCameraTool.LensMinimum,
-                    SetCameraTool.LensMaximum);
-
-                if (bounded != magnified)
-                    vp.Camera35mmLensLength = bounded;
-            }
+            if (ApplyOptions(vp, options, coerced) is { } failure)
+                return failure;
 
             activeView.Redraw();
 
-            meta = GatherMetadata(activeView, width, height);
+            DisplayPipeline pipeline = activeView.DisplayPipeline;
+            meta = GatherMetadata(doc, vp, width, height, bb => pipeline is not null && pipeline.IsVisible(bb));
 
             // Claude likes to "see" GH script creations, which is made impossible with this check
             // Whilst a GH is open or has components could be checked, other 3rd party plugins may also create phantom objects
@@ -139,11 +106,115 @@ internal static class GetViewportImageTool
             activeView.Redraw();
         }
 
+        return Encode(bitmap, meta, coerced, null);
+    }
+
+    // A headless document has no view to capture: shoot a copy of its camera (HeadlessCamera)
+    // through ViewCaptureSettings, which draws offscreen (Vulkan on Linux, Metal on macOS,
+    // Direct3D on Windows). Adjusting the copy leaves the camera where it was, as above.
+    private static IToolResult CaptureHeadless(RhinoDoc doc, int width, int height, CaptureOptions options, Coercions coerced)
+    {
+        Bitmap? bitmap = null;
+        CaptureMetadata? meta = null;
+        Size size = new(width, height);
+
+        try
+        {
+            using RhinoViewport shot = HeadlessCamera.ShotFrom(doc, size);
+            if (ApplyOptions(shot, options, coerced) is { } failure)
+                return failure;
+
+            // A view's display pipeline fits the near and far planes to the scene before each frame,
+            // and IsVisible tests against them; a viewport without a view has to be fitted here.
+            BoundingBox scene = HeadlessCamera.SceneBounds(doc);
+            if (scene.IsValid)
+                shot.SetClippingPlanes(scene);
+
+            meta = GatherMetadata(doc, shot, width, height, shot.IsVisible);
+
+            using ViewCaptureSettings settings = new();
+            settings.Document = doc;
+            settings.Resolution = 72.0;
+            settings.SetLayout(size, new Rectangle(0, 0, width, height));
+            settings.SetViewport(shot);
+            settings.RasterMode = true;
+            settings.DrawBackground = true;
+            settings.DrawGrid = true;
+            settings.DrawAxis = true;
+            bitmap = ViewCapture.CaptureToBitmap(settings);
+        }
+        catch (Exception ex)
+        {
+            return Failure(ToolError.Exception, ContentBlock.CreateText(SerializeResult(meta)), $"Capture failed: {ex.Message}");
+        }
+
+        return Encode(bitmap, meta, coerced,
+            "Headless capture draws offscreen with the GPU. On Linux it needs a Vulkan driver: on a machine without a GPU, " +
+            "install Mesa's software driver (the mesa-vulkan-drivers package).");
+    }
+
+    // The view, display mode and camera options, applied to the viewport being captured.
+    private static IToolResult? ApplyOptions(RhinoViewport vp, CaptureOptions options, Coercions coerced)
+    {
+        if (!String.IsNullOrEmpty(options.View))
+        {
+            DefinedViewportProjection proj = ParseProjection(options.View);
+            if (proj == DefinedViewportProjection.None)
+                return Failure(ToolError.BadArgument, $"Unknown view: {options.View}");
+
+            vp.SetProjection(proj, null, false);
+        }
+
+        if (!String.IsNullOrEmpty(options.DisplayMode))
+        {
+            DisplayModeDescription? mode = FindDisplayMode(options.DisplayMode);
+            if (mode is null)
+                return Failure(ToolError.BadArgument, $"Unknown display mode: {options.DisplayMode}");
+
+            vp.DisplayMode = mode;
+        }
+
+        if (SetCameraTool.Aim(vp, options.CameraLocation, options.Target) is { } aimFailure)
+            return aimFailure;
+
+        if (options.BoxMin is null != options.BoxMax is null)
+            return Failure(ToolError.BadArgument, "boxMin and boxMax must be supplied together", "Pass both corners, or neither");
+
+        if (options.BoxMin is not null && options.BoxMax is not null)
+        {
+            BoundingBox bb = new((Point3d)options.BoxMin, (Point3d)options.BoxMax);
+            if (!bb.IsValid)
+                return Failure(ToolError.BadArgument, "boxMin/boxMax do not form a valid bounding box.");
+
+            vp.ZoomBoundingBox(bb);
+        }
+
+        if (options.Zoom.HasValue)
+        {
+            vp.Magnify(options.Zoom.Value, true);
+
+            double magnified = vp.Camera35mmLensLength;
+            double bounded = coerced.Clamp(
+                $"the lens length {nameof(options.Zoom).ToLowerInvariant()} produced",
+                magnified,
+                SetCameraTool.LensMinimum,
+                SetCameraTool.LensMaximum);
+
+            if (bounded != magnified)
+                vp.Camera35mmLensLength = bounded;
+        }
+
+        return null;
+    }
+
+    private static IToolResult Encode(Bitmap? bitmap, CaptureMetadata? meta, Coercions coerced, string? failureGuidance)
+    {
         if (bitmap is null)
-            return Failure(ToolError.Failed, ContentBlock.CreateText(SerializeResult(meta)), "Could not capture image");
+            return Failure(ToolError.Failed, ContentBlock.CreateText(SerializeResult(meta)), "Could not capture image", failureGuidance);
 
         using MemoryStream ms = new();
         bitmap.Save(ms, ImageFormat.Jpeg);
+        bitmap.Dispose();
 
         return Success(
             [
@@ -163,11 +234,8 @@ internal static class GetViewportImageTool
         public int TotalObjectCount { get; set; }
     }
 
-    private static CaptureMetadata GatherMetadata(RhinoView activeView, int width, int height)
+    private static CaptureMetadata GatherMetadata(RhinoDoc doc, RhinoViewport vp, int width, int height, Func<BoundingBox, bool> isVisible)
     {
-        RhinoViewport vp = activeView.ActiveViewport;
-        RhinoDoc doc = activeView.Document;
-
         CaptureMetadata meta = new(GetContextTool.SummarizeViewport(vp))
         {
             ImageWidth = width,
@@ -177,7 +245,6 @@ internal static class GetViewportImageTool
         BoundingBox sceneBox = BoundingBox.Empty;
         int total = 0;
         int visible = 0;
-        DisplayPipeline pipeline = activeView.DisplayPipeline;
 
         ObjectEnumeratorSettings settings = new()
         {
@@ -195,7 +262,7 @@ internal static class GetViewportImageTool
                 continue;
             total++;
             sceneBox.Union(bb);
-            if (pipeline is not null && pipeline.IsVisible(bb))
+            if (isVisible(bb))
                 visible++;
         }
 
