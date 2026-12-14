@@ -29,7 +29,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # ubuntu also runs the Linux slot tests (LinuxSpawnTests needs the runner's python3).
+        os: [windows-latest, macos-latest, ubuntu-latest]
 
     runs-on: ${{ matrix.os }}
 
@@ -59,6 +60,8 @@ jobs:
           # net48 is only a target when building on Windows, so the win plugin needs a Windows runner.
           - { os: win, runner: windows-latest }
           - { os: osx, runner: macos-latest }
+          # Linux bundles a framework-dependent router for the runner's architecture.
+          - { os: linux, runner: ubuntu-latest }
 
     runs-on: ${{ matrix.plugin.runner }}
     needs: test
@@ -86,4 +89,10 @@ jobs:
         if: matrix.plugin.os == 'win'
         shell: bash
         run: test -f net48/RhinoAI.rhp && test -f net8.0/RhinoAI.rhp
+        working-directory: rhino/plugin/bin/${{ matrix.plugin.os }}/Release
+
+      - name: Check bundled Linux router
+        if: matrix.plugin.os == 'linux'
+        shell: bash
+        run: test -x router/linux-x64/rhino-mcp-router && test -f router/linux-x64/libe_sqlite3.so
         working-directory: rhino/plugin/bin/${{ matrix.plugin.os }}/Release

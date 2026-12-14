@@ -8,9 +8,11 @@
     <PluginOS Condition="'$(PluginOS)' == ''">osx</PluginOS>
     <RouterRids Condition="'$(RouterRids)' == '' AND '$(PluginOS)' == 'win'">win-x64;win-arm64</RouterRids>
     <RouterRids Condition="'$(RouterRids)' == '' AND '$(PluginOS)' == 'osx'">osx-arm64</RouterRids>
-    <!-- Linux has no default router: the router is NativeAOT, which needs clang and only links
-         for the build host's architecture, and the headless RhinoCore hosts (Rhino.Compute) reach
-         the plug-in over HTTP without it. Pass -p:RouterRids=linux-x64 or linux-arm64 to bundle one. -->
+    <!-- Linux bundles the router for the build machine's architecture, because the rhino3d deb and
+         rpm are built per architecture. The router is framework-dependent there, so pass
+         -p:RouterRids=linux-x64;linux-arm64 to bundle both from one machine. -->
+    <RouterRids Condition="'$(RouterRids)' == '' AND '$(PluginOS)' == 'linux' AND '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'">linux-arm64</RouterRids>
+    <RouterRids Condition="'$(RouterRids)' == '' AND '$(PluginOS)' == 'linux'">linux-x64</RouterRids>
   </PropertyGroup>
 
   <PropertyGroup>

@@ -41,5 +41,9 @@ Any AI assistant that speaks the [Model Context Protocol](https://modelcontextpr
 {{< /cards >}}
 
 <blockquote class="page-note">
+<strong>On Linux?</strong> Rhino runs headless there, and you connect your assistant a little differently. See <a href="linux">Rhino on Linux</a>.
+</blockquote>
+
+<blockquote class="page-note">
 <strong>Other MCP clients work, too.</strong> <a href="https://cursor.com">Cursor</a> and other MCP-capable assistants can point at the same Rhino MCP router.
 </blockquote>
