@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatBytes, formatDuration, formatElapsed, formatTokens, imageLabel, prettyJson, relativeTime, summarize } from './format.ts';
+import { formatBytes, formatDuration, formatElapsed, formatTokens, imageLabel, prettyJson, relativeTime, summarize, timeTaken } from './format.ts';
 
 test('relative time buckets', () => {
   const now = Date.parse('2026-09-03T12:00:00Z');
@@ -27,6 +27,19 @@ test('duration formatting', () => {
   assert.equal(formatDuration(1_260), '1.3s');
   assert.equal(formatDuration(45_000), '45s');
   assert.equal(formatDuration(95_000), '1m 35s');
+  assert.equal(formatDuration(59_600), '1m 0s');
+  assert.equal(formatDuration(119_600), '2m 0s');
+  assert.equal(formatDuration(3_599_600), '1h 0m');
+  assert.equal(formatDuration(3_725_000), '1h 2m');
+});
+
+test('time taken spans a finished turn, and nothing else', () => {
+  const start = '2026-09-03T12:00:00.0000000+00:00';
+  assert.equal(timeTaken(start, '2026-09-03T12:02:14.0000000+00:00'), '2m 14s');
+  assert.equal(timeTaken(start, undefined), null);
+  assert.equal(timeTaken(start, start), null);
+  assert.equal(timeTaken(start, 'not a date'), null);
+  assert.equal(timeTaken('', '2026-09-03T12:02:14Z'), null);
 });
 
 test('elapsed formatting never shows a fraction or a negative', () => {
