@@ -11,6 +11,7 @@
         "program": "/Applications/Rhino 9.app/Contents/MacOS/Rhinoceros",
         "args": [],
         "env": {
+          "RHINO_PLUGIN_PATH": "${workspaceFolder}/rhino/plugin/bin/osx/Debug/RhinoAI.rhp",
           "RHINO_PACKAGE_DIRS": "${workspaceFolder}/rhino/plugin/bin/osx/Debug",
           "RHINO_REPLACE_ASSEMBLIES": "RhinoAI.rhp=${workspaceFolder}/rhino/plugin/bin/osx/Debug/RhinoAI.rhp;RhinoAI.Sdk.dll=${workspaceFolder}/rhino/plugin/bin/osx/Debug/RhinoAI.Sdk.dll"
         }
