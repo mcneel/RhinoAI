@@ -9,7 +9,8 @@ namespace Rhino.AI.Tools;
 /// <summary>
 /// A tool for replacing text in a file.
 /// </summary>
-internal sealed record EditTool() : Tool("edit",
+[Experimental("AI0001")]
+public sealed record EditTool() : Tool("edit",
                                 "Used for replacing an exact piece of text in a file on disk. The old text must appear exactly once in the file",
                                 false,
                                 true,

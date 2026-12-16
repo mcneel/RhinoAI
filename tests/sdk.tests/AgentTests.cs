@@ -4,7 +4,7 @@ using Rhino.AI.Models;
 
 namespace sdk.tests;
 
-internal class AgentTests
+public class AgentTests
 {
 
     private static Rhino.AI.PlugIns.PlugInToken Token => Rhino.AI.PlugIns.PlugInToken.Invalid;

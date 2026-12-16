@@ -5,7 +5,8 @@ using System.Threading.Tasks;
 namespace Rhino.AI;
 
 /// <summary>A Resource inside of an MCP</summary>
-internal interface IResource
+[Experimental("AI0001")]
+public interface IResource
 {
 
     /// <summary>The uri of the resource</summary>
@@ -37,7 +38,8 @@ internal interface IResource
 /// </summary>
 /// <param name="Data"></param>
 /// <param name="Success"></param>
-internal sealed record ResourceReturn(string Data, bool Success)
+[Experimental("AI0001")]
+public sealed record ResourceReturn(string Data, bool Success)
 {
     public static ResourceReturn Failure() => new("", false);
 }
