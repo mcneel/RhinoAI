@@ -17,6 +17,11 @@
       "group": { "kind": "build", "isDefault": true }
     },
     {
+      "label": "build standalone",
+      "args": ["build", "rhino/plugin/RhinoAI.csproj", "-p:IsInRhino=false", "-clp:NoSummary"],
+      "group": "build"
+    },
+    {
       "label": "build router",
       "args": ["build", "rhino/router/Router.csproj", "-clp:NoSummary"],
       "group": "build"

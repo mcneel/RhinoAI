@@ -7,7 +7,8 @@ namespace Rhino.AI;
 /// <summary>
 /// Global User Preferences for AI Models, Agents
 /// </summary>
-internal class UserPreferences
+[Experimental("AI0001")]
+public class UserPreferences
 {
 
     internal static Guid DefaultAgentId { get; } = new("d07df3c4-2c1d-40a1-a90c-7e85f1acae62");

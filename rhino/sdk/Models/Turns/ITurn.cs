@@ -7,7 +7,8 @@ namespace Rhino.AI;
 /// A conversation turn
 /// </summary>
 [JsonConverter(typeof(TurnJsonConverter))]
-internal interface ITurn
+[Experimental("AI0001")]
+public interface ITurn
 {
     
     public string Type { get; }
@@ -62,4 +63,5 @@ internal interface ITurn
 /// <summary>
 /// The originator of the Turn. A <see cref="MessageTurn"/> with <see cref="System"/> is a notice for the person, such as a CLI error, and is never sent to a model; operator instructions are <see cref="SystemTurn"/>.
 /// </summary>
-internal enum RoleType { System, User, Assistant }
+[Experimental("AI0001")]
+public enum RoleType { System, User, Assistant }

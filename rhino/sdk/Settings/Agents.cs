@@ -10,7 +10,8 @@ namespace Rhino.AI;
 /// <summary>
 /// Storage for the current Agents
 /// </summary>
-internal sealed class Agents
+[Experimental("AI0001")]
+public sealed class Agents
 {
 
     [JsonInclude]
@@ -151,4 +152,5 @@ internal sealed class Agents
 
 }
 
-internal enum AgentType { Unknown = 0, Cli, Api, Local }
+[Experimental("AI0001")]
+public enum AgentType { Unknown = 0, Cli, Api, Local }

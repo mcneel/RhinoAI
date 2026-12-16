@@ -15,6 +15,11 @@
     <NoWarn>$(NoWarn);CS2002</NoWarn>
   </PropertyGroup>
 
+  <!-- AI0001: marks the SDK experimental for outside consumers; our own projects are meant to use it. -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);AI0001</NoWarn>
+  </PropertyGroup>
+
   <PropertyGroup>
     <RhinoAIPackageVersion>0.4.0</RhinoAIPackageVersion>
     <Version Condition="'$(IsInRhino)' == 'false'">$(RhinoAIPackageVersion)</Version>

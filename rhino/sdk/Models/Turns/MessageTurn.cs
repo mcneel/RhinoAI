@@ -9,7 +9,8 @@ namespace Rhino.AI;
 /// <summary>
 /// A turn containing a string
 /// </summary>
-internal sealed record MessageTurn :Turn
+[Experimental("AI0001")]
+public sealed record MessageTurn : Turn
 {
 
     public override string Data => string.Join("\n\n", Content.OfType<TextContent>().Select(p => p.Text));
@@ -50,7 +51,8 @@ internal sealed record MessageTurn :Turn
 /// Content for a Message Turn
 /// </summary>
 [JsonConverter(typeof(MessageJsonConverter))]
-internal interface IMessageContent
+[Experimental("AI0001")]
+public interface IMessageContent
 {
     
     /// <summary>A Copy of the content</summary>
@@ -65,7 +67,8 @@ internal interface IMessageContent
 /// Text content
 /// </summary>
 /// <param name="Text">The content</param>
-internal sealed record TextContent(string Text) : IMessageContent
+[Experimental("AI0001")]
+public sealed record TextContent(string Text) : IMessageContent
 {
     public string Type { get; init; } = "text";
     public IMessageContent Copy() => this;
@@ -76,7 +79,8 @@ internal sealed record TextContent(string Text) : IMessageContent
 /// </summary>
 /// <param name="Bytes">The bytes of the image</param>
 /// <param name="MediaType">The image type</param>
-internal sealed record ImageContent(byte[] Bytes, string MediaType) : IMessageContent
+[Experimental("AI0001")]
+public sealed record ImageContent(byte[] Bytes, string MediaType) : IMessageContent
 {
     public string Type { get; init; } = "image";
     public IMessageContent Copy() => new ImageContent([.. Bytes], MediaType);
@@ -87,7 +91,8 @@ internal sealed record ImageContent(byte[] Bytes, string MediaType) : IMessageCo
 /// </summary>
 /// <param name="Uri">The path of the file</param>
 /// <param name="MediaType">The files content</param>
-internal sealed record FileContent(Uri Uri, string MediaType) : IMessageContent
+[Experimental("AI0001")]
+public sealed record FileContent(Uri Uri, string MediaType) : IMessageContent
 {
     public string Type { get; init; } = "file";
     public IMessageContent Copy() => this;

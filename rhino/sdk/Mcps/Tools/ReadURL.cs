@@ -12,7 +12,8 @@ namespace Rhino.AI.Tools;
 /// <summary>
 /// An MCP tool to read a resource(s)
 /// </summary>
-internal sealed record ReadURL(Harness Harness) : Tool("read_url",
+[Experimental("AI0001")]
+public sealed record ReadURL(Harness Harness) : Tool("read_url",
                                 "Used for reading a resource at a URL from the web",
                                 false,
                                 false,

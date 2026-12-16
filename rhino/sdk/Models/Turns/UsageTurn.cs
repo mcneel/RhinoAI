@@ -6,7 +6,8 @@ namespace Rhino.AI;
 /// <summary>
 /// The record of tokens used by the full turn
 /// </summary>
-internal sealed record UsageTurn :Turn
+[Experimental("AI0001")]
+public sealed record UsageTurn : Turn
 {
 
     // Includes cached tokens, which some vendors report separately.
