@@ -1,2 +1,0 @@
-# Acp.Codegen writes LF; keep the checkout LF so a regen on Windows never shows a line-ending diff.
-rhino/acp/src/Generated/*.cs text eol=lf
