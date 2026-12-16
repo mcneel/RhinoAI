@@ -19,3 +19,7 @@ Read @AGENTS.md.
 # Issues
 
 Issues should include as much information as possible that will help a developer reproduce your issue and resolve it. Including your `SystemInfo` is extremely helpful
+
+# Issue Tracking
+
+Issues are tracked by McNeel on YouTrack, here are all of the current issues -> [RhinoAI issues](https://mcneel.myjetbrains.com/youtrack/issues/?q=Subsystem:%20%7BAI:%20Connector%7D%20state:%20-Resolved%20&sort=state&order=desc).
