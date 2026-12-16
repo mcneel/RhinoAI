@@ -10,13 +10,19 @@
       "osx": {
         "program": "${input:derivedDataRoot}/Build/Products/Debug/Rhinoceros.app/Contents/MacOS/Rhinoceros",
         "args": ["-nosplash"],
-        "env": { "RHINO_PACKAGE_DIRS": "${workspaceFolder}/../../../bin/DebugMacRhino/Plug-ins/RhinoAI" }
+        "env": {
+          "RHINO_PACKAGE_DIRS": "${workspaceFolder}/../../../bin/DebugMacRhino/Plug-ins/RhinoAI",
+          "RHINO_REPLACE_ASSEMBLIES": "RhinoAI.rhp=${workspaceFolder}/../../../bin/DebugMacRhino/Plug-ins/RhinoAI/RhinoAI.rhp;RhinoAI.Sdk.dll=${workspaceFolder}/../../../bin/DebugMacRhino/Plug-ins/RhinoAI/RhinoAI.Sdk.dll"
+        }
       },
       "windows": {
         "program": "${workspaceFolder}/../../../bin/Debug/Rhino.exe",
         "targetArchitecture": "x86_64",
         "args": ["/netcore", "/nosplash"],
-        "env": { "RHINO_PACKAGE_DIRS": "${workspaceFolder}/../../../bin/Debug/Plug-ins/RhinoAI" }
+        "env": {
+          "RHINO_PACKAGE_DIRS": "${workspaceFolder}/../../../bin/Debug/Plug-ins/RhinoAI",
+          "RHINO_REPLACE_ASSEMBLIES": "RhinoAI.rhp=${workspaceFolder}/../../../bin/Debug/Plug-ins/RhinoAI/net8.0/RhinoAI.rhp;RhinoAI.Sdk.dll=${workspaceFolder}/../../../bin/Debug/Plug-ins/RhinoAI/net8.0/RhinoAI.Sdk.dll"
+        }
       },
       "cwd": "${workspaceFolder}",
       "stopAtEntry": false,
@@ -26,18 +32,24 @@
       "name": "Rhino 9",
       "type": "coreclr",
       "request": "launch",
-      "preLaunchTask": "build",
+      "preLaunchTask": "build standalone",
       "program": "",
       "osx": {
         "program": "/Applications/Rhino 9.app/Contents/MacOS/Rhinoceros",
         "args": [],
-        "env": { "RHINO_PACKAGE_DIRS": "${workspaceFolder}/rhino/plugin/bin/osx/Debug" }
+        "env": {
+          "RHINO_PACKAGE_DIRS": "${workspaceFolder}/rhino/plugin/bin/osx/Debug",
+          "RHINO_REPLACE_ASSEMBLIES": "RhinoAI.rhp=${workspaceFolder}/rhino/plugin/bin/osx/Debug/RhinoAI.rhp;RhinoAI.Sdk.dll=${workspaceFolder}/rhino/plugin/bin/osx/Debug/RhinoAI.Sdk.dll"
+        }
       },
       "windows": {
         "program": "C:\\Program Files\\Rhino 9\\System\\Rhino.exe",
         "targetArchitecture": "x86_64",
         "args": ["/netcore", "/nosplash"],
-        "env": { "RHINO_PACKAGE_DIRS": "${workspaceFolder}/rhino/plugin/bin/win/Debug" }
+        "env": {
+          "RHINO_PACKAGE_DIRS": "${workspaceFolder}/rhino/plugin/bin/win/Debug",
+          "RHINO_REPLACE_ASSEMBLIES": "RhinoAI.rhp=${workspaceFolder}/rhino/plugin/bin/win/Debug/net8.0/RhinoAI.rhp;RhinoAI.Sdk.dll=${workspaceFolder}/rhino/plugin/bin/win/Debug/net8.0/RhinoAI.Sdk.dll"
+        }
       },
       "cwd": "${workspaceFolder}",
       "stopAtEntry": false,

@@ -5,7 +5,8 @@
       "executablePath": "$(ProjectDir)..\\..\\..\\..\\..\\bin\\$(Configuration)\\Rhino.exe",
       "commandLineArgs": "/netcore /nosplash",
       "environmentVariables": {
-        "RHINO_PACKAGE_DIRS": "$(OutputPath)"
+        "RHINO_PACKAGE_DIRS": "$(OutputPath)",
+        "RHINO_REPLACE_ASSEMBLIES":"RhinoAI.rhp=$(TargetPath);RhinoAI.Sdk.dll=$(TargetDir)RhinoAI.Sdk.dll"
       }
     },
     "Rhino 9 BETA": {
@@ -13,7 +14,8 @@
       "executablePath": "C:\\Program Files\\Rhino 9 BETA\\System\\Rhino.exe",
       "commandLineArgs": "/netcore /nosplash",
       "environmentVariables": {
-        "RHINO_PACKAGE_DIRS": "$(OutputPath)"
+        "RHINO_PACKAGE_DIRS": "$(OutputPath)",
+        "RHINO_REPLACE_ASSEMBLIES":"RhinoAI.rhp=$(TargetPath);RhinoAI.Sdk.dll=$(TargetDir)RhinoAI.Sdk.dll"
       }
     }
   }
