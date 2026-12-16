@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <AssemblyName>rhino-mcp-router</AssemblyName>
     <RootNamespace>Rhino.AI.Router</RootNamespace>
@@ -12,7 +12,7 @@
   </PropertyGroup>
 
   <!-- Windows and Linux: framework-dependent, so the router runs on the .NET that Rhino already
-       requires (RollForward lets net8.0 run on a newer major) and any RID cross-publishes without a
+       requires (RollForward lets net10.0 run on a newer major) and any RID cross-publishes without a
        native toolchain. On Linux, libe_sqlite3.so stays beside the single-file binary. -->
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' AND ($(RuntimeIdentifier.StartsWith('win-')) OR $(RuntimeIdentifier.StartsWith('linux-')))">
     <SelfContained>false</SelfContained>
@@ -53,7 +53,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="8.0.10" />
     <PackageReference Include="SQLitePCLRaw.bundle_winsqlite3" Version="2.1.6" Condition="'$(RouterUsesWinSqlite)' == 'true'" />
-    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.6" Condition="'$(RouterUsesWinSqlite)' != 'true'" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" Condition="'$(RouterUsesWinSqlite)' != 'true'" />
   </ItemGroup>
 
   <ItemGroup>
