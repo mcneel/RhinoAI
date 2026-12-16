@@ -6,7 +6,8 @@ namespace Rhino.AI;
 /// <summary>
 /// The result of a tool
 /// </summary>
-internal sealed record ToolResultTurn :Turn
+[Experimental("AI0001")]
+public sealed record ToolResultTurn : Turn
 {
 
     public string Id { get; }

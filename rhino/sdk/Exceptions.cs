@@ -19,7 +19,8 @@ internal sealed class OverloadedException(string vendor, int statusCode, TimeSpa
     public TimeSpan? RetryAfter { get; } = retryAfter;
 }
 
-internal sealed class PermissionException(string message) : Exception(message) { }
+[Experimental("AI0001")]
+public sealed class PermissionException(string message) : Exception(message) { }
 
 internal sealed class RateLimitedException(string vendor, TimeSpan retryAfter, string reason)
     : HttpRequestException($"{vendor} rejected the request (429): {reason}")

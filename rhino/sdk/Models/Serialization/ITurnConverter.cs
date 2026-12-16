@@ -23,4 +23,5 @@ internal interface ITurnConverter
 
 }
 
-internal readonly record struct RequestSettings(string Model, int MaxOutputTokens, bool IsStreaming, string? Effort);
+[Experimental("AI0001")]
+public readonly record struct RequestSettings(string Model, int MaxOutputTokens, bool IsStreaming, string? Effort);

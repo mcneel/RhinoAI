@@ -2,7 +2,8 @@ using System.Collections.Generic;
 
 namespace Rhino.AI;
 
-internal sealed record ToolCall
+[Experimental("AI0001")]
+public sealed record ToolCall
 {
 
     public ToolTurn Request { get; }

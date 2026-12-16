@@ -11,7 +11,8 @@ namespace Rhino.AI.PlugIns;
 /// <summary>
 /// Registry for PlugIn Tokens. Required for permissions.
 /// </summary>
-internal class PlugInRegistry
+[Experimental("AI0001")]
+public class PlugInRegistry
 {
     // TODO : Instances!
 

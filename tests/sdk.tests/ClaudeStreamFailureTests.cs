@@ -6,7 +6,7 @@ using Rhino.AI.PlugIns;
 
 namespace sdk.tests;
 
-internal class ClaudeStreamFailureTests
+public class ClaudeStreamFailureTests
 {
 
     private static (string, StopReason)[] SignInFailures { get; } =

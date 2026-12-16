@@ -9,7 +9,8 @@ using System.IO;
 namespace Rhino.AI;
 
 /// <summary>An MCP for Rhino Plugins</summary>
-internal sealed class RhinoMcp() : StdioMcp("Rhino", ResolvedRouter)
+[Experimental("AI0001")]
+public sealed class RhinoMcp() : StdioMcp("Rhino", ResolvedRouter)
 {
 
     // '/Users/sykes/Library/Application Support/McNeel/Rhinoceros/ai/bin/rhino-mcp-router'
@@ -35,7 +36,8 @@ internal sealed class RhinoMcp() : StdioMcp("Rhino", ResolvedRouter)
 
 }
 
-internal abstract record RhinoTool :ITool
+[Experimental("AI0001")]
+public abstract record RhinoTool : ITool
 {
     public string Name { get; }
 

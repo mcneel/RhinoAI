@@ -4,7 +4,7 @@ using Rhino.AI.Models;
 
 namespace sdk.tests;
 
-internal class PermissionTests
+public class PermissionTests
 {
     
     private static Rhino.AI.PlugIns.PlugInToken Token => Rhino.AI.PlugIns.PlugInToken.Invalid;

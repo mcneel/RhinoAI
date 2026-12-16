@@ -14,7 +14,8 @@ namespace Rhino.AI;
 /// <summary>
 /// The Agent is the controller of all the AI parts.
 /// </summary>
-internal sealed class Agent
+[Experimental("AI0001")]
+public sealed class Agent
 {
 
     private PlugInToken Token { get; }
@@ -441,7 +442,8 @@ internal sealed class Agent
 /// <summary>
 /// Agent Configuration
 /// </summary>
-internal sealed record AgentConfig
+[Experimental("AI0001")]
+public sealed record AgentConfig
 {
 
     /// <summary>
