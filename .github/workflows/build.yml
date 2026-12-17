@@ -107,3 +107,77 @@ jobs:
           path: rhino/plugin/bin/${{ matrix.plugin.os }}/Release/*.yak
           if-no-files-found: error
           retention-days: 7
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/rhino-8.x'
+    runs-on: macos-latest
+    needs: package
+    permissions:
+      contents: write   # creates tags + releases
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Read plugin version
+        id: ver
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's/.*<RhinoAIPackageVersion>\(.*\)<\/RhinoAIPackageVersion>.*/\1/p' rhino/Directory.Build.props)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=plugin-v$VERSION" >> "$GITHUB_OUTPUT"
+          [[ "$VERSION" == *-* ]] && echo "prerelease=true" >> "$GITHUB_OUTPUT" || echo "prerelease=false" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether release already exists
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.ver.outputs.tag }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release ${{ steps.ver.outputs.tag }} exists - nothing to release."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "New version ${{ steps.ver.outputs.version }} - will release."
+          fi
+
+      - name: Download yak artifacts
+        if: steps.check.outputs.exists == 'false'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: rhino-mcp-platform-R8-*
+          path: dist
+
+      - name: Create GitHub Release (creates tag atomically)
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.ver.outputs.tag }}" \
+            $(find dist -name '*.yak') \
+            --title "Plugin ${{ steps.ver.outputs.version }}" \
+            --target "${{ github.sha }}" \
+            --generate-notes \
+            ${{ steps.ver.outputs.prerelease == 'true' && '--prerelease' || '' }}
+
+      - name: Download yak CLI
+        if: steps.check.outputs.exists == 'false'
+        shell: bash
+        run: |
+          curl -fsSL -o yak https://files.mcneel.com/yak/tools/0.13.0/mac/yak
+          chmod +x yak
+
+      - name: Push packages to PackageManager
+        if: steps.check.outputs.exists == 'false'
+        env:
+          YAK_TOKEN: ${{ secrets.YAK_TOKEN }}
+        shell: bash
+        run: |
+          for pkg in $(find dist -name '*.yak'); do
+            echo "Pushing $pkg"
+            ./yak push "$pkg"
+          done
