@@ -61,7 +61,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "register router with claude",
-      "program": "${workspaceFolder}/rhino/router/bin/Debug/net8.0/rhino-mcp-router.dll",
+      "program": "${workspaceFolder}/rhino/router/bin/Debug/net10.0/rhino-mcp-router.dll",
       "cwd": "${workspaceFolder}/rhino/router",
       "stopAtEntry": false,
       "console": "integratedTerminal"
