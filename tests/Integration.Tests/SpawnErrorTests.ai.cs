@@ -3,8 +3,7 @@ using Rhino.AI.Integration.Tests.Harness;
 namespace Rhino.AI.Integration.Tests;
 
 // Exercises the error branches of spawn_slot. These don't need a real Rhino —
-// the version-resolution step in RhinoLocator throws FileNotFoundException for
-// any string the locator doesn't recognise, which the tool maps to a structured
+// the router maps any version it can't resolve to an installed Rhino to a structured
 // `rhino_not_installed` payload before any process is launched.
 [TestFixture]
 internal sealed class SpawnErrorTests : SharedRouterFixture

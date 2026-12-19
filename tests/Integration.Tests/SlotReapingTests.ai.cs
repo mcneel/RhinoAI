@@ -3,7 +3,7 @@ using Rhino.AI.Integration.Tests.Harness;
 
 namespace Rhino.AI.Integration.Tests;
 
-// Slot rows in the SQLite registry are intent, not liveness — RhinoManager
+// Slot rows in the SQLite registry are intent, not liveness: the router
 // probes pid + port on every list_slots call and prunes dead rows. These tests
 // pin down the reaping behaviour by killing the Rhino out from under the router
 // and asserting that list_slots no longer reports the slot.

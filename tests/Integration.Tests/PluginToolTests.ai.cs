@@ -88,11 +88,10 @@ internal sealed class PluginToolTests : SharedRouterFixture
                     doc.Objects.AddLine(Line(Point3d(i, 0, 0), Point3d(i, 1, 0)))
                 """)));
 
-        ReturnResult result = await _router.CallToolAsync("set_selection", Args.Of(
+        string text = await _router.CallToolTextAsync("set_selection", Args.Of(
             ("slot", (object?)_slot),
             ("layer", "this-layer-does-not-exist")));
 
-        string? text = result.Payload?.GetString();
         Assert.That(text, Does.Contain("Selected 0 object(s)"));
         Assert.That(text, Does.Contain("Layer not found"));
     }

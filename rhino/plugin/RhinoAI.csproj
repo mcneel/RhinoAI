@@ -9,8 +9,7 @@
     <RouterRids Condition="'$(RouterRids)' == '' AND '$(PluginOS)' == 'win'">win-x64;win-arm64</RouterRids>
     <RouterRids Condition="'$(RouterRids)' == '' AND '$(PluginOS)' == 'osx'">osx-arm64</RouterRids>
     <!-- Linux bundles the router for the build machine's architecture, because the rhino3d deb and
-         rpm are built per architecture. The router is framework-dependent there, so pass
-         -p:RouterRids=linux-x64;linux-arm64 to bundle both from one machine. -->
+         rpm are built per architecture. Bundling both (-p:RouterRids=linux-x64%3Blinux-arm64) needs a C cross toolchain for the other one, because SQLite is compiled into the Linux router. -->
     <RouterRids Condition="'$(RouterRids)' == '' AND '$(PluginOS)' == 'linux' AND '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'">linux-arm64</RouterRids>
     <RouterRids Condition="'$(RouterRids)' == '' AND '$(PluginOS)' == 'linux'">linux-x64</RouterRids>
   </PropertyGroup>
@@ -49,7 +48,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../sdk/sdk.csproj" />
-    <Compile Include="../router/RouterPaths.ai.cs" Link="RouterPaths.ai.cs" />
     <Compile Include="../../../../../version.cs" Condition="'$(IsInRhino)' == 'true'">
       <Link>Properties\version.cs</Link>
     </Compile>
@@ -111,12 +109,40 @@
   </Target>
 
   <Target Name="BundleRouter" AfterTargets="Build" Condition="'$(TargetFramework)' == 'net8.0' AND '$(RouterRids)' != ''">
+    <PropertyGroup>
+      <_RouterCrateDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'router'))</_RouterCrateDir>
+      <_RouterProfileArgument Condition="'$(Configuration)' == 'Release'">--release</_RouterProfileArgument>
+      <_RouterProfileDir Condition="'$(Configuration)' == 'Release'">release</_RouterProfileDir>
+      <_RouterProfileDir Condition="'$(Configuration)' != 'Release'">debug</_RouterProfileDir>
+    </PropertyGroup>
+
     <ItemGroup>
-      <_RouterRid Include="$([MSBuild]::Unescape($(RouterRids)))" />
+      <_RouterRid Include="$([MSBuild]::Unescape($(RouterRids)))" Exe="rhino-mcp-router" />
+      <_RouterRid Triple="aarch64-apple-darwin" Condition="'%(Identity)' == 'osx-arm64'" />
+      <_RouterRid Triple="x86_64-pc-windows-msvc" Exe="rhino-mcp-router.exe" Condition="'%(Identity)' == 'win-x64'" />
+      <_RouterRid Triple="aarch64-pc-windows-msvc" Exe="rhino-mcp-router.exe" Condition="'%(Identity)' == 'win-arm64'" />
+      <_RouterRid Triple="x86_64-unknown-linux-gnu" Condition="'%(Identity)' == 'linux-x64'" />
+      <_RouterRid Triple="aarch64-unknown-linux-gnu" Condition="'%(Identity)' == 'linux-arm64'" />
     </ItemGroup>
-    <Exec Command="dotnet publish Router.csproj -c $(Configuration) -r %(_RouterRid.Identity) -p:IsInRhino=$(IsInRhino) -p:UseSharedCompilation=false -o &quot;$(PluginOutputDir)/router/%(_RouterRid.Identity)&quot; --nologo" WorkingDirectory="$(MSBuildProjectDirectory)/../router" />
-    <RemoveDir Directories="@(_RouterRid->'$(PluginOutputDir)/router/%(Identity)/rhino-mcp-router.dsym')" />
-    <Delete Files="@(_RouterRid->'$(PluginOutputDir)/router/%(Identity)/rhino-mcp-router.pdb')" />
+    <Error Condition="'%(_RouterRid.Triple)' == ''" Text="RouterRids names %(_RouterRid.Identity), which has no Rust target. Use osx-arm64, win-x64, win-arm64, linux-x64 or linux-arm64." />
+
+    <Exec Command="cargo --version" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="low" StandardErrorImportance="low" EchoOff="true">
+      <Output TaskParameter="ExitCode" PropertyName="_CargoOnPathExitCode" />
+    </Exec>
+    <PropertyGroup>
+      <_RouterCargo Condition="'$(_CargoOnPathExitCode)' == '0'">cargo</_RouterCargo>
+      <_RouterCargo Condition="'$(_RouterCargo)' == '' AND '$(OS)' == 'Windows_NT'">$(USERPROFILE)\.cargo\bin\cargo.exe</_RouterCargo>
+      <_RouterCargo Condition="'$(_RouterCargo)' == '' AND '$(OS)' != 'Windows_NT'">$(HOME)/.cargo/bin/cargo</_RouterCargo>
+    </PropertyGroup>
+    <Error Condition="'$(_RouterCargo)' != 'cargo' AND !Exists('$(_RouterCargo)')" Text="Building the router needs cargo, which is neither on PATH nor at $(_RouterCargo). Install Rust from https://rustup.rs, or pass -p:RouterRids= to build the plug-in without the router." />
+
+    <Exec Command="&quot;$(_RouterCargo)&quot; build --locked --bin rhino-mcp-router --target %(_RouterRid.Triple) $(_RouterProfileArgument) --target-dir &quot;$(_RouterCrateDir)target&quot;" WorkingDirectory="$(_RouterCrateDir)" EnvironmentVariables="RHINO_MCP_ROUTER_VERSION=$(RhinoAIPackageVersion)" />
+
+    <ItemGroup>
+      <_StaleRouterPayload Include="$(PluginOutputDir)/router/%(_RouterRid.Identity)/**" Exclude="$(PluginOutputDir)/router/%(_RouterRid.Identity)/%(_RouterRid.Exe)" />
+    </ItemGroup>
+    <Delete Files="@(_StaleRouterPayload)" />
+    <Copy SourceFiles="$(_RouterCrateDir)target/%(_RouterRid.Triple)/$(_RouterProfileDir)/%(_RouterRid.Exe)" DestinationFolder="$(PluginOutputDir)/router/%(_RouterRid.Identity)" SkipUnchangedFiles="true" />
   </Target>
 
 </Project>

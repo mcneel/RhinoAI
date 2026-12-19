@@ -17,7 +17,7 @@ public sealed class RhinoMcpRouter : IAsyncDisposable
 
     public HashSet<string> OpenedSlots { get; } = new();
 
-    // Mirrors RouterPaths.ListenersDir on the router side. Tests can drop
+    // Mirrors RouterPaths.ListenersDir (plugin) and HomePaths::listeners (router) under RHINO_MCP_HOME. Tests can drop
     // *.json announcement files here to simulate a user-started Rhino.
     public string ListenersDir => Path.Combine(_isolatedTempDir, "ai", "listeners");
 
@@ -60,17 +60,20 @@ public sealed class RhinoMcpRouter : IAsyncDisposable
         return string.Concat(result.Content.OfType<TextContentBlock>().Select(t => t.Text));
     }
 
-    // Typed view of the router's ReturnResult envelope. Bypass: get_viewport_image
-    // returns binary content blocks, not the envelope — use CallToolTextAsync for it.
+    // The router puts its envelope in content[0] and appends the plugin's other blocks unchanged after it.
     public async Task<ReturnResult> CallToolAsync(
         string toolName,
         Dictionary<string, object?>? arguments = null,
         CancellationToken ct = default)
     {
-        string json = await CallToolTextAsync(toolName, arguments, ct);
-        return JsonSerializer.Deserialize<ReturnResult>(json)
+        CallToolResult result = await Client.CallToolAsync(toolName, arguments, cancellationToken: ct);
+        if (result.Content.FirstOrDefault() is not TextContentBlock envelope)
+        {
+            throw new InvalidOperationException($"Tool '{toolName}' returned no envelope text block.");
+        }
+        return JsonSerializer.Deserialize<ReturnResult>(envelope.Text)
             ?? throw new InvalidOperationException(
-                $"Tool '{toolName}' returned a null ReturnResult envelope: {json}");
+                $"Tool '{toolName}' returned a null ReturnResult envelope: {envelope.Text}");
     }
 
     public async ValueTask DisposeAsync()

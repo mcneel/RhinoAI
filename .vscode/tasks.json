@@ -23,7 +23,10 @@
     },
     {
       "label": "build router",
-      "args": ["build", "rhino/router/Router.csproj", "-clp:NoSummary"],
+      "command": "cargo",
+      "args": ["build"],
+      "options": { "cwd": "${workspaceFolder}/rhino/router" },
+      "problemMatcher": [],
       "group": "build"
     },
     {
@@ -72,9 +75,9 @@
     {
       "label": "register router with claude",
       "dependsOn": "build router",
-      "command": "claude mcp remove rhino-mcp-router-dev 2>/dev/null; claude mcp add rhino-mcp-router-dev \"${workspaceFolder}/rhino/router/bin/Debug/net10.0/rhino-mcp-router\" -- --default-version BETA",
+      "command": "claude mcp remove rhino-mcp-router-dev 2>/dev/null; claude mcp add rhino-mcp-router-dev \"${workspaceFolder}/rhino/router/target/debug/rhino-mcp-router\" -- --default-version BETA",
       "windows": {
-        "command": "claude mcp remove rhino-mcp-router-dev 2>$null; claude mcp add rhino-mcp-router-dev \"${workspaceFolder}/rhino/router/bin/Debug/net10.0/rhino-mcp-router.exe\" -- --default-version BETA"
+        "command": "claude mcp remove rhino-mcp-router-dev 2>$null; claude mcp add rhino-mcp-router-dev \"${workspaceFolder}/rhino/router/target/debug/rhino-mcp-router.exe\" -- --default-version BETA"
       },
       "problemMatcher": []
     },

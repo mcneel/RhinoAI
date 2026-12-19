@@ -29,7 +29,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ubuntu also runs the Linux slot tests (LinuxSpawnTests needs the runner's python3).
         os: [windows-latest, macos-latest, ubuntu-latest]
 
     runs-on: ${{ matrix.os }}
@@ -44,12 +43,21 @@ jobs:
             8.0.x
             10.0.x
 
+      - name: Setup Rust
+        run: rustup component add clippy
+
       - name: Build router
-        run: dotnet build rhino/router/Router.csproj --configuration Release
+        working-directory: rhino/router
+        run: cargo build --locked
+
+      - name: Lint router
+        working-directory: rhino/router
+        run: cargo clippy --locked --all-targets --features test-rig -- -D warnings
 
       # tests/Integration.Tests is intentionally excluded
       - name: Test router
-        run: dotnet test tests/Router.Tests/Router.Tests.csproj --configuration Release --verbosity normal
+        working-directory: rhino/router
+        run: cargo test --locked --features test-rig
 
       - name: Test server
         run: dotnet test tests/Server.Tests/Server.Tests.csproj --configuration Release --verbosity normal
@@ -60,10 +68,10 @@ jobs:
       matrix:
         plugin:
           # net48 is only a target when building on Windows, so the win plugin needs a Windows runner.
-          - { os: win, runner: windows-latest }
-          - { os: osx, runner: macos-latest }
-          # Linux bundles a framework-dependent router for the runner's architecture.
-          - { os: linux, runner: ubuntu-latest }
+          - { os: win, runner: windows-latest, rust-targets: x86_64-pc-windows-msvc aarch64-pc-windows-msvc }
+          - { os: osx, runner: macos-latest, rust-targets: aarch64-apple-darwin }
+          # Linux bundles the router for the runner's architecture.
+          - { os: linux, runner: ubuntu-latest, rust-targets: x86_64-unknown-linux-gnu }
 
     runs-on: ${{ matrix.plugin.runner }}
     needs: test
@@ -77,6 +85,9 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+
+      - name: Setup Rust
+        run: rustup target add ${{ matrix.plugin.rust-targets }}
 
       # Restore first so the generated NuGet props exist when the build evaluates.
       - name: Restore plugin
@@ -96,5 +107,5 @@ jobs:
       - name: Check bundled Linux router
         if: matrix.plugin.os == 'linux'
         shell: bash
-        run: test -x router/linux-x64/rhino-mcp-router && test -f router/linux-x64/libe_sqlite3.so
+        run: test -x router/linux-x64/rhino-mcp-router
         working-directory: rhino/plugin/bin/${{ matrix.plugin.os }}/Release
