@@ -52,7 +52,7 @@ internal sealed record TurnToolPatchEvent(string TurnId, string CallId, PanelToo
 internal sealed record TurnImageEvent(string TurnId, PanelImage Image) : PanelEvent;
 internal sealed record TurnNoticeEvent(string TurnId, string BlockId, string Level, string Text) : PanelEvent;
 internal sealed record TurnUsageEvent(string TurnId, PanelUsage Usage) : PanelEvent;
-internal sealed record TurnEndEvent(string TurnId, string Status, string? Error) : PanelEvent;
+internal sealed record TurnEndEvent(string TurnId, string Status, string CompletedAt, string? Error) : PanelEvent;
 internal sealed record QuestionEvent(PanelQuestion Question) : PanelEvent;
 internal sealed record QuestionClearEvent(string Id) : PanelEvent;
 internal sealed record PermissionEvent(PanelPermission Permission) : PanelEvent;

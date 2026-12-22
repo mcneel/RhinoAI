@@ -1,6 +1,6 @@
 import { bind, each, el, onCleanup, when } from '../core/dom.js';
 import type { Child } from '../core/dom.js';
-import { clockTime, formatTokens, relativeTime } from '../state/format.js';
+import { formatTokens, timeTaken } from '../state/format.js';
 import { replyText } from '../state/reply.js';
 import { t } from '../i18n/t.js';
 import type { BlockView, TurnView } from '../state/store.js';
@@ -110,14 +110,15 @@ const NOTICE_TONE = { info: '', warn: ' warn', error: ' err' } as const;
 
 function turnFooter(ctx: PanelContext, turn: TurnView): Child {
   const usage = () => turn.usage();
+  const took = () => timeTaken(turn.startedAt, turn.completedAt());
   return el(
     'footer',
     { class: 'turn-foot' },
-    el('span', { class: 'when', title: () => clockTime(turn.startedAt), text: () => relativeTime(turn.startedAt) }),
+    when(() => took() !== null, () => el('span', { class: 'when', text: () => took() ?? '' })),
     when(
       () => usage() !== null,
       () => [
-        el('span', { class: 'sep', text: '·' }),
+        when(() => took() !== null, () => el('span', { class: 'sep', text: '·' })),
         el('span', {
           // Tokens only. A running cost turns every prompt into a purchase decision, which is not
           // the relationship we want the user to have with the panel.
