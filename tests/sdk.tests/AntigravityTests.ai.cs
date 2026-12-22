@@ -211,6 +211,44 @@ public class AntigravityTests
     public void SignInStatus(int exitCode, string output, object expected)
         => Assert.That(AntigravitySignIn.ReadStatus(exitCode, output), Is.EqualTo(expected));
 
+    [TestCase("""echo '{"jsonrpc":"2.0","id":2,"result":{}}'""", typeof(CliSignInResult.SignedIn))]
+    [TestCase("""echo '{"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"Access denied"}}'""", typeof(CliSignInResult.Failed))]
+    [TestCase("exit 1", typeof(CliSignInResult.Failed))]
+    [TestCase("exec sleep 30", typeof(CliSignInResult.TimedOut))]
+    [Platform(Exclude = "Win", Reason = "The stand-in for agy is a shell script.")]
+    [CancelAfter(20_000)]
+    public async Task SignInUsesTheBrowserMethod(string answer, Type expected, CancellationToken token)
+    {
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("antigravity-sign-in-");
+        try
+        {
+            string agy = Path.Combine(folder.FullName, "agy");
+            File.WriteAllText(agy, $$$"""
+                #!/bin/sh
+                [ "$*" = "acp" ] || exit 2
+                read -r hello
+                echo 'not json'
+                echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}'
+                read -r request
+                echo "$request" > request.json
+                {{{answer}}}
+                read -r end
+                """);
+            File.SetUnixFileMode(agy, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+            CliSignInResult result = await new AntigravitySignIn(agy, folder.FullName).SignInAsync(token, TimeSpan.FromSeconds(3));
+
+            Assert.That(result, Is.TypeOf(expected));
+            JsonObject request = Json(File.ReadAllText(Path.Combine(folder.FullName, "request.json")));
+            Assert.That(request["method"]!.GetValue<string>(), Is.EqualTo("authenticate"));
+            Assert.That(request["params"]!["methodId"]!.GetValue<string>(), Is.EqualTo("oauth-personal"));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Test]
     public void UsageReadsTheWeeklyLimit()
     {
