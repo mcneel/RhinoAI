@@ -22,8 +22,8 @@ internal sealed class CloseSlotTests : SharedRouterFixture
         Assert.That(result.Payload, Is.Null);
     }
 
-    // The advertised envelope promises null fields are omitted. The source-gen
-    // policy is pinned by Router.Tests/ReturnResultTests; this end-to-end version
+    // The advertised envelope promises null fields are omitted. The router's
+    // envelopes_never_carry_null_members test pins that; this end-to-end version
     // catches the orthogonal failure mode of something downstream (MCP SDK
     // transport, content-block wrap) re-introducing the null fields.
     [Test]

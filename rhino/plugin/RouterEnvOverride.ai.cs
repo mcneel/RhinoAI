@@ -2,9 +2,8 @@ namespace Rhino.AI;
 using Rhino.UI;
 
 // One router env override the Connect dialog's Advanced tab exposes. The router
-// runs as a separate AOT binary, so its env-var names can't be shared as
-// constants: the EnvVars strings here MUST match what Rhino.AI.Router.RouterConfig
-// and RouterPaths read.
+// is a separate Rust binary, so its env-var names can't be shared as
+// constants: the EnvVars strings here MUST match what rhino/router/src/config.ai.rs reads.
 internal sealed record RouterEnvOverride(IReadOnlyList<string> EnvVars, string Label, string Default, string Help)
 {
     // A trimmed value that differs from the default is a real override worth
@@ -32,8 +31,7 @@ internal sealed record RouterEnvOverride(IReadOnlyList<string> EnvVars, string L
         new(["RHINO_MCP_RHINO_EXE_9", "RHINO_MCP_RHINO_EXE_WIP"], Localization.LocalizeString("Rhino 9/WIP path", 250), "",
             Localization.LocalizeString("Custom Rhino.exe / .app to launch for version 9 and WIP, which resolve to one build.", 251)),
         // RHINO_MCP_HOME is deliberately NOT exposed: it's a shared contract read
-        // independently by the router and the plugin (RouterPaths is linked into
-        // both). Setting it in this env block reaches only the router, so the
+        // independently by the router and the plugin. Setting it in this env block reaches only the router, so the
         // listener-announcement dir diverges from where the plugin writes and
         // adoption silently breaks. It must be set globally for both or not at all.
     ];

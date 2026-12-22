@@ -1,0 +1,114 @@
+[package]
+name = "rhino-mcp-router"
+version = "0.5.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Stdio MCP router that proxies agent tool calls to Rhino instances running the RhinoAI plugin"
+publish = false
+build = "build.rs"
+autobins = false
+autotests = false
+autoexamples = false
+autobenches = false
+
+[package.metadata.provenance]
+drafted-by = "AI coding agent"
+note = "Files named *.ai.rs were drafted by an AI coding agent and want closer review before they are trusted."
+build-shim = "build.rs only includes build.ai.rs: cargo names the build script crate after the file stem, and a stem may not contain a dot."
+
+[lib]
+name = "rhino_mcp_router"
+path = "src/lib.ai.rs"
+
+[[bin]]
+name = "rhino-mcp-router"
+path = "src/main.ai.rs"
+doc = false
+
+[[bin]]
+name = "fake-rhino"
+path = "rig/fake_rhino/main.ai.rs"
+required-features = ["test-rig"]
+doc = false
+test = false
+bench = false
+
+[[bin]]
+name = "batter"
+path = "rig/batter/main.ai.rs"
+required-features = ["test-rig"]
+doc = false
+test = false
+bench = false
+
+[[test]]
+name = "e2e"
+path = "tests/e2e.ai.rs"
+required-features = ["test-rig"]
+
+[features]
+test-rig = []
+
+[dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["arbitrary_precision"] }
+ureq = { version = "=3.6.0", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rusqlite = { version = "=0.30.0" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rusqlite = { version = "=0.30.0", features = ["bundled"] }
+
+[target.'cfg(windows)'.dependencies]
+rusqlite = { version = "=0.30.0", features = ["winsqlite3"] }
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
+    # Nothing imports it, but windows-sys only defines CreateProcessW when its SECURITY_ATTRIBUTES parameter type is enabled.
+    "Win32_Security",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "=1.1.6", features = ["process"] }
+
+[build-dependencies]
+serde_json = { version = "=1.0.157", features = ["arbitrary_precision"] }
+
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+undocumented_unsafe_blocks = "deny"
+cast_possible_truncation = "deny"
+cast_sign_loss = "deny"
+cast_possible_wrap = "deny"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "unwind"

@@ -1,0 +1,1584 @@
+[
+  {
+    "name": "close_doc",
+    "title": "Close Document",
+    "description": "Close the current Rhino document. If path is given, save to that .3dm path first; otherwise discard unsaved changes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Optional absolute .3dm path to save to before closing. Omit to close without saving."
+        }
+      }
+    },
+    "annotations": {
+      "title": "Close Document",
+      "readOnlyHint": false,
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "g1_apply_graph",
+    "title": "Apply GH1 Graph",
+    "description": "Place sliders + components and wire them in one call. References between objects use caller-supplied 'key' strings; the tool returns the key→Guid map. Failures in any step do not abort the rest; results report per-step status. Wire src/dst use the same selector semantics as 'g1_connect'.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "sliders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "min": {
+                "type": "number"
+              },
+              "value": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "type": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "key",
+              "min",
+              "value",
+              "max",
+              "type",
+              "x",
+              "y"
+            ]
+          },
+          "description": "Sliders to place: {Key, Min, Value, Max, Type, Name?, X, Y}. Type ∈ 'float'|'int'|'even'|'odd'."
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "selector": {
+                "type": "string"
+              },
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "key",
+              "selector",
+              "x",
+              "y"
+            ]
+          },
+          "description": "Components to place: {Key, Selector, X, Y}. Selector is a Guid (preferred — avoids name ambiguity) or component Name."
+        },
+        "wires": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "srcKey": {
+                "type": "string"
+              },
+              "src": {
+                "type": "string"
+              },
+              "dstKey": {
+                "type": "string"
+              },
+              "dst": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "srcKey",
+              "src",
+              "dstKey",
+              "dst"
+            ]
+          },
+          "description": "Wires to create: {SrcKey, Src, DstKey, Dst}. Keys must match a slider or component key above."
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution at the end."
+        },
+        "replace": {
+          "type": "boolean",
+          "description": "If true (the default), sources already wired into a destination input before this call are removed first. Wires added within this same call accumulate. Pass false to add alongside everything."
+        },
+        "includeDeprecated": {
+          "type": "boolean",
+          "description": "Also match obsolete/hidden components by name (a Guid always works). Default false."
+        }
+      },
+      "required": [
+        "sliders",
+        "components",
+        "wires"
+      ]
+    },
+    "annotations": {
+      "title": "Apply GH1 Graph",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g1_clear_canvas",
+    "title": "Clear GH1 Canvas",
+    "description": "Remove every object from the active GH1 canvas. Destructive — requires confirm=true.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "confirm": {
+          "type": "boolean",
+          "description": "Must be true to actually wipe the canvas. Defaults to false as a safety guard."
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution after clearing. Set false to batch multiple operations and solve once at the end."
+        }
+      }
+    },
+    "annotations": {
+      "title": "Clear GH1 Canvas",
+      "readOnlyHint": false,
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "g1_connect",
+    "title": "Connect GH1 Wire",
+    "description": "Wire an output parameter to an input parameter on the active GH1 canvas. 'src' and 'dst' may be a numeric index or a Name/NickName. For pure params (e.g. a slider) pass '' or '0'.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "src_id": {
+          "type": "string",
+          "description": "Guid of the source IGH_DocumentObject."
+        },
+        "src": {
+          "type": "string",
+          "description": "Output identifier: numeric index, output Name, or output NickName. Use '' or '0' for pure params."
+        },
+        "dst_id": {
+          "type": "string",
+          "description": "Guid of the destination IGH_DocumentObject."
+        },
+        "dst": {
+          "type": "string",
+          "description": "Input identifier: numeric index, input Name, or input NickName. Use '' or '0' for pure params."
+        },
+        "replace": {
+          "type": "boolean",
+          "description": "If true (the default), any sources already wired into the destination input are removed first, so this becomes its only wire. Pass false to add alongside them."
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution after wiring. Set false to batch multiple operations and solve once at the end."
+        }
+      },
+      "required": [
+        "src_id",
+        "src",
+        "dst_id",
+        "dst"
+      ]
+    },
+    "annotations": {
+      "title": "Connect GH1 Wire",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g1_connect_many",
+    "title": "Connect GH1 Wires (Batch)",
+    "description": "Wire multiple output→input connections in one call. Same selector semantics as 'g1_connect' (numeric index or Name/NickName; '' or '0' for pure params). A failed wire does not stop later ones; per-wire results are returned. solve runs once at the end.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "wires": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "srcId": {
+                "type": "string"
+              },
+              "src": {
+                "type": "string"
+              },
+              "dstId": {
+                "type": "string"
+              },
+              "dst": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "srcId",
+              "src",
+              "dstId",
+              "dst"
+            ]
+          },
+          "description": "Array of {SrcId, Src, DstId, Dst} wire descriptors."
+        },
+        "replace": {
+          "type": "boolean",
+          "description": "If true (the default), sources already wired into a destination input before this call are removed first. Wires added within this same call accumulate. Pass false to add alongside everything."
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution after wiring. Set false to batch further."
+        }
+      },
+      "required": [
+        "wires"
+      ]
+    },
+    "annotations": {
+      "title": "Connect GH1 Wires (Batch)",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g1_delete_component",
+    "title": "Delete GH1 Component",
+    "description": "Delete a Grasshopper component on the active GH1 canvas.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "selector": {
+          "type": "string",
+          "description": "Component instance Guid "
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution after removing."
+        }
+      },
+      "required": [
+        "selector"
+      ]
+    },
+    "annotations": {
+      "title": "Delete GH1 Component",
+      "readOnlyHint": false,
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "g1_describe_component",
+    "title": "Describe GH1 Component",
+    "description": "Look up a Grasshopper component by name and return its category, description, and input/output parameter list. Useful before placing or wiring components. Ignores obsolete/hidden unless includeDeprecated.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Component name as it appears in the component library (e.g. 'Number Slider', 'Addition'), case-insensitive, or a component Guid from an ambiguous-name reply."
+        },
+        "includeDeprecated": {
+          "type": "boolean",
+          "description": "Include obsolete/hidden components (e.g. legacy scripting). Default false."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "annotations": {
+      "title": "Describe GH1 Component",
+      "readOnlyHint": true,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g1_get_canvas_graph",
+    "title": "Get GH1 Canvas Graph",
+    "description": "Return a structured snapshot of the active GH1 canvas: objects (with messages, inputs/outputs and optional volatile data summaries) and wires between them.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "include_data": {
+          "type": "boolean",
+          "description": "Include per-param volatile data summaries (branches/items/sample)."
+        },
+        "sample_size": {
+          "type": "integer",
+          "description": "How many items to include in each data sample."
+        }
+      }
+    },
+    "annotations": {
+      "title": "Get GH1 Canvas Graph",
+      "readOnlyHint": true,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g1_place_component",
+    "title": "Place GH1 Component",
+    "description": "Place a Grasshopper component onto the active GH1 canvas. 'selector' may be a Guid (proxy id) or a component name. Matches obsolete/hidden by name only when includeDeprecated is true (a Guid always works); ambiguous names return candidates.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "selector": {
+          "type": "string",
+          "description": "Component Guid (proxy id) or component Name (case-insensitive)."
+        },
+        "x": {
+          "type": "integer",
+          "description": "Canvas X position in pixels."
+        },
+        "y": {
+          "type": "integer",
+          "description": "Canvas Y position in pixels."
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution after placing. Set false to batch multiple operations and solve once at the end."
+        },
+        "includeDeprecated": {
+          "type": "boolean",
+          "description": "Also match obsolete/hidden components by name (a Guid always works). Default false."
+        }
+      },
+      "required": [
+        "selector"
+      ]
+    },
+    "annotations": {
+      "title": "Place GH1 Component",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g1_place_slider",
+    "title": "Place GH1 Number Slider",
+    "description": "Place a Number Slider on the active GH1 canvas with the given range and current value. type: 'float' | 'int' | 'even' | 'odd'.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "number",
+          "description": "Minimum slider value."
+        },
+        "value": {
+          "type": "number",
+          "description": "Initial slider value."
+        },
+        "max": {
+          "type": "number",
+          "description": "Maximum slider value."
+        },
+        "x": {
+          "type": "integer",
+          "description": "Canvas X position in pixels."
+        },
+        "y": {
+          "type": "integer",
+          "description": "Canvas Y position in pixels."
+        },
+        "type": {
+          "type": "string",
+          "description": "Slider accuracy: 'float', 'int', 'even', or 'odd'."
+        },
+        "name": {
+          "type": "string",
+          "description": "Optional NickName for the slider."
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution after placing. Set false to batch multiple operations and solve once at the end."
+        }
+      },
+      "required": [
+        "min",
+        "value",
+        "max"
+      ]
+    },
+    "annotations": {
+      "title": "Place GH1 Number Slider",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g1_search_components",
+    "title": "Search GH1 Components",
+    "description": "Search the Grasshopper component library. The query is split into words, each matched case-insensitively against Name, NickName, Description, Category and SubCategory, so 'XY plane' finds 'World XY'. Components carrying every word are returned; if none do, the components carrying the most words are. Exact name matches rank first, then names carrying every word. Optional exact-match category/subcategory filters. Excludes obsolete/hidden unless includeDeprecated. Returns up to 'limit' matches.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "One or more words to look for, e.g. 'divide curve' or 'circle'. Case-insensitive."
+        },
+        "category": {
+          "type": "string",
+          "description": "Optional exact-match category filter (e.g. 'Maths', 'Params')."
+        },
+        "subcategory": {
+          "type": "string",
+          "description": "Optional exact-match subcategory filter (e.g. 'Operators')."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Maximum number of results to return."
+        },
+        "includeDeprecated": {
+          "type": "boolean",
+          "description": "Include obsolete/hidden components (e.g. legacy scripting). Default false."
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "annotations": {
+      "title": "Search GH1 Components",
+      "readOnlyHint": true,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g1_solve_graph",
+    "title": "Solve GH1 Graph",
+    "description": "Solves the active Grasshopper 1 canvas and reads back {Solved, Objects, Reported, Statuses[]}: every component that raised a warning or error, with its messages. Solved is true only when no component raised either. zoom_views controls whether Rhino viewports zoom to the new preview: true=always, false=never, null=auto (zoom only when nothing was previewed before the solve).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "zoom_views": {
+          "type": "boolean",
+          "description": "Auto-zoom every Rhino viewport to the GH preview after solving. true=always, false=never, null=zoom only when nothing was visible pre-solve."
+        }
+      }
+    },
+    "annotations": {
+      "title": "Solve GH1 Graph",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g1_start",
+    "title": "Start Grasshopper 1",
+    "description": "Opens the Grasshopper 1 editor (the Grasshopper command) with a document on its canvas. The g1_ tools work on Grasshopper 1; Grasshopper 2 has its own g2_ tools.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "title": "Start Grasshopper 1",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g2_apply_graph",
+    "title": "Apply GH2 Graph",
+    "description": "Place sliders + components and wire them in one call on the active GH2 canvas. References between objects use caller-supplied 'key' strings; the tool returns the key→Guid map. Failures in any step do not abort the rest; results report per-step status. Wire src/dst use the same selector semantics as 'g2_connect'. When solve=true (the default) it also solves at the end and reads the result back, returning the same solve summary as g2_solve_canvas: {Solved, Phase, Errors, Warnings, Diagnostics[]}, where each diagnostic is {Id, Name, Nickname, Level (Remark|Warning|Error|Fault), Message}. Solved is true only when the solution completed with no Error or Fault; read the Diagnostics back to see which components failed and why.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "sliders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "min": {
+                "type": "number"
+              },
+              "value": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "decimals": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "key",
+              "min",
+              "value",
+              "max",
+              "decimals",
+              "x",
+              "y"
+            ]
+          },
+          "description": "Sliders to place: {Key, Min, Value, Max, Decimals, Name?, X, Y}. Decimals: 0..12."
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "selector": {
+                "type": "string"
+              },
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "key",
+              "selector",
+              "x",
+              "y"
+            ]
+          },
+          "description": "Components to place: {Key, Selector, X, Y}. Selector is a Guid (preferred) or component Name."
+        },
+        "wires": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "srcKey": {
+                "type": "string"
+              },
+              "src": {
+                "type": "string"
+              },
+              "dstKey": {
+                "type": "string"
+              },
+              "dst": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "srcKey",
+              "src",
+              "dstKey",
+              "dst"
+            ]
+          },
+          "description": "Wires to create: {SrcKey, Src, DstKey, Dst}. Keys must match a slider or component key above."
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution at the end."
+        },
+        "replace": {
+          "type": "boolean",
+          "description": "If true (the default), sources already wired into a destination input before this call are removed first. Wires added within this same call accumulate. Pass false to add alongside everything."
+        },
+        "includeDeprecated": {
+          "type": "boolean",
+          "description": "Also match obsolete/hidden components by name (a Guid always works). Default false."
+        }
+      },
+      "required": [
+        "sliders",
+        "components",
+        "wires"
+      ]
+    },
+    "annotations": {
+      "title": "Apply GH2 Graph",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g2_clear_canvas",
+    "title": "Clear GH2 Canvas",
+    "description": "Remove every object from the active GH2 canvas. Destructive — requires confirm=true.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "confirm": {
+          "type": "boolean",
+          "description": "Must be true to actually wipe the canvas. Defaults to false as a safety guard."
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution after clearing."
+        }
+      }
+    },
+    "annotations": {
+      "title": "Clear GH2 Canvas",
+      "readOnlyHint": false,
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "g2_connect",
+    "title": "Connect GH2 Wire",
+    "description": "Wire an output parameter to an input parameter on the active GH2 canvas. 'src' and 'dst' may be a numeric index or a Name/UserName. For pure params (e.g. a slider) pass '' or '0'.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "src_id": {
+          "type": "string",
+          "description": "Guid of the source IDocumentObject."
+        },
+        "src": {
+          "type": "string",
+          "description": "Output identifier: numeric index, output Name, or UserName. Use '' or '0' for pure params."
+        },
+        "dst_id": {
+          "type": "string",
+          "description": "Guid of the destination IDocumentObject."
+        },
+        "dst": {
+          "type": "string",
+          "description": "Input identifier: numeric index, input Name, or UserName. Use '' or '0' for pure params."
+        },
+        "replace": {
+          "type": "boolean",
+          "description": "If true (the default), any sources already wired into the destination input are removed first, so this becomes its only wire. Pass false to add alongside them."
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution after wiring. Set false to batch multiple operations and solve once at the end."
+        }
+      },
+      "required": [
+        "src_id",
+        "src",
+        "dst_id",
+        "dst"
+      ]
+    },
+    "annotations": {
+      "title": "Connect GH2 Wire",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g2_connect_many",
+    "title": "Connect GH2 Wires (Batch)",
+    "description": "Wire multiple output→input connections in one call on the active GH2 canvas. Same selector semantics as 'g2_connect'. A failed wire does not stop later ones; per-wire results are returned. solve runs once at the end.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "wires": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "srcId": {
+                "type": "string"
+              },
+              "src": {
+                "type": "string"
+              },
+              "dstId": {
+                "type": "string"
+              },
+              "dst": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "srcId",
+              "src",
+              "dstId",
+              "dst"
+            ]
+          },
+          "description": "Array of {SrcId, Src, DstId, Dst} wire descriptors."
+        },
+        "replace": {
+          "type": "boolean",
+          "description": "If true (the default), sources already wired into a destination input before this call are removed first. Wires added within this same call accumulate. Pass false to add alongside everything."
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution after wiring. Set false to batch further."
+        }
+      },
+      "required": [
+        "wires"
+      ]
+    },
+    "annotations": {
+      "title": "Connect GH2 Wires (Batch)",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g2_delete_component",
+    "title": "Delete a GH2 Component",
+    "description": "Delete a GH2 component on the active canvas.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "selector": {
+          "type": "string",
+          "description": "Component instance guid"
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution after removing."
+        }
+      },
+      "required": [
+        "selector"
+      ]
+    },
+    "annotations": {
+      "title": "Delete a GH2 Component",
+      "readOnlyHint": false,
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "g2_describe_component",
+    "title": "Describe GH2 Component",
+    "description": "Look up a GH2 component by name and return its chapter, info, and input/output parameter list. Useful before placing or wiring components. Ignores obsolete/hidden unless includeDeprecated.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Component name as it appears in the component library (e.g. 'Slider', 'Addition'), case-insensitive, or a component Guid from an ambiguous-name reply."
+        },
+        "includeDeprecated": {
+          "type": "boolean",
+          "description": "Include obsolete/hidden components (e.g. legacy scripting). Default false."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "annotations": {
+      "title": "Describe GH2 Component",
+      "readOnlyHint": true,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g2_get_canvas_graph",
+    "title": "Get GH2 Canvas Graph",
+    "description": "Return a structured snapshot of the active GH2 canvas: objects (with messages, inputs/outputs and optional volatile data summaries) and wires between them.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "include_data": {
+          "type": "boolean",
+          "description": "Include per-param volatile data summaries (branches/items/sample)."
+        },
+        "sample_size": {
+          "type": "integer",
+          "description": "How many items to include in each data sample."
+        }
+      }
+    },
+    "annotations": {
+      "title": "Get GH2 Canvas Graph",
+      "readOnlyHint": true,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g2_place_component",
+    "title": "Place GH2 Component",
+    "description": "Place a GH2 component onto the active canvas. 'selector' may be a Guid (proxy id) or a component name. Matches obsolete/hidden by name only when includeDeprecated is true (a Guid always works); ambiguous names return candidates.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "selector": {
+          "type": "string",
+          "description": "Component Guid (proxy id) or component Name (case-insensitive)."
+        },
+        "x": {
+          "type": "integer",
+          "description": "Canvas X position in pixels."
+        },
+        "y": {
+          "type": "integer",
+          "description": "Canvas Y position in pixels."
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution after placing. Set false to batch multiple operations and solve once at the end."
+        },
+        "includeDeprecated": {
+          "type": "boolean",
+          "description": "Also match obsolete/hidden components by name (a Guid always works). Default false."
+        }
+      },
+      "required": [
+        "selector"
+      ]
+    },
+    "annotations": {
+      "title": "Place GH2 Component",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g2_place_slider",
+    "title": "Place GH2 Number Slider",
+    "description": "Place a Number Slider on the active GH2 canvas with the given range and current value.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "number",
+          "description": "Minimum slider value."
+        },
+        "value": {
+          "type": "number",
+          "description": "Initial slider value."
+        },
+        "max": {
+          "type": "number",
+          "description": "Maximum slider value."
+        },
+        "x": {
+          "type": "integer",
+          "description": "Canvas X position in pixels."
+        },
+        "y": {
+          "type": "integer",
+          "description": "Canvas Y position in pixels."
+        },
+        "decimals": {
+          "type": "integer",
+          "description": "Number of decimal places (0 for integer behavior). Range: 0..12."
+        },
+        "name": {
+          "type": "string",
+          "description": "Optional UserName for the slider."
+        },
+        "solve": {
+          "type": "boolean",
+          "description": "If true, trigger a new solution after placing. Set false to batch multiple operations and solve once at the end."
+        }
+      },
+      "required": [
+        "min",
+        "value",
+        "max"
+      ]
+    },
+    "annotations": {
+      "title": "Place GH2 Number Slider",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g2_search_components",
+    "title": "Search GH2 Components",
+    "description": "Search the GH2 component library. The query is split into words, each matched case-insensitively against Name, Info, Chapter and Section, so 'XY plane' finds 'World XY'. Components carrying every word are returned; if none do, the components carrying the most words are. Exact name matches rank first, then names carrying every word. Optional exact-match chapter/section filters. Excludes obsolete/hidden unless includeDeprecated. Returns up to 'limit' matches.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "One or more words to look for, e.g. 'divide curve' or 'circle'. Case-insensitive."
+        },
+        "category": {
+          "type": "string",
+          "description": "Optional exact-match chapter filter (e.g. 'Maths', 'Params')."
+        },
+        "subcategory": {
+          "type": "string",
+          "description": "Optional exact-match section filter (e.g. 'Operators')."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Maximum number of results to return."
+        },
+        "includeDeprecated": {
+          "type": "boolean",
+          "description": "Include obsolete/hidden components (e.g. legacy scripting). Default false."
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "annotations": {
+      "title": "Search GH2 Components",
+      "readOnlyHint": true,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g2_solve_canvas",
+    "title": "Solve GH2 Canvas",
+    "description": "Solves the active GH2 canvas and reads back per-component diagnostics. Returns {Solved, Phase, Errors, Warnings, Diagnostics[]}. Each diagnostic is {Id, Name, Nickname, Level (Remark|Warning|Error|Fault), Message}. Solved is true only when the solution completed with no Error or Fault. Use this to see exactly which components failed and why, then fix them.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "title": "Solve GH2 Canvas",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "g2_start",
+    "title": "Start Grasshopper 2",
+    "description": "Opens the Grasshopper 2 editor (the G2 command). The g2_ tools work on Grasshopper 2; Grasshopper 1 has its own g1_ tools.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "title": "Start Grasshopper 2",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "get_commands",
+    "title": "List Rhino Commands",
+    "description": "Discover Rhino command names available to run_command. Returns English names from all registered plugins (including those not yet loaded). Use filter to narrow the list before calling run_command.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "string",
+          "description": "Substring filter (case-insensitive). Strongly recommended — unfiltered results can exceed 1000 commands."
+        }
+      }
+    },
+    "annotations": {
+      "title": "List Rhino Commands",
+      "readOnlyHint": true,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "get_context",
+    "title": "Get Context Snapshot",
+    "description": "One round-trip grounding snapshot of current state: the active-doc selection (ids/types/layers), the active viewport (name + camera summary), a doc summary (object and layer counts, model units, absolute tolerance), and one Grasshopper summary per version (Version 'GH1' or 'GH2', each with component/wire counts when that canvas is open). Read-only; pulls everything you need to orient before acting, and never opens a canvas that is not already open.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "title": "Get Context Snapshot",
+      "readOnlyHint": true,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "get_selection",
+    "title": "Get Selection",
+    "description": "Return all currently selected objects in Rhino.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "title": "Get Selection",
+      "readOnlyHint": true,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "get_viewport_image",
+    "title": "Capture Viewport Image",
+    "description": "Capture the active Rhino viewport as JPG; a headless document is captured from its own camera, which set_camera and the zoom tools move. The view, display mode and camera options apply to this capture only: every capture starts from the user's current view and leaves it unchanged (use set_camera to change what the user sees). Returns the image plus a JSON metadata block describing the camera used, display mode, framed scene bounds, and on-screen object count; use the metadata to diagnose empty/off-screen captures without re-shooting.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "description": "Image width pixels (default 480) (max 1280) increase sparingly"
+        },
+        "height": {
+          "type": "integer",
+          "description": "Image height pixels (default 270) (max 720) increase sparingly"
+        },
+        "view": {
+          "type": "string",
+          "description": "Standard view: top, bottom, left, right, front, back, perspective"
+        },
+        "displayMode": {
+          "type": "string",
+          "description": "Display mode by English name: Wireframe, Shaded, Rendered, Ghosted, X-Ray, Technical, Artistic, Pen, Monochrome, Arctic, Raytraced"
+        },
+        "cameraLocation": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "description": "Camera position {x,y,z}"
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "description": "Camera look-at point {x,y,z}"
+        },
+        "boxMin": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "description": "Frame this bounding box (min corner). Pair with boxMax. Replaces zoom — agent supplies what to frame, tool computes how far back to stand."
+        },
+        "boxMax": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "description": "Frame this bounding box (max corner). Pair with boxMin."
+        },
+        "zoom": {
+          "type": "number",
+          "description": "Magnification factor: >1 zoom in, 0<x<1 zoom out. Applied after boxMin/boxMax if both supplied."
+        }
+      }
+    },
+    "annotations": {
+      "title": "Capture Viewport Image",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "list_objects",
+    "title": "List Document Objects",
+    "description": "List objects in the active document. Filter by name, layer, or geometry type. Pure query — does not change selection or viewport.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Object names to match"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Layer full path"
+        },
+        "geometryType": {
+          "type": "string",
+          "description": "Filter by type: point, pointset, curve, surface, brep, mesh, annotation, light, block"
+        },
+        "includeHidden": {
+          "type": "boolean",
+          "description": "Include hidden objects (default false)"
+        },
+        "includeLocked": {
+          "type": "boolean",
+          "description": "Include locked objects (default true)"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Maximum number of objects to return (default 1000)"
+        }
+      }
+    },
+    "annotations": {
+      "title": "List Document Objects",
+      "readOnlyHint": true,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "manage_plugin_commands",
+    "title": "Manage Plugin Commands",
+    "description": "Give the user a reusable Rhino command. After every call the new or changed command is usable immediately. Use this when the user wants to create a reusable tool ('create me a command', 'make me a tool for this').",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "add | update | delete"
+        },
+        "commandName": {
+          "type": "string",
+          "description": "Command name the user will type in Rhino, Letters, digits and underscores only, no spaces."
+        },
+        "script": {
+          "type": "string",
+          "description": "C# source for the command. Required for add and update. Use `__rhino_doc__` as the document handle, as with run_csharp."
+        },
+        "svg": {
+          "type": "string",
+          "description": "Optional Icon if adding or updating a command (recommended)"
+        }
+      },
+      "required": [
+        "action",
+        "commandName"
+      ]
+    },
+    "annotations": {
+      "title": "Manage Plugin Commands",
+      "readOnlyHint": false,
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "open_doc",
+    "title": "Open / Import Document",
+    "description": "Import a .3dm (or other supported) file into the current document. Headless — no dialogs. Optionally clear the document first to make this behave like an open-in-place.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path to the file to import"
+        },
+        "clearFirst": {
+          "type": "boolean",
+          "description": "If true, delete all objects in the current document before importing"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "annotations": {
+      "title": "Open / Import Document",
+      "readOnlyHint": false,
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "run_command",
+    "title": "Run Rhino Command",
+    "description": "Execute any Rhino command string and return command window output. Example: \"_Box 0,0,0 10,10,10 _Enter\"",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "Rhino command string to execute"
+        }
+      },
+      "required": [
+        "command"
+      ]
+    },
+    "annotations": {
+      "title": "Run Rhino Command",
+      "readOnlyHint": false,
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "run_csharp",
+    "title": "Run C# Script",
+    "description": "Execute a C# script (top-level statements) on this document and return its stdout and stderr. `__rhino_doc__` (type `RhinoDoc`) is the document handle; use it instead of `RhinoDoc.ActiveDoc`. Print results with `Console.WriteLine`: `RhinoApp.WriteLine` goes to Rhino's command line and is not returned. Reference assemblies with `#r \"Name\"` lines at the very top. `using System;`, `System.Linq` and `System.Collections.Generic` are added if missing. An uncaught exception fails the call and returns its message.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "script": {
+          "type": "string",
+          "description": "Script"
+        }
+      },
+      "required": [
+        "script"
+      ]
+    },
+    "annotations": {
+      "title": "Run C# Script",
+      "readOnlyHint": false,
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "run_python",
+    "title": "Run Python Script",
+    "description": "Execute a Python 3 script targeted at this slot's document. The script editor injects `__rhino_doc__` — use it as your document handle. Do NOT trust `scriptcontext.doc` or `rhinoscriptsyntax` calls.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "script": {
+          "type": "string",
+          "description": "Script"
+        }
+      },
+      "required": [
+        "script"
+      ]
+    },
+    "annotations": {
+      "title": "Run Python Script",
+      "readOnlyHint": false,
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "save_doc",
+    "title": "Save Document",
+    "description": "Write the current document to the given .3dm path. Headless — no dialogs. Overwrites any existing file at the path.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path to write the .3dm file to"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "annotations": {
+      "title": "Save Document",
+      "readOnlyHint": false,
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "set_camera",
+    "title": "Set Camera",
+    "description": "Set the active viewport camera. Any subset of position, target, up vector, lens length, projection, or framing bounding-box may be supplied.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "location": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "description": "Camera position {x,y,z}"
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "description": "Camera look-at point {x,y,z}"
+        },
+        "up": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "description": "Camera up vector {x,y,z}"
+        },
+        "lensLength": {
+          "type": "number",
+          "description": "35mm-equivalent lens length (perspective only)"
+        },
+        "projection": {
+          "type": "string",
+          "description": "Projection: 'parallel' or 'perspective'"
+        },
+        "boxMin": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "description": "Frame this bounding box (min corner). Pair with boxMax. Applied last so it dominates location/target if both supplied."
+        },
+        "boxMax": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "description": "Frame this bounding box (max corner). Pair with boxMin."
+        }
+      }
+    },
+    "annotations": {
+      "title": "Set Camera",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "set_layer_material",
+    "title": "Set Layer Material",
+    "description": "Set the render material on a layer. Accepts diffuse color, transparency, and gloss. Optionally also sets the layer display color.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "layer": {
+          "type": "string",
+          "description": "Layer full path"
+        },
+        "color": {
+          "type": "string",
+          "description": "Diffuse color hex like '#FF0000' or known color name"
+        },
+        "transparency": {
+          "type": "number",
+          "description": "Transparency 0.0 (opaque) to 1.0 (fully transparent)"
+        },
+        "gloss": {
+          "type": "number",
+          "description": "Glossiness 0.0 (matte) to 1.0 (mirror)"
+        },
+        "applyToLayerColor": {
+          "type": "boolean",
+          "description": "Also apply color as the layer display (wireframe) color"
+        }
+      },
+      "required": [
+        "layer"
+      ]
+    },
+    "annotations": {
+      "title": "Set Layer Material",
+      "readOnlyHint": false,
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "set_selection",
+    "title": "Set Selection",
+    "description": "Select objects by filter (IDs, names, layer, geometry type). Clears existing selection.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Object GUIDs"
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Object names"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Layer full path — selects all objects on layer"
+        },
+        "geometryType": {
+          "type": "string",
+          "description": "Filter by type: point, pointset, curve, surface, brep, mesh, annotation, light, block"
+        }
+      }
+    },
+    "annotations": {
+      "title": "Set Selection",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "zoom_to_layer",
+    "title": "Zoom To Layer",
+    "description": "Zoom the active viewport to fit all objects on a layer (full path).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "layer": {
+          "type": "string",
+          "description": "Layer full path"
+        }
+      },
+      "required": [
+        "layer"
+      ]
+    },
+    "annotations": {
+      "title": "Zoom To Layer",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "zoom_to_object",
+    "title": "Zoom To Object",
+    "description": "Zoom the active viewport to fit one or more objects by GUID.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Object GUIDs to zoom to"
+        }
+      },
+      "required": [
+        "ids"
+      ]
+    },
+    "annotations": {
+      "title": "Zoom To Object",
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  }
+]

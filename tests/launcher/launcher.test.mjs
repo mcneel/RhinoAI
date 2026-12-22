@@ -352,7 +352,7 @@ test("non-zero child exit code propagates verbatim", { skip: !isSupported }, () 
 
 // --- integration: real router (CI only, gated on RHINO_MCP_TEST_ROUTER_DIR) ---
 //
-// CI publishes rhino/router/Router.csproj for the host rid and points this env
+// CI builds rhino/router with cargo for the host and points this env
 // var at the publish output. We stage that into a fake yak tree, spawn the
 // launcher, send a real initialize JSON-RPC frame, and assert the router
 // replies with its serverInfo on stdout — proves end-to-end stdio pass-through
@@ -380,9 +380,6 @@ test("integration: real router answers initialize over stdio", { skip: !(isSuppo
   env = { ...env, RHINO_MCP_HOME: join(tmp, "mcp-home") };
   const routerDir = join(pkgRoot, "9.0", "Rhino-MCP-Platform", "0.0.1-test", "router", isLinux ? LINUX_RID : RID);
   mkdirSync(routerDir, { recursive: true });
-  // Copy the whole publish output: .NET single-file/AOT still ships sidecar
-  // files (.pdb, *.deps.json on framework-dependent, etc.) we don't care to
-  // enumerate.
   cpSync(publishDir, routerDir, { recursive: true });
 
   const initMsg = JSON.stringify({
@@ -394,7 +391,7 @@ test("integration: real router answers initialize over stdio", { skip: !(isSuppo
 
   // Two stdio hazards we have to dodge:
   //  - spawnSync's `input` closes stdin the instant the bytes land, and the
-  //    .NET MCP host can see EOF before it has flushed the initialize response.
+  //    router may see EOF before it has flushed the initialize response.
   //  - On win-arm64 in CI we observed the launcher exiting before its own
   //    process.stdout pipe to this test had drained: the router did process
   //    the initialize (visible in stderr) but the response never reached us.

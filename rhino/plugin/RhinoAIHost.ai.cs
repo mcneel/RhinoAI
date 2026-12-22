@@ -261,11 +261,8 @@ internal static class RhinoAIHost
             WriteAnnouncement(port);
     }
 
-    // Drop a one-shot announcement into <temp>/rhino-mcp-listeners/ so a router
-    // running on this machine can discover and adopt this listener without us
-    // having to know whether one is up. The router consumes (probes + deletes)
-    // the file on its next scan; if no router ever sees it, temp sweep collects
-    // it eventually. See router's RhinoManager.ScanAnnouncements.
+    // Announce this listener in RouterPaths.ListenersDir so a router on this machine can adopt it without us knowing whether one is up.
+    // Routers keep live announcements and delete stale ones; see rhino/router/src/app/slots/refresh.ai.rs.
     private static void WriteAnnouncement(int port)
     {
         if (KillSwitch.NoMCP) return;
@@ -294,7 +291,7 @@ internal static class RhinoAIHost
     // MCPStart restart) drop a one-shot tombstone so a running router prunes the
     // slot promptly and reports a user close as such, not a crash. Best-effort:
     // if no router ever reads it, the router's own port probe reaps the slot.
-    // Filename MUST match the router's RhinoManager departure handling.
+    // Filename MUST match ListenerFileName in rhino/router/src/domain/listener_file.ai.rs.
     private static void WriteDeparture(int port)
     {
         if (KillSwitch.NoMCP) return;
@@ -319,8 +316,6 @@ internal static class RhinoAIHost
         }
     }
 
-    // Shared with the router via the linked RouterPaths source file, so the
-    // drop-dir contract has one owner and can't drift between the two assemblies.
     private static string ListenerDropDir() => Rhino.AI.Router.RouterPaths.ListenersDir;
 
     // Stop the listener bound to the given port and close its associated doc

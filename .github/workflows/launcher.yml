@@ -51,21 +51,36 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Setup .NET
-        if: matrix.rid != ''
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Publish router (${{ matrix.rid }})
-        if: matrix.rid != ''
+      - name: Install Rust if missing
         shell: bash
-        run: dotnet publish rhino/router/Router.csproj -c Release -r ${{ matrix.rid }} -o "$GITHUB_WORKSPACE/published-router"
+        run: |
+          if command -v cargo >/dev/null; then
+            exit 0
+          fi
+          case "$RUNNER_ARCH" in
+            ARM64) arch=aarch64 ;;
+            *) arch=x86_64 ;;
+          esac
+          if [ "$RUNNER_OS" = Windows ]; then
+            curl --proto '=https' --tlsv1.2 -sSfL -o "$RUNNER_TEMP/rustup-init.exe" "https://static.rust-lang.org/rustup/dist/$arch-pc-windows-msvc/rustup-init.exe"
+            "$RUNNER_TEMP/rustup-init.exe" -y --profile minimal --no-modify-path
+            echo "$USERPROFILE\\.cargo\\bin" >> "$GITHUB_PATH"
+          else
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Build router (${{ matrix.rid }})
+        shell: bash
+        working-directory: rhino/router
+        run: |
+          cargo build --locked --release --bin rhino-mcp-router
+          mkdir -p "$GITHUB_WORKSPACE/published-router"
+          cp target/release/rhino-mcp-router${{ runner.os == 'Windows' && '.exe' || '' }} "$GITHUB_WORKSPACE/published-router/"
 
       - name: Run launcher tests
         working-directory: tests/launcher
         shell: bash
         env:
-          # Unset on ubuntu so the real-router integration test is skipped.
-          RHINO_MCP_TEST_ROUTER_DIR: ${{ matrix.rid != '' && format('{0}/published-router', github.workspace) || '' }}
+          RHINO_MCP_TEST_ROUTER_DIR: ${{ github.workspace }}/published-router
         run: node --test
