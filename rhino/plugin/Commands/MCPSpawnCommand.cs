@@ -31,6 +31,10 @@ public class MCPSpawnCommand : Command
             return Result.Failure;
         }
 
+        // Auto-load can already be serving the router's port, and a restart would cancel the calls the router has already sent.
+        if (RhinoAIHost.TryGetPortFor(doc, out int current) && current == port)
+            return Result.Success;
+
         try
         {
             return RhinoAIHost.StartOrRestart(doc, port) ? Result.Success : Result.Failure;
