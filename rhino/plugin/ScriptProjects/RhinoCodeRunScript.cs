@@ -3,6 +3,7 @@ using System.Text;
 
 using Rhino.AI.Tools;
 using Rhino.Runtime.Code;
+using Rhino.Runtime.Code.Diagnostics;
 using Rhino.Runtime.Code.Execution;
 using Rhino.Runtime.Code.Languages;
 
@@ -34,10 +35,7 @@ internal class RhinoCodeRunScript : IRhinoCodeRunner
         
         SourceCode source = new(spec, script);
         if (!source.TryCreateCode(out Code code))
-        {
-            string guidance = string.Join(", ", code.Diagnostics.Select(d => d.Message)); // TODO : Line/column
-            return Failure(ToolError.Failed, "Could not create code from the supplied script.", guidance);
-        }
+            return Failure(ToolError.Failed, "Could not create code from the supplied script.", Describe(code.Diagnostics));
 
         using MemoryStream output = new();
         using MemoryStream errors = new();
@@ -56,6 +54,10 @@ internal class RhinoCodeRunScript : IRhinoCodeRunner
         {
             code.Run(context);
         }
+        catch (ExecuteException ex) when (ex.InnerException is CompileException compile)
+        {
+            return Failure(ToolError.BadArgument, "The script did not compile.", Describe(compile.Diagnosis));
+        }
         catch (Exception ex)
         {
             thrown = ex.Message;
@@ -71,5 +73,17 @@ internal class RhinoCodeRunScript : IRhinoCodeRunner
         return Success(
             new { stdout, stderr },
             stderr.Length > 0 ? "The script wrote to stderr but ran to completion" : null);
+    }
+
+    private static string Describe(IEnumerable<Diagnostic> diagnostics)
+        => string.Join("\n", diagnostics.Select(Describe));
+
+    private static string Describe(Diagnostic diagnostic)
+    {
+        string where = diagnostic.HasReference
+            ? $"({diagnostic.Reference.Position.LineNumber},{diagnostic.Reference.Position.ColumnNumber}): "
+            : "";
+        string id = diagnostic.HasId ? $" {diagnostic.Id}" : "";
+        return $"{where}{diagnostic.Severity.ToString().ToLowerInvariant()}{id}: {diagnostic.Message}";
     }
 }
