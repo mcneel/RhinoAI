@@ -79,7 +79,7 @@ public class PlugInRegistry
         => AIInstances.Registry.Permissions.TryGetValue(token, out PlugInPermission? permission) && permission.Allowed;
 
     // RhinoCode is users running their own scripts (see Rhino3DProjectServer.TryRegisterAIToken).
-    private static bool IsTrustedByDefault(Guid id)
+    internal static bool IsTrustedByDefault(Guid id)
         => id == new Guid("f39f3e8f-9eb3-4c41-a74b-9ce4ef2ec3c7")
         || id == new Guid("2668d7ed-f507-4a68-8295-8172147a0e39");
 
