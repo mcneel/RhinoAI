@@ -5,7 +5,6 @@ using Rhino.Runtime.Code.Storage;
 using Rhino.Runtime.Code.Projects;
 using Rhino.Runtime.Code.Execution;
 using Rhino.Runtime.Code.Languages;
-using Rhino.Runtime.Code.Diagnostics;
 
 using Rhino.AI.Tools;
 
@@ -132,28 +131,12 @@ internal class RhinoCodeProjectRunner : IProjectRunner
             SourceCode validate = new(LanguageSpec.CSharp, script);
 
             if (!validate.TryCreateCode(out Code code))
-                return Failure(ToolError.BadArgument, "Could not create code from script");
+                return ScriptDiagnostics.CreateFailed(code);
 
             code.Inputs.Add(project.Server.GetArguments(code.Language.Id));
 
             if (!code.TryBuild(new BuildContext(BuildKind.Run), out CompileException ex))
-            {
-                string message = ex.Message;
-                string guidance = "";
-                
-                foreach(Diagnostic? diagnostic in ex.Diagnosis)
-                {
-                    if (diagnostic is null) continue;
-                    guidance += $"DAIG : {diagnostic.Message} @ Line:{diagnostic.Reference.Position.LineNumber}, Col:{diagnostic.Reference.Position.ColumnNumber}.";
-                }
-
-                if (string.IsNullOrEmpty(guidance))
-                {
-                    guidance = $"STACK TRACE : {ex.StackTrace}";
-                }
-
-                return Failure(ToolError.BadArgument, message, guidance);
-            }
+                return ScriptDiagnostics.CompileFailed(ex);
 
             File.WriteAllText(scriptUri.LocalPath, script);
 

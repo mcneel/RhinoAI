@@ -34,10 +34,7 @@ internal class RhinoCodeRunScript : IRhinoCodeRunner
         
         SourceCode source = new(spec, script);
         if (!source.TryCreateCode(out Code code))
-        {
-            string guidance = string.Join(", ", code.Diagnostics.Select(d => d.Message)); // TODO : Line/column
-            return Failure(ToolError.Failed, "Could not create code from the supplied script.", guidance);
-        }
+            return ScriptDiagnostics.CreateFailed(code);
 
         using MemoryStream output = new();
         using MemoryStream errors = new();
@@ -55,6 +52,10 @@ internal class RhinoCodeRunScript : IRhinoCodeRunner
         try
         {
             code.Run(context);
+        }
+        catch (ExecuteException ex) when (ex.InnerException is CompileException compile)
+        {
+            return ScriptDiagnostics.CompileFailed(compile);
         }
         catch (Exception ex)
         {
