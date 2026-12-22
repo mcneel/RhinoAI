@@ -252,7 +252,7 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
         {
             "anthropic" => new ClaudeDesktopModel(def.ModelId, exePath, ExplicitEffort),
             "openai" => new CodexDesktopModel(def.ModelId, exePath, ExplicitEffort),
-            // "google" => (n) => new GeminiDesktopModel(n),
+            "google" => new AntigravityDesktopModel(def.ModelId, exePath, ExplicitEffort),
             // "deepseek" => (n) => new DeepSeekDesktopModel(n),
 
             _ => null
@@ -275,7 +275,7 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
     {
         "anthropic" => new ClaudeHarness(token),
         "openai" => new CodexHarness(token),
-        // "google" => (n) => new GeminiHarness(n),
+        "google" => new AntigravityHarness(token),
         // "deepseek" => (n) => new DeepSeekHarness(n),
 
         _ => null
@@ -287,6 +287,7 @@ internal sealed class CliAgentDefinition(string vendor, string displayName) : Ag
         {
             "anthropic" => harness is ClaudeHarness,
             "openai" => harness is CodexHarness,
+            "google" => harness is AntigravityHarness,
             _ => false
         };
 

@@ -290,10 +290,13 @@ internal partial class AIPanelViewModel : IDisposable
 
         Unsubscribe();
         string agentKey = AgentHost.Find(dto.AgentName)?.Id.ToString() ?? dto.AgentName;
-        Review = new ConversationFeed(Conversation.Restore(dto, agentKey), Bridge.Post, CodexDesktopModel.GeneratedImageFolders);
+        Review = new ConversationFeed(Conversation.Restore(dto, agentKey), Bridge.Post, GeneratedImageFolders);
         Review.Replay(readOnly: true);
         return true;
     }
+
+    private static IReadOnlyList<string> GeneratedImageFolders(Guid sessionId)
+        => [.. CodexDesktopModel.GeneratedImageFolders(sessionId), .. AntigravityDesktopModel.GeneratedImageFolders(sessionId)];
 
     private bool ExitReview()
     {
@@ -737,7 +740,7 @@ internal partial class AIPanelViewModel : IDisposable
 
         Action handler = () => RhinoApp.InvokeOnUiThread(new Action(PumpIfLive));
         convo.Changed += handler;
-        Subscription = new ConversationSubscription(convo, new ConversationFeed(convo, Bridge.Post, CodexDesktopModel.GeneratedImageFolders), handler);
+        Subscription = new ConversationSubscription(convo, new ConversationFeed(convo, Bridge.Post, GeneratedImageFolders), handler);
     }
 
     private void Unsubscribe()

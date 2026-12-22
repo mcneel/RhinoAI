@@ -49,6 +49,7 @@ internal sealed class AgentRunner : IDisposable
         UsageSteps = usageSteps;
 
         Agent.Harness.PlanUsageRead += OnPlanUsageRead;
+        Agent.Harness.NoticeReceived += OnNoticeReceived;
     }
 
     public static AgentRunner Start(IAgentDefinition definition, Agent agent, string docTitle, UsageSteps usageSteps) =>
@@ -173,6 +174,7 @@ internal sealed class AgentRunner : IDisposable
         {
             ClaudeDesktopModel { ExePath: string exePath } => ClaudeUsage.ReadAsync(Agent.Harness, exePath, Path.GetTempPath(), CancellationToken.None),
             CodexDesktopModel { ExePath: string exePath } => CodexUsage.ReadAsync(exePath, Path.GetTempPath(), CodexHome, CancellationToken.None),
+            AntigravityDesktopModel { ExePath: string exePath } => AntigravityUsage.ReadAsync(exePath, Path.GetTempPath(), CancellationToken.None),
             _ => null,
         };
 
@@ -219,6 +221,16 @@ internal sealed class AgentRunner : IDisposable
             PersistTurn();
     }
 
+    private void OnNoticeReceived(object? sender, string text)
+    {
+        lock (Gate)
+        {
+            if (IsDisposed) return;
+        }
+
+        Conversation.RecordNotice(text);
+    }
+
     private string? LateNotice(RateLimitTurn limit)
     {
         UsageWindow window = new(DefinitionId, limit.Window, limit.Scope);
@@ -236,6 +248,7 @@ internal sealed class AgentRunner : IDisposable
     {
         ClaudeDesktopModel { ExePath: string exePath } => new ClaudeSignIn(exePath, Path.GetTempPath()),
         CodexDesktopModel { ExePath: string exePath } => new CodexSignIn(exePath, Path.GetTempPath(), CodexHome),
+        AntigravityDesktopModel { ExePath: string exePath } => new AntigravitySignIn(exePath, Path.GetTempPath()),
         _ => null,
     };
 
@@ -272,6 +285,7 @@ internal sealed class AgentRunner : IDisposable
     private void DisposeHarness()
     {
         Agent.Harness.PlanUsageRead -= OnPlanUsageRead;
+        Agent.Harness.NoticeReceived -= OnNoticeReceived;
         ReleaseCli();
 
         if (Agent.Harness is IDisposable harness)

@@ -75,6 +75,7 @@ internal static class AgentHost
         // Panel agents keep their CLI until the panel lets them go.
         if (agent.Harness is ClaudeHarness claude) claude.IdleTimeout = null;
         if (agent.Harness is CodexHarness codex) codex.IdleTimeout = null;
+        if (agent.Harness is AntigravityHarness antigravity) antigravity.IdleTimeout = null;
         string name = definition.DisplayName;
         agent.Harness.StandardErrorReceived += (_, line) => HostUtils.LogDebugEvent($"[rhino-ai] {name} stderr: {line}\n");
         return agent;

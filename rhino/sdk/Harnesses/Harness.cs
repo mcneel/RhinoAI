@@ -171,6 +171,9 @@ public class Harness
     /// <summary>Plan usage that arrives outside a turn: a check that finished after its turn ended, or an update a CLI sent between turns.</summary>
     public event EventHandler<IReadOnlyList<RateLimitTurn>>? PlanUsageRead;
 
+    internal void RaiseNotice(string text) => NoticeReceived?.Invoke(this, text);
+    internal event EventHandler<string>? NoticeReceived;
+
     // Stdout lines can carry base64 images and whole tool results, so only the start is reported.
     private const int UnreadableLineLength = 300;
 

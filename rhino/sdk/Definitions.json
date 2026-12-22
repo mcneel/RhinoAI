@@ -92,6 +92,28 @@
       ]
     },
     {
+      "id": "b7c1f0de-3a52-4e0b-9d5e-6f1a2c8e4b90",
+      "kind": "cli",
+      "name": "Antigravity",
+      "company": "Google",
+      "enabled": true,
+      "searchPaths": {
+        "win": [
+          { "path" : "%LOCALAPPDATA%/agy/bin/agy.exe", "enabled" : true }
+        ],
+        "mac": [
+          { "path" : "%USERPROFILE%/.local/bin/agy", "enabled" : true }
+        ]
+      },
+      "efforts": [ "default", "low", "medium", "high", "xhigh" ],
+      "defaultModel": "default",
+      "models": [
+        { "display": "Default", "id": "default" },
+        { "display": "Gemini Helium", "id": "gemini-helium" },
+        { "display": "Gemini Hydrogen", "id": "gemini-4-hydrogen" }
+      ]
+    },
+    {
       "id": "e60c182a-7224-40fb-ac23-aa388f658b4d",
       "kind": "api",
       "name": "Claude API",
