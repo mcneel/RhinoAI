@@ -25,7 +25,8 @@ internal sealed class PermissionsPage : Panel
         layout.Rows.Add(new TableRow(DefaultPermissionBox()));
         layout.Rows.Add(new TableRow(ServersHeader()));
         layout.Rows.Add(new TableRow(ServersList()) { ScaleHeight = true });
-        layout.Rows.Add(new TableRow(PlugInsSection()));
+        if (Model.PlugIns.Count > 0)
+            layout.Rows.Add(new TableRow(PlugInsSection()));
         Content = layout;
     }
 
@@ -125,7 +126,6 @@ internal sealed class PermissionsPage : Panel
 
     private Control PlugInsSection() => new StackLayout
     {
-        Visible = false,
         Spacing = 5,
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
         Items =
@@ -137,9 +137,6 @@ internal sealed class PermissionsPage : Panel
 
     private Control PlugInsList()
     {
-        if (Model.PlugIns.Count == 0)
-            return new Label { Text = Localization.LocalizeString("No plug-ins.", 440), TextColor = Palette.Secondary };
-
         GridView grid = new()
         {
             ShowHeader = false,

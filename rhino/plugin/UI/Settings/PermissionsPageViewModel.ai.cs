@@ -89,7 +89,9 @@ internal sealed class PermissionsPageViewModel : SimpleViewModel
         {
             Guid id = Guid.Parse(info.Id);
             PlugInItemViewModel plugIn = new(id, info.Name, info.Trusted, info.Loaded, info.Servers.Sum(server => server.Tools.Count), info.Skills, PlugInIcons.Of(id));
-            plugIns.Add(plugIn);
+            if (!PlugInRegistry.IsTrustedByDefault(id))
+                plugIns.Add(plugIn);
+
             foreach (Rhino.AI.UI.Settings.ServerInfo server in info.Servers)
                 servers.Add(new ServerItemViewModel(server.Name, server.Title, new ServerOrigin.PlugIn(plugIn), server.Tools, rules, pageDefault));
         }
