@@ -41,6 +41,8 @@ internal sealed class SecretServiceVault : ISecretVault
         return new SecretServiceVault(service, NativeLibrary.GetExport(glib, "g_str_hash"), NativeLibrary.GetExport(glib, "g_str_equal"));
     }
 
+    public bool Exists(string key) => TryGet(key, out _);
+
     public bool TryGet(string key, [NotNullWhen(true)] out string? secret)
     {
         secret = null;

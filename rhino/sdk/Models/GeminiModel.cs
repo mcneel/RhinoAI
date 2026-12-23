@@ -14,8 +14,6 @@ internal sealed class GeminiModel : ApiModel
 
     private GeminiModel(string name, Protocol protocol) : base(name, "Google", Host, protocol)
     {
-        ApiKey ??= Environment.GetEnvironmentVariable("GEMINI_API_KEY");
-        ApiKey ??= Secrets.Stasher.GetSecret("GEMINI_API_KEY");
     }
 
     /// <summary>A Gemini Model using the default protocol.</summary>

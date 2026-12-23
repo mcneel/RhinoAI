@@ -32,7 +32,8 @@ internal abstract class ApiModel(string name, string vendor, Uri host, Protocol 
 
     protected HttpClient Http { get; } = new();
 
-    public string? ApiKey { get; set; }
+    // Called per request rather than up front, because reading a key can make macOS prompt the user.
+    public Func<string?> ReadApiKey { get; set; } = static () => null;
 
     public virtual async Task<IEnumerable<ITurn>> SendAsync(Harness harness, IEnumerable<ITurn> turns, CancellationToken token)
     {
@@ -84,7 +85,7 @@ internal abstract class ApiModel(string name, string vendor, Uri host, Protocol 
     private HttpRequestMessage GetRequest(RequestSettings settings, JsonObject body)
     {
         HttpRequestMessage request = new(HttpMethod.Post, new Uri(Host, Protocol.Route(settings))) { Content = Payload(body) };
-        if (ApiKey is string key)
+        if (ReadApiKey() is string key)
             Protocol.Authorize(request.Headers, key);
         return request;
     }
