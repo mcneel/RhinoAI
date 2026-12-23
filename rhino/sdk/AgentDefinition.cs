@@ -302,7 +302,7 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
 {
 
     [JsonIgnore]
-    public override bool Available => ModelsRoute is not null || !string.IsNullOrEmpty(ApiKey);
+    public override bool Available => ModelsRoute is not null || HasApiKey;
 
     public string? Host { get; init; }
 
@@ -315,6 +315,11 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
     public string? ApiKeyEnvVar { get; init; }
 
     private string? PrivateApiKey { get; set; }
+
+    private bool HasApiKey =>
+        (PrivateApiKey ?? Environment.GetEnvironmentVariable(ApiKeyEnvVar ?? string.Empty)) is string known
+            ? known.Length > 0
+            : Secrets.Stasher.Exists(ApiKeyEnvVar ?? string.Empty);
 
     [JsonIgnore]
     public string? ApiKey

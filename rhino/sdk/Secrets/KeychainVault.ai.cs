@@ -32,6 +32,23 @@ internal sealed class KeychainVault(string service) : ISecretVault
 
     private string Service { get; } = service;
 
+    // Must not ask for the data: macOS prompts the user for access whenever a secret's value is read.
+    public bool Exists(string key)
+    {
+        List<IntPtr> owned = [];
+        try
+        {
+            IntPtr query = Dictionary(owned, [.. Identity(owned, key), (MatchLimit, MatchLimitOne)]);
+            int status = SecItemCopyMatching(query, out IntPtr match);
+            owned.Add(match);
+            return status == Success;
+        }
+        finally
+        {
+            Release(owned);
+        }
+    }
+
     public bool TryGet(string key, [NotNullWhen(true)] out string? secret)
     {
         secret = null;

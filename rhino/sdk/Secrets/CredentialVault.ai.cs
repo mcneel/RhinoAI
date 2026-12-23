@@ -19,6 +19,8 @@ internal sealed class CredentialVault(string service) : ISecretVault
 
     private string Service { get; } = service;
 
+    public bool Exists(string key) => TryGet(key, out _);
+
     public bool TryGet(string key, [NotNullWhen(true)] out string? secret)
     {
         secret = null;

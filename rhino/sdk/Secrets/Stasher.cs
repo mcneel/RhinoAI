@@ -20,6 +20,15 @@ internal static class Stasher
 
     public static bool IsAvailable => Vault is not null;
 
+    /// <summary>Checks for a secret without reading it, so macOS does not prompt the user for access.</summary>
+    public static bool Exists(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return false;
+        if (Vault is null) return false;
+
+        return Vault.Exists(key);
+    }
+
     public static bool TryGetSecret(string key, [NotNullWhen(true)] out string? secret)
     {
         secret = null;

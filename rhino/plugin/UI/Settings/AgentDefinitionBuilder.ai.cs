@@ -95,7 +95,7 @@ internal static class AgentDefinitionBuilder
             return null;
 
         definition.ApiKey = null;
-        return Stasher.TryGetSecret(keyName, out _)
+        return Stasher.Exists(keyName)
             ? KeyProblem(draft, "key", $"Rhino could not remove the API key for {draft.Name.Trim()}.")
             : null;
     }

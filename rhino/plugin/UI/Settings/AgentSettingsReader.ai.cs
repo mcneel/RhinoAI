@@ -42,7 +42,7 @@ internal static class AgentSettingsReader
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(keyName)))
             return KeySource.Environment;
 
-        return Stasher.TryGetSecret(keyName, out string? stored) && stored.Length > 0 ? KeySource.Vault : KeySource.None;
+        return Stasher.Exists(keyName) ? KeySource.Vault : KeySource.None;
     }
 
     private static AgentSettings? From(IAgentDefinition definition, bool isBuiltin) => definition switch
