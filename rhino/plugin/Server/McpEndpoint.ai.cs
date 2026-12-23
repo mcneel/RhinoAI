@@ -46,7 +46,7 @@ internal sealed class McpDispatcher
             await WriteResponseAsync(ctx, new JsonRpcResponse
             {
                 Error = new JsonRpcError { Code = JsonRpcErrorCode.ParseError, Message = ex.Message }
-            }, ct).ConfigureAwait(false);
+            }).ConfigureAwait(false);
             return;
         }
 
@@ -56,7 +56,7 @@ internal sealed class McpDispatcher
             {
                 Id = request?.Id,
                 Error = new JsonRpcError { Code = JsonRpcErrorCode.InvalidRequest, Message = "Missing method." }
-            }, ct).ConfigureAwait(false);
+            }).ConfigureAwait(false);
             return;
         }
 
@@ -81,7 +81,7 @@ internal sealed class McpDispatcher
             }
 
             response.Id = request.Id;
-            await WriteResponseAsync(ctx, response, ct).ConfigureAwait(false);
+            await WriteResponseAsync(ctx, response).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -98,7 +98,7 @@ internal sealed class McpDispatcher
                     Message = "Internal error."
 #endif
                 }
-            }, ct).ConfigureAwait(false);
+            }).ConfigureAwait(false);
         }
     }
 
@@ -274,6 +274,22 @@ internal sealed class McpDispatcher
             CallToolResult result = await tool.InvokeAsync(p.Arguments, services, ct).ConfigureAwait(false);
             return new JsonRpcResponse { Result = result };
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return new JsonRpcResponse
+            {
+                Result = new CallToolResult
+                {
+                    IsError = true,
+                    Content =
+                    {
+                        ContentBlock.CreateText(
+                            "Rhino stopped this MCP server before the call finished, because its document closed or the server restarted. "
+                            + "Check the document before retrying."),
+                    },
+                }
+            };
+        }
         catch (Exception ex)
         {
             // Tool errors are returned as a CallToolResult with isError=true
@@ -325,19 +341,15 @@ internal sealed class McpDispatcher
         return new JsonRpcResponse { Result = result };
     }
 
-    private static async Task WriteResponseAsync(
-        HttpListenerContext ctx, JsonRpcResponse response, CancellationToken ct)
+    // Takes no token: the server's is cancelled when it stops, and a cancelled write turns a finished result into an empty 200.
+    private static async Task WriteResponseAsync(HttpListenerContext ctx, JsonRpcResponse response)
     {
         using MemoryStream buffer = new();
-        await JsonSerializer.SerializeAsync(buffer, response, McpSerializer.Options, ct).ConfigureAwait(false);
+        await JsonSerializer.SerializeAsync(buffer, response, McpSerializer.Options).ConfigureAwait(false);
 
         ctx.Response.ContentType = "application/json";
         ctx.Response.ContentLength64 = buffer.Length;
         buffer.Position = 0;
-        #if NET48
         await buffer.CopyToAsync(ctx.Response.OutputStream).ConfigureAwait(false);
-        #else
-        await buffer.CopyToAsync(ctx.Response.OutputStream, ct).ConfigureAwait(false);
-        #endif
     }
 }
