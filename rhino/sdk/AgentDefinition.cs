@@ -374,8 +374,7 @@ internal sealed class HttpAgentDefinition(string vendor, string displayName) : A
         {
             // Ensure various properties are injected
 
-            if (ApiKey is not null)
-                apiModel.ApiKey = ApiKey;
+            apiModel.ReadApiKey = () => ApiKey;
 
             if (def.MaxOutputTokens is int maxOutputTokens)
                 apiModel.MaxOutputTokens = maxOutputTokens;
