@@ -53,10 +53,17 @@ internal static class GH1_ProxyResolver
 
     private static int CompareProminence(IGH_ObjectProxy a, IGH_ObjectProxy b)
     {
+        int nativeCmp = IsNative(b).CompareTo(IsNative(a));
+        if (nativeCmp != 0) return nativeCmp;
+
         int tierCmp = Tier(a.Exposure).CompareTo(Tier(b.Exposure));
         if (tierCmp != 0) return tierCmp;
         return (IsObscure(a.Exposure) ? 1 : 0).CompareTo(IsObscure(b.Exposure) ? 1 : 0);
     }
+
+    // Plug-ins reuse native names such as "Circle" or "Extrude". A bare name means the native component; a Guid still reaches the other.
+    private static bool IsNative(IGH_ObjectProxy proxy) =>
+        Grasshopper.Instances.ComponentServer.FindAssembly(proxy.LibraryGuid)?.IsCoreLibrary == true;
 
     private static int Tier(GH_Exposure exposure) => (int)exposure & ~(int)GH_Exposure.obscure;
 
