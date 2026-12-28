@@ -62,7 +62,7 @@ internal static class RouterStaging
             Directory.CreateDirectory(binDir);
             SweepLeftovers(binDir);
 
-            if (File.Exists(payload))
+            if (File.Exists(payload) && !IsNewer(staged, payload))
             {
                 foreach (string source in PayloadFilesExeLast(payloadDir))
                     Replace(source, Path.Combine(binDir, RelativeToPayload(payloadDir, source)));
@@ -141,6 +141,11 @@ internal static class RouterStaging
         if (File.Exists(path))
             File.Move(path, $"{path}.{Guid.NewGuid():N}{TrashExtension}");
     }
+
+    // Rhino 8 and Rhino 9 share the bin folder. Without this the last one started wins, and every router version
+    // change wipes the slot table. Build times are compared because 0.4.x and 9.x are separate version lines.
+    private static bool IsNewer(string staged, string payload) =>
+        File.Exists(staged) && File.GetLastWriteTimeUtc(staged) > File.GetLastWriteTimeUtc(payload);
 
     private static bool IsUpToDate(string source, string destination)
     {
