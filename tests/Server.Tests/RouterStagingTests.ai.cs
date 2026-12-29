@@ -87,6 +87,49 @@ public class RouterStagingTests
         Assert.That(File.ReadAllText(StagedExe), Is.EqualTo("router-v2-longer"));
     }
 
+    // Rhino 8 and Rhino 9 stage into the same folder, each with the router it was shipped with.
+    [Test]
+    public void EnsureStaged_KeepsANewerRouterStagedByAnotherRhino()
+    {
+        string otherPayloadDir = Path.Combine(Root, "other-payload");
+        Directory.CreateDirectory(otherPayloadDir);
+        WriteBuild(otherPayloadDir, "newer", new DateTime(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc));
+        WriteBuild(PayloadDir, "older", new DateTime(2026, 12, 8, 0, 0, 0, DateTimeKind.Utc));
+
+        RouterStaging.EnsureStaged(otherPayloadDir, BinDir);
+        RouterStagingResult result = RouterStaging.EnsureStaged(PayloadDir, BinDir);
+
+        Assert.That(result.StagingError, Is.Null);
+        Assert.That(result.RouterPath, Is.EqualTo(StagedExe));
+        Assert.That(File.ReadAllText(StagedExe), Is.EqualTo("router-newer"));
+        Assert.That(File.ReadAllText(Path.Combine(BinDir, "sidecar.dll")), Is.EqualTo("sidecar-newer"));
+    }
+
+    [Test]
+    public void EnsureStaged_ReplacesAnOlderRouterStagedByAnotherRhino()
+    {
+        string otherPayloadDir = Path.Combine(Root, "other-payload");
+        Directory.CreateDirectory(otherPayloadDir);
+        WriteBuild(otherPayloadDir, "older", new DateTime(2026, 12, 8, 0, 0, 0, DateTimeKind.Utc));
+        WriteBuild(PayloadDir, "newer", new DateTime(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc));
+
+        RouterStaging.EnsureStaged(otherPayloadDir, BinDir);
+        RouterStaging.EnsureStaged(PayloadDir, BinDir);
+
+        Assert.That(File.ReadAllText(StagedExe), Is.EqualTo("router-newer"));
+        Assert.That(File.ReadAllText(Path.Combine(BinDir, "sidecar.dll")), Is.EqualTo("sidecar-newer"));
+    }
+
+    private static void WriteBuild(string payloadDir, string name, DateTime builtUtc)
+    {
+        string exe = Path.Combine(payloadDir, RouterPaths.RouterExeName);
+        string sidecar = Path.Combine(payloadDir, "sidecar.dll");
+        File.WriteAllText(exe, $"router-{name}");
+        File.WriteAllText(sidecar, $"sidecar-{name}");
+        File.SetLastWriteTimeUtc(exe, builtUtc);
+        File.SetLastWriteTimeUtc(sidecar, builtUtc);
+    }
+
     [Test]
     public void EnsureStaged_SkipsCopyingWhenAlreadyUpToDate()
     {
