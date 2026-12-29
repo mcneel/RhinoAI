@@ -91,7 +91,11 @@ internal static class GetViewportImageTool
             //         "Camera/target may be off the model. See metadata.scene.boundingBox for where geometry actually lives.");
             // }
 
-            bitmap = activeView.CaptureToBitmap(new Size(width, height));
+            // Without an explicit mode the capture is drawn in the mode of the last frame Rhino painted, not the one set above.
+            Size size = new(width, height);
+            bitmap = vp.DisplayMode is { } mode
+                ? activeView.CaptureToBitmap(size, mode)
+                : activeView.CaptureToBitmap(size);
         }
         catch (Exception ex)
         {
