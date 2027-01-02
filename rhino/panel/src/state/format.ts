@@ -38,9 +38,19 @@ export function formatTokens(count: number): string {
 
 export function formatDuration(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)}ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
-  const minutes = Math.floor(ms / 60_000);
-  return `${minutes}m ${Math.round((ms % 60_000) / 1000)}s`;
+  if (ms < 10_000) return `${(ms / 1000).toFixed(1)}s`;
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  const minutes = Math.round(seconds / 60);
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+/** Null for a span that cannot be a real duration: a turn saved mid-run is restored finishing at its own start. */
+export function timeTaken(startedAt: string, completedAt: string | undefined): string | null {
+  if (completedAt === undefined) return null;
+  const ms = Date.parse(completedAt) - Date.parse(startedAt);
+  return ms > 0 ? formatDuration(ms) : null;
 }
 
 /** A counter that is read while it runs, so it only ever moves a second at a time: "8s", then "1:05". */

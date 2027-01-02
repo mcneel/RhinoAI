@@ -11,7 +11,7 @@ function endedTurn(status: TurnStatus, error?: string, text?: string) {
     turn: { id: 't', prompt: 'p', attachments: [], context: [], startedAt: '', status: 'running', usage: null, plan: [], undoable: false,
       blocks: text ? [{ kind: 'text', id: 'b', text, at: '' }] : [] },
   });
-  store.apply({ type: 'turn.end', turnId: 't', status, ...(error ? { error } : {}) });
+  store.apply({ type: 'turn.end', turnId: 't', status, completedAt: '', ...(error ? { error } : {}) });
   const turn = store.turns()[0];
   assert.ok(turn);
   return turn;

@@ -41,6 +41,7 @@ export interface TurnView {
   attachments: readonly Attachment[];
   context: readonly ContextItem[];
   startedAt: string;
+  completedAt: Signal<string | undefined>;
   status: Signal<TurnStatus>;
   usage: Signal<TokenUsage | null>;
   blocks: Signal<readonly BlockView[]>;
@@ -85,6 +86,7 @@ function turnFrom(snapshot: TurnSnapshot): TurnView {
     attachments: snapshot.attachments,
     context: snapshot.context,
     startedAt: snapshot.startedAt,
+    completedAt: signal(snapshot.completedAt),
     status: signal(snapshot.status),
     usage: signal(snapshot.usage),
     blocks: signal<readonly BlockView[]>(snapshot.blocks.map(blockFrom)),
@@ -284,6 +286,7 @@ export class Store {
         const turn = this.turn(event.turnId);
         if (!turn) return;
         turn.status.set(event.status);
+        turn.completedAt.set(event.completedAt);
         turn.error.set(event.error);
         return;
       }

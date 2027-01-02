@@ -44,8 +44,9 @@ internal sealed class Turn
     public string Prompt { get; }
     public IReadOnlyList<AttachmentInfo> Attachments { get; }
     public DateTimeOffset StartedAt { get; }
-    public DateTimeOffset? CompletedAt { get; private set; }
-    public bool Completed { get { lock (Sync) return CompletedAt.HasValue; } }
+    public DateTimeOffset? CompletedAt { get { lock (Sync) return CompletedAtValue; } }
+    private DateTimeOffset? CompletedAtValue { get; set; }
+    public bool Completed => CompletedAt.HasValue;
 
     // Summed over every request the turn made; Empty for agents that never report usage.
     public TokenUsage Usage { get { lock (Sync) return UsageValue; } }
@@ -62,7 +63,7 @@ internal sealed class Turn
     public IReadOnlyList<TurnEvent> Events { get { lock (Sync) return EventList.ToArray(); } }
 
     internal void Add(TurnEvent ev) { lock (Sync) EventList.Add(ev); }
-    internal void Complete(DateTimeOffset? at = null) { lock (Sync) CompletedAt ??= at ?? DateTimeOffset.UtcNow; }
+    internal void Complete(DateTimeOffset? at = null) { lock (Sync) CompletedAtValue ??= at ?? DateTimeOffset.UtcNow; }
 
     // Fold a tool's output into its originating ToolUse event (matched by id, most-recent first) so
     // it surfaces in that chip's expander rather than as a stray bubble. A missing id is dropped,

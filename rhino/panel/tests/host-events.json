@@ -18,7 +18,7 @@
   {"type":"turn.usage","turnId":"turn-0","usage":{"inputTokens":12480,"outputTokens":1120}},
   {"type":"turn.tool.patch","turnId":"turn-0","callId":"call-2","patch":{"status":"unknown","chips":[]}},
   {"type":"turn.tool.patch","turnId":"turn-0","callId":"call-4","patch":{"status":"unknown","chips":[]}},
-  {"type":"turn.end","turnId":"turn-0","status":"ok"},
+  {"type":"turn.end","turnId":"turn-0","status":"ok","completedAt":"2026-01-01T09:00:00.0000000+00:00"},
   {"type":"question","question":{"id":"question-1","question":"Split the worst panels?","options":["Yes","No"],"mode":"single","allowOther":true}},
   {"type":"question","question":{"id":"question-2","question":"Which levels should I check?","options":["L12","L13","L14"],"mode":"multi","allowOther":true}}
 ]

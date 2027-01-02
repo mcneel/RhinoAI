@@ -211,7 +211,7 @@ internal sealed class ConversationFeed
         }
 
         // Turn carries a failure but not a cancellation, so a cancelled turn still reports as finished.
-        if (!cursor.Ended && turn.Completed)
+        if (!cursor.Ended && turn.CompletedAt is { } completedAt)
         {
             cursor.Ended = true;
             // The turn is over, so a call still waiting on its terminal update never will get one.
@@ -219,7 +219,7 @@ internal sealed class ConversationFeed
                 if (events[i].Kind == TurnEventKind.ToolUse && !events[i].Done)
                     Emit(new TurnToolPatchEvent(cursor.Id, CallId(cursor, i, events[i]), UnknownPatch));
             string? error = turn.Error;
-            Emit(new TurnEndEvent(cursor.Id, error is null ? "ok" : "error", error));
+            Emit(new TurnEndEvent(cursor.Id, error is null ? "ok" : "error", completedAt.ToString("O"), error));
         }
     }
 

@@ -143,6 +143,10 @@ try {
     JSON.stringify(picture));
   check('the image carries a pop-out button over its corner', picture.popOut === 1, JSON.stringify(picture));
 
+  // -------------------------------------------------------------- time taken
+  const took = await page.evaluate(() => [...document.querySelectorAll('.turn-foot .when')].map((n) => n.textContent));
+  check('a finished turn says how long it took', took.join(', ') === '38s, 1m 34s', JSON.stringify(took));
+
   // ------------------------------------------------------- tool cards / json
   await page.click('.tool-toggle');
   await wait(200);
@@ -194,8 +198,11 @@ try {
     thinking: document.querySelectorAll('.status-strip').length,
     stopButton: document.querySelectorAll('.send.stop').length,
     tools: document.querySelectorAll('.tool').length,
+    running: document.querySelectorAll('.turn.running').length,
+    runningTook: document.querySelectorAll('.turn.running .turn-foot .when').length,
   }));
   check('a new turn is appended', mid.turns === before + 1, `${before} -> ${mid.turns}`);
+  check('a running turn claims no time taken', mid.running === 1 && mid.runningTook === 0, JSON.stringify(mid));
   check('earlier turns are not rebuilt', mid.probesKept === before, `${mid.probesKept}/${before} survived`);
   check('a status strip reports progress', mid.thinking === 1);
   check('send becomes stop while running', mid.stopButton === 1);
