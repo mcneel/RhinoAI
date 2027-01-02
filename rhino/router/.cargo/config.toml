@@ -1,0 +1,7 @@
+# A shipped router must link the OS SQLite, never a Homebrew one that pkg-config happens to find.
+[env]
+SQLITE3_NO_PKG_CONFIG = "1"
+
+# The launcher can start the router before Rhino has loaded, so it must not need the VC++ runtime DLLs.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

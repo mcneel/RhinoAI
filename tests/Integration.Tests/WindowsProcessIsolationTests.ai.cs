@@ -6,7 +6,7 @@ namespace Rhino.AI.Integration.Tests;
 // Pins down the Windows-specific contract: every slot gets its own OS process,
 // regardless of version. This is the inverse of MacSharedProcessTests and is
 // the simpler invariant to verify — if either test ever fails, the shared-vs-
-// isolated branch in RhinoManager has drifted. [Platform(Win)] excludes the
+// isolated branch in the router has drifted. [Platform(Win)] excludes the
 // case from macOS where the contract is the opposite.
 [TestFixture]
 [Platform("Win")]

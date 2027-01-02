@@ -1,0 +1,2 @@
+--startup-timeout --tool-timeout --tool-timeout 5 --unknown-flag -v
+RHINO_MCP_HOME=

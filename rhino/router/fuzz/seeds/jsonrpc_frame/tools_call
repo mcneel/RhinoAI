@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":"a-7","method":"tools/call","params":{"name":"run_python","arguments":{"slot":"aardvark","script":"print(1)","ratio":1e-7,"big":12345678901234567890}}}

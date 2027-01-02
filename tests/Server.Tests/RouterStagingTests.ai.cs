@@ -58,11 +58,11 @@ public class RouterStagingTests
     public void EnsureStaged_CopiesSidecarFilesBesideTheExe()
     {
         WritePayload("router-v1");
-        File.WriteAllText(Path.Combine(PayloadDir, "libe_sqlite3.dylib"), "sqlite");
+        File.WriteAllText(Path.Combine(PayloadDir, "sidecar.dat"), "sidecar");
 
         RouterStaging.EnsureStaged(PayloadDir, BinDir);
 
-        Assert.That(File.ReadAllText(Path.Combine(BinDir, "libe_sqlite3.dylib")), Is.EqualTo("sqlite"));
+        Assert.That(File.ReadAllText(Path.Combine(BinDir, "sidecar.dat")), Is.EqualTo("sidecar"));
     }
 
     [Test]

@@ -1,0 +1,7 @@
+--rhino-exe 8=/Applications/Rhino-8.app --startup-timeout 30 --tool-timeout 600 -v 9 --rhino-exe WIP=/tmp/RhinoWIP.app
+RHINO_MCP_DEFAULT_VERSION=WIP
+RHINO_MCP_STARTUP_TIMEOUT=0
+RHINO_MCP_TOOL_TIMEOUT=abc
+RHINO_MCP_RHINO_EXE_9=/tmp/Rhino-9.app
+RHINO_MCP_HOME=/tmp/rig-home
+RHINO_MCP_LOG=debug

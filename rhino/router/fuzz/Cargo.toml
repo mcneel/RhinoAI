@@ -1,0 +1,83 @@
+[package]
+name = "rhino-mcp-router-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+autobins = false
+autotests = false
+autoexamples = false
+autobenches = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[package.metadata.provenance]
+drafted-by = "AI coding agent"
+note = "Files named *.ai.rs were drafted by an AI coding agent and want closer review before they are trusted."
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+rhino-mcp-router = { path = ".." }
+serde_json = { version = "=1.0.157", features = ["arbitrary_precision"] }
+
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "jsonrpc_frame"
+path = "fuzz_targets/jsonrpc_frame.ai.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "plugin_reply"
+path = "fuzz_targets/plugin_reply.ai.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "listener_file"
+path = "fuzz_targets/listener_file.ai.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crash_ips"
+path = "fuzz_targets/crash_ips.ai.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crash_minidump"
+path = "fuzz_targets/crash_minidump.ai.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "arguments"
+path = "fuzz_targets/arguments.ai.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "store_row"
+path = "fuzz_targets/store_row.ai.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config"
+path = "fuzz_targets/config.ai.rs"
+test = false
+doc = false
+bench = false

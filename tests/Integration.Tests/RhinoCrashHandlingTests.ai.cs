@@ -5,11 +5,11 @@ using Rhino.AI.Integration.Tests.Harness;
 namespace Rhino.AI.Integration.Tests;
 
 // Verifies the end-to-end crash path: when a Rhino slot dies mid-call, the
-// dispatcher must catch the dropped HTTP connection (ProxyDispatcher.WrapCrash)
+// dispatcher must catch the dropped HTTP connection
 // and surface an ErrorInfo with code "rhino_crashed" on the in-flight call,
 // not let the exception escape or return a successful payload. The dead slot
 // must also be reaped from the registry. Runs on both macOS and Windows — the
-// handler and RhinoCrashReportFinder are platform-agnostic; only the way we
+// handler is platform-agnostic; only the way we
 // forcibly crash the child Rhino differs (SIGSEGV vs. forced terminate), see
 // CrashRhino.
 [TestFixture]
